@@ -11,6 +11,7 @@ import { essoName } from '../../../../../shared/esso';
 import { newStem } from '../../../../../shared/fileNames';
 import type { EssoInfo } from '../../../../../shared/api';
 import { HK, UNIT_KINDS, reportOf, unitSettingsFor, type UnitKind } from '../../../../../shared/unit';
+import { UnitNumsField } from './UnitNums';
 import { UnitKindField } from '../../../../features/hk-rows';
 import { Alert, Badge, Button, Segmented, Why } from '../../../../shared/ui';
 import type { useNewEsso } from '../../model/useNewEsso';
@@ -32,6 +33,7 @@ export function stepOne(m: WizardModel, info: EssoInfo) {
         value={u.unitKind}
         onChange={(k: UnitKind) => setU({ ...u, unitKind: k, ...unitSettingsFor(u, k) })}
       />
+      <UnitNumsField value={u} kind={u.unitKind} onChange={setU} idPrefix="ne-num" />
       <div className="field">
         <span className="field__label">Κεφαλίδα εντύπων και μονάδα στον τίτλο της {reportOf(u)}</span>
         <div className="field-row">

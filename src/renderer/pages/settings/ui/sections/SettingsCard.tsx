@@ -11,6 +11,7 @@ import { HK, hkRowLabel } from '../../../../../shared/unit';
 import { HkHeadFields, HkRowsButton, UnitKindField } from '../../../../features/hk-rows';
 import { Button, Card, Segmented } from '../../../../shared/ui';
 import { useUnit } from '../../model/useUnit';
+import { UnitNumsField } from './UnitNums';
 
 type UnitModel = ReturnType<typeof useUnit>;
 
@@ -143,6 +144,7 @@ export function SettingsCard() {
     <Card title="Μονάδα και έντυπα">
       {modeField(m)}
       <UnitKindField value={s.unitKind} onChange={setKind} />
+      <UnitNumsField value={s} kind={s.unitKind} onChange={setS} idPrefix="st-num" />
       {headerLines(m)}
       <HkHeadFields
         value={s.head}

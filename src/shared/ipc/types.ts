@@ -4,13 +4,12 @@
 // Why: whatever writes data passes through here, so the shape of every call is written down once.
 // Covering test: test/ipc-contract.test.ts (the contract must list exactly the invoke methods of `Api`).
 import type { AppState, AuditEntry } from '../../core/model/state';
-import type { Settings } from '../../core/model/settings';
 import type { Command } from '../commands';
 import type { ISODate } from '../../core/lib/dates';
 import type { ImportNames } from '../../core/commands/importNames';
 import type { ExportKind } from '../../core/model/exportKind';
 import type { Check } from '../preflight';
-import type { Esso } from '../esso';
+import type { Esso, EssoUnit } from '../esso';
 import type { RawSheet } from '../roster';
 import type { Sig } from '../sigs';
 import type { ImerReq } from '../imer';
@@ -233,7 +232,7 @@ export interface EssoStart {
   roster?: string;
   rosterName?: string; // file name of the new empty Δυναμολόγιο (optional)
   stay?: number[]; // ids of the soldiers who stay with all their data (step «Ποιοι μένουν;»)
-  unit?: Pick<Settings, 'unitKind' | 'unit' | 'unitName'>;
+  unit?: EssoUnit;
 }
 // «Νέο αρχείο…»: sheet: the sheet created; inRoster: it went into the Δυναμολόγιο as a sheet; found: Δυναμολόγιο had
 // such a table; sheets: the sheets that went together into the new Δυναμολόγιο

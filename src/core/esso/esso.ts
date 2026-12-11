@@ -16,6 +16,8 @@ import { norm } from '../lib/text';
 import type { Esso, EssoSeries } from '../model/documents';
 import { stayData } from './stayers';
 export type { Esso, EssoSeries } from '../model/documents';
+/** The unit of «Νέα ΕΣΣΟ» step 1: kind, header, title unit and the ΗΚΑΙ head (optional, additive; empty lines = the form's). */
+export type EssoUnit = Pick<Settings, 'unitKind' | 'unit' | 'unitName'> & { head?: string[] };
 
 /** The four series of a year, in order. */
 export const ESSO_SERIES: EssoSeries[] = ['Α', 'Β', 'Γ', 'Δ'];
@@ -67,6 +69,15 @@ export function nextEsso(cur: Esso | null, today: ISODate): Esso {
   return i === 3 ? { s: 'Α', y: cur.y + 1 } : { s: ESSO_SERIES[i + 1], y: cur.y };
 }
 
+/** The ΗΚΑΙ settings with the head of the wizard: blank lines are not stored, an all-blank head is removed. */
+const headOf = (hkai: Settings['hkai'], head: string[]): NonNullable<Settings['hkai']> => {
+  const lines = head.slice(0, 2).map((x) => (typeof x === 'string' ? x.trim() : ''));
+  const next = { ...(hkai || {}) };
+  if (lines.some(Boolean)) next.head = lines;
+  else delete next.head;
+  return next;
+};
+
 /**
  * The state of the new ΕΣΣΟ. Everything that belongs to the soldiers of the previous one goes (people, statuses,
  * duties, capabilities, requests, ΗΚΑΙ, duty check); the rules, the settings of the unit, the duties, the lists, the
@@ -78,7 +89,7 @@ export function nextEsso(cur: Esso | null, today: ISODate): Esso {
  * folder of the files becomes the folder of the new one (`outputDir`) and the forms go there (without a folder of their
  * own). The duty form starts from ΣΒΕΝ, like every new series. Notes: the general ones and those of the cadre stay;
  * those of the soldiers of the old ΕΣΣΟ stay in its archive.
- * @param unit unit kind, header and unit of the title as set in the first step (empty = as it was)
+ * @param unit unit kind, header, unit of the title and ΗΚΑΙ head as set in the first step (empty = as it was)
  * @param stay ids of the soldiers who stay (step «Ποιοι μένουν;», P-245): they keep their record (ΑΣΜ, room, Σ.Ι.,
  *   weapon), states, seats, «Ποιος κάνει τι», «Καμία υπηρεσία», notes, requests, the duties of the month and the
  *   register items they hold; none or missing = every soldier goes, as always
@@ -88,10 +99,11 @@ export function freshState(
   e: Esso,
   today: ISODate,
   outputDir: string,
-  unit?: Pick<Settings, 'unitKind' | 'unit' | 'unitName'>,
+  unit?: EssoUnit,
   stay?: ReadonlySet<number>,
 ): AppState {
   const st = s.settings;
+  const { head, ...unitSet } = unit || {};
   const forms = Object.fromEntries(
     Object.entries(st.forms || {})
       .map(([k, b]) => {
@@ -112,7 +124,8 @@ export function freshState(
     fixed: {},
     phase: 'sven',
     baselineReviewed: true,
-    ...(unit || {}),
+    ...unitSet,
+    ...(head ? { hkai: headOf(st.hkai, head) } : {}),
   };
   const kept = stay?.size ? stayData(s, stay) : null;
   return {
