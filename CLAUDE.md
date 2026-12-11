@@ -544,6 +544,12 @@ src/renderer/    app/ (Root, Shell, routes, shortcuts, styles/index.css layer or
   (`main/shared/db/revSteps.ts` `REV_STEPS`) and after an undo of an older action (`Store.revert`). Old ΣΒΕΝ codes Θ1α…Θ4β still read (`OLD_SVEN` in `core/duty/dutyCodes.ts`);
   an old ΣΒΕΝ template with two «ΘΑΛΑΜΟΦΥΛΑΚΕΣ» tables puts the Οπλοφύλακες in the 2nd one (`spareRoomTables` in `main/shared/forms/frouraSeats.ts`). `addPhase` / `delPhase`
   only change `offIn` (a form whose own services were used stays `gone`, `delShared` in `handlers/blockDelete.ts`). Test: `test/shared-services.test.ts`.
+- A new service: the right hours, code and words (PR 2.17, Michael 11/12; P-015 P-016 P-018 P-026 P-027 P-028 P-029 P-031 P-143 P-104 a b P-159 a; no paper change): «Ώρες» of «Νέα υπηρεσία» has «24ωρη από την ώρα αλλαγής (13:00–13:00)»
+  (`h24Range`, `isH24`, `h24Label` in `duty-blocks/model/steps.ts`; stored as the fixed hours «HH:MM-HH:MM», no new field; `HoursField` `h24`). The code: `core/duty/newCode.ts` (`proposeCode`, `codesFor`, `codeProblem`),
+  `AddBlockCmd.codes` (optional; `withNewCodes` in `handlers/phases.ts`), `ui/CodeRow.tsx`. `pages/guard/model/savedText.ts` names the part of the rules that changed. `shownCols` / `colWord` (`pages/guard/model/whoView.ts`): «Ποιος κάνει τι» shows
+  the columns of the form in force and writes a service as typed; `siCells` / `statCells` skip duties of other forms, `bulkTargets` `allNo`, `whoSentence` names the duty. A limit 0 in `updatePerson` sets `caps[pid].none`.
+  `Settings.holidaysYearly` (optional 'MM-DD' list; `holidaysOf` repeats the own holiday from its year on; `holidaysView.ts` `pastWarning`, `nextYearly`). `editBlock` text names who left the seats (`leftNames`; `dropFutureGuards` `who`).
+  Month fill: `pages/guard/model/fillHolidays.ts`; `dutyCheck.ts` says «Θα κάνει αργία» for a later day. Tests: `test/pr217-*.test.ts`.
 - Enforced by `test/architecture.test.ts`: imports only go downwards in that renderer order; no slice-to-slice
   import within a layer; import a slice only through its `index.ts`; renderer never imports main; core and shared
   stay free of Node, Electron, React and htm; no new import cycle.
