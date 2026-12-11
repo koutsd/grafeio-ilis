@@ -687,8 +687,8 @@ dl.kv dt.kv__sub::before{content:"└ ";color:var(--border)}
 .ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(-n+4),.ptable--moves :is(.ptable__head,.ptable__row) > :nth-child(1){display:flex;align-items:center}
 .ptable--moves .ptable__row > .wmv__who{justify-content:center}
 .ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(1),.ptable--moves :is(.ptable__head,.ptable__row) > :nth-child(1){left:0}
-.ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(2){left:var(--sticky-2,42px)}.ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(3){left:var(--sticky-3,72px)}
-.ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(4){left:var(--sticky-4,146px)}
+.ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(2){left:var(--sticky-2,42px)}.ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(3){left:var(--sticky-3,74px)}
+.ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(4){left:var(--sticky-4,148px)}
 .ptable--moves :is(.ptable__head,.ptable__row) > :nth-child(2){left:36px;box-shadow:1px 0 0 var(--border)}
 .ptable--weapons .ptable__row.is-wout > :first-child{box-shadow:inset 3px 0 0 var(--bad-line)}.ptable--moves .ptable__row.is-auto > :first-child{box-shadow:inset 3px 0 0 var(--warn)}
 .ptable--moves .ptable__head > *{overflow:hidden;text-overflow:ellipsis}

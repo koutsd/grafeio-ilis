@@ -11,9 +11,9 @@
  * column is the widest: the exit reason is read whole.
  */
 export const GRID =
-  '42px 30px 74px minmax(120px,1fr) minmax(70px,.8fr) 66px 92px 80px 80px 92px minmax(236px,2fr) 114px 64px minmax(160px,1fr)';
+  '42px 32px 74px minmax(120px,1fr) minmax(70px,.8fr) 66px 92px 80px 80px 92px minmax(236px,2fr) 114px 64px minmax(160px,1fr)';
 /** Minimum width of the table content in px (the tick box, «Βαθμός» and «Θάλ.» are 2 letters wider, Dimitris 11/12). */
-export const GRID_MIN = 1320;
+export const GRID_MIN = 1322;
 /** Header height in px (two lines: «Αριθμός όπλου», «Κατάσταση όπλου»). */
 export const WHEAD = 52;
 /** Row height in px: the reason is written whole under the ΕΝΤΟΣ/ΕΚΤΟΣ switch (Michael, 24/10). */
