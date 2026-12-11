@@ -59,17 +59,17 @@ function tableHead(s: WeaponsApi) {
       </span>
       <span>Α/Α</span>
       <span>Βαθμός</span>
-      {sortHead(s, 'last', 'Επίθετο')}
+      {sortHead(s, 'last', 'Επώνυμο')}
       <span>Όνομα</span>
       <span>ΑΣΜ</span>
-      {sortHead(s, 'room', 'Θάλ.')}
+      {sortHead(s, 'room', 'Θάλαμος')}
       <span>Σ.Ι.</span>
       <span data-tip="Από τη λίστα «Τύποι όπλων» (Ρυθμίσεις › Λίστες)">Τύπος</span>
       {sortHead(s, 'weapon', 'Αριθμός όπλου')}
       <span data-tip="ΕΝΤΟΣ ή ΕΚΤΟΣ οπλοβαστού τώρα, και γιατί. Πάτα ΕΚΤΟΣ ή ΕΝΤΟΣ στη γραμμή· η ώρα μπαίνει μόνη της και αλλάζει. Ένοπλη υπηρεσία: εκτός αυτόματα.">
         Κατάσταση όπλου{date !== today ? ' · υπηρεσίες ' + dm(date) : ''}
       </span>
-      {sortHead(s, 'rack', 'Οπλοβ.')}
+      {sortHead(s, 'rack', 'Οπλοβαστός')}
       <span data-tip="Η θέση του όπλου, ό,τι θέλεις να γράψεις (γράφεται με κεφαλαία και στο Excel)">Θέση</span>
       <span>Παρατήρηση</span>
     </div>

@@ -33,7 +33,7 @@ export const DEF_SORT: SortState = { k: 'last', dir: 1 };
 export const COLS: [string, string][] = [
   ['rank', 'Βαθμός'],
   ['spec', 'Ο/Σ'],
-  ['last', 'Επίθετο'],
+  ['last', 'Επώνυμο'],
   ['first', 'Όνομα'],
   ['father', 'Πατρώνυμο'],
   ['asm', 'ΑΣΜ'],
