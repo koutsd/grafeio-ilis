@@ -64,7 +64,7 @@ function rosterHead(m: CadreModel, cw: ColWidths) {
           </span>
         ))}
         <span className="cadre-lv" data-tip="Απαλλαγές που μένουν">
-          Απαλλ.
+          Απαλλαγή
         </span>
         {!withOffice && <span />}
         <ColResizer acts={cw.acts} grid={cw.grid} />

@@ -29,12 +29,12 @@ export const GRID =
   '84px 40px 92px 44px minmax(110px,1.4fr) minmax(80px,1fr) 66px 100px minmax(56px,.6fr) minmax(110px,1.4fr) 160px';
 
 /**
- * The same columns with narrow ones before the buttons: one for each kind of leave (ΚΑ, ΑΜΔ…) and «Απαλλ.»
+ * The same columns with narrow ones before the buttons: one for each kind of leave (ΚΑ, ΑΜΔ…) and «Απαλλαγή» (80 px: the word is read whole)
  * (Michael 17/11; one column per kind: comment of a colleague, #369). Below 1280 px they hide (`.cadre-tbl` in
  * legacy.css) and the table goes back to `GRID`.
  * @param nq - how many kinds of leave have a column
  */
-export const gridLv = (nq: number) => GRID.replace(/ 160px$/, ' 58px'.repeat(nq) + ' 62px 160px');
+export const gridLv = (nq: number) => GRID.replace(/ 160px$/, ' 58px'.repeat(nq) + ' 80px 160px');
 
 /**
  * «Όλη η Μονάδα» (read only, so the «Δήλωσε κατάσταση» column is empty): the column «Λόχος/Ίλη» goes after «Θέση» and
@@ -45,7 +45,7 @@ export const gridLv = (nq: number) => GRID.replace(/ 160px$/, ' 58px'.repeat(nq)
  * @param nq - how many kinds of leave have a column
  * @see test/levels-17-cadre-office.test.ts
  */
-export const gridAll = (nq: number) => GRID.replace(/ 160px$/, ' minmax(110px,1.4fr)' + ' 58px'.repeat(nq) + ' 62px');
+export const gridAll = (nq: number) => GRID.replace(/ 160px$/, ' minmax(110px,1.4fr)' + ' 58px'.repeat(nq) + ' 80px');
 
 /**
  * One key per column of `gridLv` / `gridAll` (head order), for the widths the user sets (`grafeio.prefs` `colW`):
