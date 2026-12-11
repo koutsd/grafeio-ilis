@@ -59,6 +59,9 @@ function unitHead(o: EssoStart) {
         unitKind: o.unit.unitKind,
         unit: o.unit.unit.map((x) => x.trim()) as [string, string, string],
         unitName: o.unit.unitName.trim(),
+        ...(Array.isArray(o.unit.head) && o.unit.head.every((x) => typeof x === 'string')
+          ? { head: o.unit.head.slice(0, 2) }
+          : {}),
       }
     : undefined;
 }
