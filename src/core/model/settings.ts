@@ -164,5 +164,5 @@ export const DEFAULT_SETTINGS: Settings = {
   signers: { sergeant: '', commander: '' },
   outputDir: '',
   fixed: {},
-  rev: 9,
+  rev: 10,
 };

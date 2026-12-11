@@ -62,14 +62,26 @@ export const DEFAULT_BLOCKS: BlockDef[] = [
     })),
   },
 ];
-// «ΦΡΟΥΡΑ ΣΠΕΝ» (the clerk's photo, 10/10): room guards, weapon guards, kitchen ×5, ΤΑΕ, sentries of the 3rd and 4th
-// sentry post in pairs. Weapon guards and sentries are armed by default; changed in Settings.
-const skPost = (n: number, ab: string, rot: number): PostDef => ({
-  k: 'sk' + n + ab,
-  label: 'Σκοπός ' + n + 'ης σκοπιάς (' + (ab === 'a' ? 'α' : 'β') + ')',
-  short: n + 'η ' + (ab === 'a' ? 'α' : 'β'),
+/**
+ * The words of sentry `no` (1, 2…), person `m` of `per` (α, β…): «Σκοπός 1ος (α)», «1ος α», code «Σ1α».
+ * @decision Dimitris 11/12: the sentries are numbered 1ος, 2ος like the table «ΣΚΟΠΟΙ» of the form (1η, 2η), not by
+ *   the sentry post (3η, 4η σκοπιά of the clerk's photo); settings rev 10 renames the saved ones (sentryNames.ts).
+ * @see test/sentries-1-2.test.ts
+ */
+export function sentryWords(no: number, m: number, per: number): Pick<PostDef, 'label' | 'short' | 'code'> {
+  const gr = 'αβγδεζηθικ'[m] || '';
+  return {
+    label: 'Σκοπός ' + no + 'ος' + (per > 1 ? ' (' + gr + ')' : ''),
+    short: no + 'ος' + (per > 1 ? ' ' + gr : ''),
+    code: 'Σ' + no + (per > 1 ? gr : ''),
+  };
+}
+// «ΦΡΟΥΡΑ ΣΠΕΝ» (the clerk's photo, 10/10): room guards, weapon guards, kitchen ×5, ΤΑΕ, sentries in pairs. The keys
+// sk3a…sk4b stay as they were (the seats of every day are stored under them); only the words are 1ος, 2ος.
+const skPost = (key: number, no: number, ab: string, rot: number): PostDef => ({
+  k: 'sk' + key + ab,
+  ...sentryWords(no, ab === 'a' ? 0 : 1, 2),
   rot,
-  code: 'Σ' + n + (ab === 'a' ? 'α' : 'β'),
 });
 /** Default blocks of «ΦΡΟΥΡΑ ΣΠΕΝ»; the Λ/Υ-Δ/Υ and kitchen blocks are shared with ΣΒΕΝ. */
 export const DEFAULT_BLOCKS_SPEN: BlockDef[] = [
@@ -105,7 +117,7 @@ export const DEFAULT_BLOCKS_SPEN: BlockDef[] = [
     kind: 'sk',
     name: 'Σκοποί',
     armed: true,
-    posts: [skPost(3, 'a', 2), skPost(3, 'b', 2), skPost(4, 'a', 3), skPost(4, 'b', 3)],
+    posts: [skPost(3, 1, 'a', 2), skPost(3, 1, 'b', 2), skPost(4, 2, 'a', 3), skPost(4, 2, 'b', 3)],
   },
   DEFAULT_BLOCKS[3],
   // ΤΑΕ: armed, no fixed hours (sergeant, 10/10)

@@ -38,7 +38,7 @@ describe('Ένοπλες υπηρεσίες: ώρες από τα νούμερα
     expect(rows.map(win)).toEqual(['17:45–20:15', '01:45–04:15', '09:45–12:15']);
     expect(rows.map(r => calDay(r.day, r.out))).toEqual([D, D1, D1]);
     expect(rows.every(r => r.day === D && r.who === 1 && r.owner === 1 && r.mode === 'own')).toBe(true);
-    expect(rows.map(r => r.reason)).toEqual(Array(3).fill('ΥΠΗΡΕΣΙΑ ΣΚΟΠΟΣ 3ης ΣΚΟΠΙΑΣ (Α)'));
+    expect(rows.map(r => r.reason)).toEqual(Array(3).fill('ΥΠΗΡΕΣΙΑ ΣΚΟΠΟΣ 1ος (Α)'));
     expect(rows.map(r => r.n)).toEqual([0, 1, 2]);
   });
   it('περιθώριο ρυθμιζόμενο· χωρίς το πεδίο στις παλιές ρυθμίσεις 15′ και 15′', () => {
@@ -144,7 +144,7 @@ describe('Ένοπλες υπηρεσίες: κατάσταση τώρα', () =>
     expect(before.out.has(1)).toBe(false);
     expect(hmOf(before.arm.next.get(1)!.out)).toBe('17:45'); expect(before.arm.prev.has(1)).toBe(false);
     const during = at(D, '18:30');
-    expect(during.out.get(1)).toBe('Σκοπός 3ης σκοπιάς (α) 17:45–20:15');
+    expect(during.out.get(1)).toBe('Σκοπός 1ος (α) 17:45–20:15');
     expect(during.arm.cur.get(1)!.n).toBe(0);
     expect(at(D, '17:45').out.has(1)).toBe(true);        // ακριβώς στην έξοδο
     expect(at(D, '20:15').out.has(1)).toBe(false);       // ακριβώς στην είσοδο
@@ -154,7 +154,7 @@ describe('Ένοπλες υπηρεσίες: κατάσταση τώρα', () =>
   });
   it('μετά τα μεσάνυχτα τρέχει ακόμα η μέρα κύκλου που ξεκίνησε χθες', () => {
     const i = at(D1, '02:30');
-    expect(i.out.get(1)).toBe('Σκοπός 3ης σκοπιάς (α) 01:45–04:15');
+    expect(i.out.get(1)).toBe('Σκοπός 1ος (α) 01:45–04:15');
     expect(i.arm.cur.get(1)!.day).toBe(D);
     expect(at(D1, '05:00').out.has(1)).toBe(false);
   });
@@ -177,7 +177,7 @@ describe('Ένοπλες υπηρεσίες: κατάσταση τώρα', () =>
   it('χωρίς ώρα (άλλη μέρα, Excel): όλα τα νούμερα της μέρας· χωρίς μέρα καθόλου', () => {
     const d = weaponInfo(S, D);
     expect(d.arm.live).toBe(false);
-    expect(d.out.get(1)).toBe('Σκοπός 3ης σκοπιάς (α) 17:45–20:15, 01:45–04:15, 09:45–12:15');
+    expect(d.out.get(1)).toBe('Σκοπός 1ος (α) 17:45–20:15, 01:45–04:15, 09:45–12:15');
     expect(weaponInfo(S).out.size).toBe(0);
     const l = armedLive(S, D, '12:00'); expect(l.rows.length).toBe(3);
   });
@@ -188,7 +188,7 @@ describe('Ένοπλες υπηρεσίες: διόρθωση με λόγο', ()
   const fix = (s: AppState, c: Partial<Extract<Command, { t: 'fixDutyWeapon' }>>) => run(s, { t: 'fixDutyWeapon', day: D, post: 'sk3a', n: 0, why: 'ΑΡΓΗΣΕ Η ΑΛΛΑΓΗ', ...c });
   it('αλλάζει την ώρα εξόδου και εισόδου, με Ιστορικό· το αυτόματο μένει σε autoOut/autoIn', () => {
     const r = fix(S, { out: D + ' 17:30', in: D + ' 20:40' });
-    expect(r.text).toMatch(/Διόρθωση ωρών ένοπλης υπηρεσίας ΥΠΗΡΕΣΙΑ ΣΚΟΠΟΣ 3ης ΣΚΟΠΙΑΣ \(Α\) 17\/10 \(.+\): έξοδος 17\/10 17:30, είσοδος 17\/10 20:40 · λόγος: ΑΡΓΗΣΕ Η ΑΛΛΑΓΗ/);
+    expect(r.text).toMatch(/Διόρθωση ωρών ένοπλης υπηρεσίας ΥΠΗΡΕΣΙΑ ΣΚΟΠΟΣ 1ος \(Α\) 17\/10 \(.+\): έξοδος 17\/10 17:30, είσοδος 17\/10 20:40 · λόγος: ΑΡΓΗΣΕ Η ΑΛΛΑΓΗ/);
     const row = armedRows(r.state, D)[0];
     expect(win(row)).toBe('17:30–20:40'); expect(hmOf(row.autoOut)).toBe('17:45'); expect(row.fix?.why).toBe('ΑΡΓΗΣΕ Η ΑΛΛΑΓΗ');
     expect(armedRows(r.state, D).slice(1).map(win)).toEqual(['01:45–04:15', '09:45–12:15']);
@@ -243,9 +243,9 @@ describe('Ένοπλες υπηρεσίες: Excel και έντυπο', () => {
     const sh = moves(base({ sk3a: 1 }));
     expect(sh.rows).toHaveLength(3);
     expect(sh.rows.map(r => [r[4], r[5], r[6], r[7], r[8], r[9]])).toEqual([
-      ['101', 'ΥΠΗΡΕΣΙΑ ΣΚΟΠΟΣ 3ης ΣΚΟΠΙΑΣ (Α)', '17/10/2026 17:45', 'ΛΗΞ ΥΠΗΡΕΣΙΑΣ', '17/10/2026 20:15', 'ΑΥΤΟΜΑΤΑ'],
-      ['101', 'ΥΠΗΡΕΣΙΑ ΣΚΟΠΟΣ 3ης ΣΚΟΠΙΑΣ (Α)', '18/10/2026 01:45', 'ΛΗΞ ΥΠΗΡΕΣΙΑΣ', '18/10/2026 04:15', 'ΑΥΤΟΜΑΤΑ'],
-      ['101', 'ΥΠΗΡΕΣΙΑ ΣΚΟΠΟΣ 3ης ΣΚΟΠΙΑΣ (Α)', '18/10/2026 09:45', 'ΛΗΞ ΥΠΗΡΕΣΙΑΣ', '18/10/2026 12:15', 'ΑΥΤΟΜΑΤΑ']]);
+      ['101', 'ΥΠΗΡΕΣΙΑ ΣΚΟΠΟΣ 1ος (Α)', '17/10/2026 17:45', 'ΛΗΞ ΥΠΗΡΕΣΙΑΣ', '17/10/2026 20:15', 'ΑΥΤΟΜΑΤΑ'],
+      ['101', 'ΥΠΗΡΕΣΙΑ ΣΚΟΠΟΣ 1ος (Α)', '18/10/2026 01:45', 'ΛΗΞ ΥΠΗΡΕΣΙΑΣ', '18/10/2026 04:15', 'ΑΥΤΟΜΑΤΑ'],
+      ['101', 'ΥΠΗΡΕΣΙΑ ΣΚΟΠΟΣ 1ος (Α)', '18/10/2026 09:45', 'ΛΗΞ ΥΠΗΡΕΣΙΑΣ', '18/10/2026 12:15', 'ΑΥΤΟΜΑΤΑ']]);
   });
   it('Excel: με διόρθωση η γραμμή έχει τις νέες ώρες και τον λόγο στην παρατήρηση· μαζί με τις κανονικές κινήσεις με τη σειρά της ώρας', () => {
     let s = run(base({ sk3a: 1 }), { t: 'fixDutyWeapon', day: D, post: 'sk3a', n: 0, out: D + ' 17:30', why: 'ΠΡΩΤΗ' }).state;
@@ -270,7 +270,7 @@ describe('Ένοπλες υπηρεσίες: Excel και έντυπο', () => {
     const s = base({ sk3a: 1, tae: 2 });
     const main = weaponSheets(s, D)[0]; const col = main.head.indexOf('ΕΝΤΟΣ / ΕΚΤΟΣ');
     const txt = (w: string) => String(main.rows.find(r => r[W_NUM] === w)![col]);
-    expect(txt('101')).toBe('ΕΚΤΟΣ: Σκοπός 3ης σκοπιάς (α) 17:45–20:15, 01:45–04:15, 09:45–12:15');
+    expect(txt('101')).toBe('ΕΚΤΟΣ: Σκοπός 1ος (α) 17:45–20:15, 01:45–04:15, 09:45–12:15');
     expect(txt('102')).toBe('ΕΚΤΟΣ: ΤΑΕ 13:45–14:15');
     expect(txt('103')).toBe('ΕΝΤΟΣ');
   });
@@ -280,11 +280,11 @@ describe('Ένοπλες υπηρεσίες: Excel και έντυπο', () => {
     const wb = new ExcelJS.Workbook(); await wb.xlsx.load(r.data as any);
     const vals = (name: string) => { const out: string[] = []; wb.getWorksheet(name)!.eachRow(row => row.eachCell(c => { if (typeof c.value === 'string') out.push(c.value); })); return out; };
     const mv = vals('ΚΙΝΗΣΕΙΣ ΟΠΛΩΝ');
-    expect(mv).toContain('ΠΑΡΑΛΑΒΗ 13:45'); expect(mv).toContain('ΠΑΡΑΔΟΣΗ 18/10 14:15'); expect(mv).toContain('ΥΠΗΡΕΣΙΑ ΣΚΟΠΟΣ 3ης ΣΚΟΠΙΑΣ (Α)'); expect(mv).toContain('ΛΗΞ ΥΠΗΡΕΣΙΑΣ');
+    expect(mv).toContain('ΠΑΡΑΛΑΒΗ 13:45'); expect(mv).toContain('ΠΑΡΑΔΟΣΗ 18/10 14:15'); expect(mv).toContain('ΥΠΗΡΕΣΙΑ ΣΚΟΠΟΣ 1ος (Α)'); expect(mv).toContain('ΛΗΞ ΥΠΗΡΕΣΙΑΣ');
     expect(mv).toContain('17/10/2026 17:45');
     expect(mv.every(v => capsOk(v) && !/[\u0300-\u036f]/.test(v.normalize('NFD')))).toBe(true);
     const main = vals('ΟΠΛΙΣΜΟΣ');
-    expect(main).toContain('ΕΚΤΟΣ: ΣΚΟΠΟΣ 3ης ΣΚΟΠΙΑΣ (Α) 17:45–20:15, 01:45–04:15, 09:45–12:15');
+    expect(main).toContain('ΕΚΤΟΣ: ΣΚΟΠΟΣ 1ος (Α) 17:45–20:15, 01:45–04:15, 09:45–12:15');
     expect(main).toContain('ΕΚΤΟΣ: ΟΠΛΟΦΥΛΑΚΑΣ 1ος 13:45–14:15');
   });
   it('Έντυπο «Κινήσεις όπλων»: τα ίδια νούμερα με το Excel, «της θέσης» με ΠΑΡΑΛΑΒΗ/ΠΑΡΑΔΟΣΗ', () => {

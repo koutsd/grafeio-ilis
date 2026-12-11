@@ -534,6 +534,10 @@ src/renderer/    app/ (Root, Shell, routes, shortcuts, styles/index.css layer or
   (`main/shared/db/revSteps.ts` `REV_STEPS`) and after an undo of an older action (`Store.revert`). Old ΣΒΕΝ codes Θ1α…Θ4β still read (`OLD_SVEN` in `core/duty/dutyCodes.ts`);
   an old ΣΒΕΝ template with two «ΘΑΛΑΜΟΦΥΛΑΚΕΣ» tables puts the Οπλοφύλακες in the 2nd one (`spareRoomTables` in `main/shared/forms/frouraSeats.ts`). `addPhase` / `delPhase`
   only change `offIn` (a form whose own services were used stays `gone`, `delShared` in `handlers/blockDelete.ts`). Test: `test/shared-services.test.ts`.
+- Sentries 1ος / 2ος (settings rev 10, Dimitris 11/12; the paper change: the sentry names on every paper, «1η»/«2η» in the Α/Α of «ΣΚΟΠΟΙ» of ΦΡΟΥΡΑ ΣΠΕΝ,
+  the codes Σ1α…Σ2β in the duty check): `sentryWords` (`core/model/defaultBlocks.ts`, also used by `reshapeBlock`) gives «Σκοπός 1ος (α)», «1ος α», «Σ1α»; the keys
+  sk3a…sk4b stay. The upgrade `core/model/sentryNames.ts` (`upgradeSentries`, `REV_STEPS` and `Store.revert`) replaces only the words the app gave; the old codes Σ3α…Σ4β still read
+  (`OLD_SVEN` in `core/duty/dutyCodes.ts`). Test: `test/sentries-1-2.test.ts`.
 - Enforced by `test/architecture.test.ts`: imports only go downwards in that renderer order; no slice-to-slice
   import within a layer; import a slice only through its `index.ts`; renderer never imports main; core and shared
   stay free of Node, Electron, React and htm; no new import cycle.

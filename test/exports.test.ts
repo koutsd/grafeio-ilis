@@ -117,12 +117,13 @@ describe('ΦΡΟΥΡΑ ΣΠΕΝ', () => {
     expect(ws.get('J12')).toBe('ΟΠΛΟΦΥΛΑΚΕΣ');
     expect(ws.get('J13')).toMatch(/^[Α-Ω]+\d* [Α-Ω]+$/);
     expect(ws.get('J27')!.split('\n')).toHaveLength(2);
-    expect(ws.get('C33')).toBeTruthy();
-    // η «Πύλη» σε δικό της πίνακα κάτω από την ΤΑΕ, αριστερά, μετά από μία κενή γραμμή
-    expect(ws.get('B34')).toBeNull(); expect([ws.get('B35'), ws.get('C35')]).toEqual(['Α/Α', 'ΠΥΛΗ']);
-    expect(ws.get('B36')).toBe('1ο'); expect(ws.get('B37')).toBe('2ο'); expect(ws.get('C37')).toBeTruthy();
-    // οι τιμωρημένοι κατέβηκαν τέσσερις γραμμές για τη «Πύλη»
-    expect(ws.get('A42')).toBe('1');
+    // το πρότυπο δεν έχει πια ΤΑΕ: η εφαρμογή τη βάζει σε δικό της πίνακα κάτω από τα μαγειρεία, αριστερά, μετά από δύο κενές γραμμές
+    expect([ws.get('B34'), ws.get('C34')]).toEqual(['Α/Α', 'ΤΑΕ']); expect(ws.get('C35')).toBeTruthy();
+    // η «Πύλη» σε δικό της πίνακα δεξιά, δίπλα στην ΤΑΕ
+    expect([ws.get('I34'), ws.get('J34')]).toEqual(['Α/Α', 'ΠΥΛΗ']);
+    expect(ws.get('I35')).toBe('1ο'); expect(ws.get('I36')).toBe('2ο'); expect(ws.get('J36')).toBeTruthy();
+    // οι τιμωρημένοι κατέβηκαν για τους δύο νέους πίνακες
+    expect(ws.get('A39')).toBe('ΤΙΜΩΡΗΜΕΝΟΙ'); expect(ws.get('A41')).toBe('1');
     const ly = s.people.find(p => p.id === g.ly)!;
     expect(ws.get('A9')).toContain(ly.weapon ? 'ΟΠΛΟ: ' + ly.weapon : 'ΤΗΛ:');
     expect(r.warnings).toEqual([]);

@@ -31,6 +31,7 @@ import { applyKv, writeKv } from './kvState';
 import { diffMap, emptyPatch, type Patch } from './patch';
 import { REV_STEPS } from './revSteps';
 import { upgradeShared } from '../../../core/model/sharedServices';
+import { upgradeSentries } from '../../../core/model/sentryNames';
 
 /**
  * The database of the app: state in memory, `data/ilh.db` on disk.
@@ -276,7 +277,8 @@ export class Store {
       e.put.forEach(([k, v]) => m.set(k, v));
       (next as any)[e.key] = KV_ENTRIES[e.key] === 'ids' ? [...m.values()] : Object.fromEntries(m);
     }
-    this.commit(upgradeShared(next) || next); // an action of an older version puts back its settings and seats
+    const shared = upgradeShared(next) || next; // an action of an older version puts back its settings and seats
+    this.commit(upgradeSentries(shared) || shared);
   }
 
   // flush=false: the caller writes once at the end (for example many history rows from one action)

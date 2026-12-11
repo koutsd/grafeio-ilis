@@ -1,4 +1,4 @@
-// The settings revisions 7 to 9 that need more than the settings (rev 1 to 5 are core/model/migrate.ts).
+// The settings revisions 7 to 10 that need more than the settings (rev 1 to 5 are core/model/migrate.ts).
 //
 // Purpose: `REV_STEPS`, the steps `Store.open` runs in order; each gives a new state to commit, or null.
 // Does NOT: write the database (the store commits and flushes) or read the settings revisions of migrate.ts.
@@ -9,6 +9,7 @@ import type { AppState } from '../../../shared/domain';
 import { capsPerService, ownKinds } from '../../../shared/rules';
 import { isStatusKind, type ListKind } from '../../../shared/sources';
 import { upgradeShared } from '../../../core/model/sharedServices';
+import { upgradeSentries } from '../../../core/model/sentryNames';
 
 // Once: every own service (for example Πύλη) gets its own service capacity, with what applied until now through
 // its kind (rev 6, capsPerService), and then counts as its own (rev 7, ownKinds), so that nobody's numbers change
@@ -34,5 +35,6 @@ function rev8(s0: AppState): AppState | null {
 /**
  * The steps in order. rev 9 (Michael 11/12): one list of services for every form and the seats of the 2nd room-guard
  * table of ΣΒΕΝ as weapon guards (`upgradeShared`); it runs again after an undo that puts back older settings.
+ * rev 10 (Dimitris 11/12): the sentries are «Σκοπός 1ος / 2ος», codes Σ1α… (`upgradeSentries`).
  */
-export const REV_STEPS: ((s: AppState) => AppState | null)[] = [rev7, rev8, upgradeShared];
+export const REV_STEPS: ((s: AppState) => AppState | null)[] = [rev7, rev8, upgradeShared, upgradeSentries];
