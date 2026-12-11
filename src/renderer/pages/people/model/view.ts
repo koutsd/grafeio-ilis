@@ -53,7 +53,7 @@ export const COL_W: Record<string, [string, number]> = {
   last: ['minmax(150px,1.6fr)', 150],
   first: ['minmax(100px,1fr)', 100],
   father: ['minmax(100px,1fr)', 100],
-  asm: ['84px', 84],
+  asm: ['116px', 116], // 4 letters wider (Dimitris 11/12)
   phone: ['102px', 102],
   room: ['76px', 76],
   post: ['minmax(76px,.7fr)', 76],
@@ -78,7 +78,7 @@ export const COL_WN: Record<string, [string, number]> = {
   spec: ['66px', 66],
   last: ['minmax(110px,1.6fr)', 110],
   first: ['minmax(76px,1fr)', 76],
-  asm: ['86px', 86],
+  asm: ['118px', 118], // 4 letters wider (Dimitris 11/12)
   room: ['48px', 48],
   post: ['minmax(52px,.7fr)', 52],
   role: ['minmax(64px,.8fr)', 64],
