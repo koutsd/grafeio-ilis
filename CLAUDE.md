@@ -4,6 +4,8 @@
 personnel, duties, outs, medical, penalties, ΗΚΑΙ, and Excel/Word outputs filled from templates.
 Target: Windows 7 x64, Intel Atom, 2 GB RAM, no internet. Runtime: Electron 22 = Chromium 108 / V8 10.8 / Node 16.17
 (the last Electron for Win7). npm, TypeScript, React.
+Owner: Dimitris decides and makes the changes (from 11/12). Michael is no longer on the project; the earlier decisions
+marked «Michael dd/mm» below stay in force as the record of why the code is as it is.
 All user-facing texts (screens, Excel, Word, guide) are Greek. Code, identifiers and comments are English
 (quote unit terms as they are, e.g. `«ΗΚΑΙ» back page`).
 
@@ -25,13 +27,13 @@ All user-facing texts (screens, Excel, Word, guide) are Greek. Code, identifiers
 - Design system («Γραφείο Λοχία» Design System artifact, https://claude.ai/artifact/D6UzVYtf7F2rsbL4qR9hZ4; DS-1, Michael 8/12):
   `npm run ds:export` writes `dist/design-system/project/` (tokens.json + CONTRAST.md from `scripts/ds/tokens.mjs`, the renderer
   built for a plain browser in `screens/`, the page «Οθόνες» `components/Screens/`); Claude publishes it with the artifact tools
-  after a merge. `npm run ds:local` = the app of this checkout or worktree in a browser (mockApi, hot reload). Workflow (Michael):
+  after a merge. `npm run ds:local` = the app of this checkout or worktree in a browser (mockApi, hot reload). Workflow:
   try a design in the system, see it on «Οθόνες», then apply it in a PR. A new token needs its usage note in `scripts/ds/notes-*.json`
   (`test/ds-tokens.test.ts`). Stages 2 and 3 (Michael 9/12): the 28 component cards are `scripts/ds/components/<Comp>/` (preview + guide written by
   hand; `pairs.json` = the colour pairs whose contrast export adds to each guide; `cards.css` = the card frame); `components/bundle.js` is
   the REAL shared/ui built by `scripts/ds/bundle.mjs` from `bundle-entry.tsx` (React from the page; `DemoStore` for the fields that read
   the store), `bundle.css` = the renderer's built CSS. A change to a shared/ui component's look or props: update its card in the same PR.
-- Golden baseline, only after an output change Michael asked for (rule 1):
+- Golden baseline, only after an output change Dimitris asked for (rule 1):
   `GOLDEN_UPDATE=1 npx vitest run test/golden-outputs.test.ts`, then review `git diff test/golden/outputs.txt`.
 - Architecture baseline, only after you REMOVED violations: `ARCH_UPDATE=1 npx vitest run test/architecture.test.ts`.
   Never grow a baseline entry or add one by hand; fix the code instead.
@@ -39,7 +41,7 @@ All user-facing texts (screens, Excel, Word, guide) are Greek. Code, identifiers
 ## Hard rules (tests cite these numbers)
 1. **Outputs and templates.** Never change on your own initiative the `templates/` files or what the app writes into
    Excel/Word: ΗΚΑΙ/ΗΚΑΛ, Ημερήσια Διαταγή (.docx), Υπηρεσίες/ΦΡΟΥΡΑ, Εξοδούχοι, Δυναμολόγιο; headings, columns, fonts,
-   capitals, signatures, print layout, pagination. An output may change only as part of a feature Michael asked for,
+   capitals, signatures, print layout, pagination. An output may change only as part of a feature Dimitris asked for,
    in that feature's PR, which says which outputs change and updates the golden baseline. Refactor PRs keep every
    output byte-identical: the engines xlsx / forms / hdDocx / print are only moved. Never edit `test/golden/outputs.txt`
    by hand or to make a PR pass.
@@ -621,18 +623,18 @@ src/renderer/    app/ (Root, Shell, routes, shortcuts, styles/index.css layer or
   `core/`, `main/`, `preload/`, store, IPC, build config = architecture. Shared UI primitives: architecture splits
   them with the same API, then their look is UI work. Print window: markup = UI, pagination = architecture.
 
-## Working with Claude Code on Michael's PC (Michael 8/12, moved from the cloud project)
+## Working with Claude Code on Dimitris's PC (from 11/12; Michael 8/12 moved it from the cloud project)
 - Start of a session: if `docs/handover/START-HERE.md` exists, read it first. `docs/handover/` is local only (in
   `.gitignore`: the repo is public). The plan of the work that is left is `docs/handover/REMAINING-PLAN.md`.
 - Memory: the project memory of the cloud project is in `docs/handover/memory/` (`MEMORY.md` = the index; read it, then
-  the topic file before work on that topic). Write each new decision of Michael, PR number and open question to
+  the topic file before work on that topic). Write each new decision of Dimitris, PR number and open question to
   `docs/handover/decisions.md` in the same session (date, his words, what it changes). Never commit `docs/handover/`,
   and never put real data of the unit (names, ΑΣΜ, phones, files from `data/` or `samples-private/`) in a commit or a PR.
 - Models: a plan, a design, a review and any work on the duty calculator, ΗΚΑΙ, Έντυπα, print, multi-file features or
   proposals = Opus; building an approved plan or a small clear-cut fix = Sonnet 5.5 (`/model`). Never Fable.
-  A new feature: plan (+ mockup) first, build only after Michael approves it.
-- Merge your own PR into `main` when typecheck, test and build pass on CI (`elegxos`), then tell Michael in one line.
-  Never merge with a red check. An output (Excel, Word, print) changes only in a feature Michael asked for (rule 1).
+  A new feature: plan (+ mockup) first, build only after Dimitris approves it.
+- Merge your own PR into `main` when typecheck, test and build pass on CI (`elegxos`), then tell Dimitris in one line.
+  Never merge with a red check. An output (Excel, Word, print) changes only in a feature Dimitris asked for (rule 1).
 - Almost nothing is tested on real Win7, real Excel or a real printer: say so in a report; never claim "works on Win7".
 - Permissions: `.claude/settings.json` allows the checks and git work, asks before a push, a PR, a merge or a golden or
   architecture baseline update, and denies `package:*`, force pushes, a push to `main` and reading `data/`.
@@ -643,12 +645,9 @@ src/renderer/    app/ (Root, Shell, routes, shortcuts, styles/index.css layer or
   measured).
 - WHEN a PR moves, renames or creates a file or folder this file names -> DO update this file in the same PR.
 
-## Replies to Michael
-Michael's rule (25/11), verbatim: "Before you write any direct response to me, ensure it is written in ASD-STE100
-Simplified Technical English, do not use techno-babble of any kind, do not physicalize things, always use the
-simplest turn of phrase, no need for synonymous phrases for variety, and use active voice."
-- Reply in English, even when Michael writes Greek (Michael 25/11): plain words, outcome first. Everything the app,
-  Excel and Word show stays Greek.
+## Replies to Dimitris
+- Reply in Greek, the language Dimitris writes in: plain words, outcome first, active voice, no techno-babble.
+  Code, identifiers and comments stay English; everything the app, Excel and Word show stays Greek.
 
 ## Subagent model selection
 When spawning subagents (Agent tool), pick the cheapest model that can do the job. Default to Sonnet when unsure.
@@ -656,7 +655,7 @@ When spawning subagents (Agent tool), pick the cheapest model that can do the jo
   mechanical refactors.
 - **Sonnet**: scoped research and synthesis: code exploration, "where is X used", tests for a known function.
 - **Opus**: only when the task needs planning, design tradeoffs or non-obvious judgment.
-- This does not change the thread rule: Opus plans, Sonnet 5.5 implements after Michael approves.
+- This does not change the thread rule: Opus plans, Sonnet 5.5 implements after Dimitris approves.
 - Guardrails: a Haiku subagent never spawns further subagents (if it needs to, it returns to its parent to re-scope);
   max spawn depth is 2; a subagent that needs a smarter model returns to its parent with a summary and never
   escalates itself.
