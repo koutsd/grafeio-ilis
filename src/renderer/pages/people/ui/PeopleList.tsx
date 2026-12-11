@@ -26,22 +26,39 @@ import {
   Select,
   Strip,
   VirtualList,
+  useColsReset,
+  type MoreSection,
   type ValueEvent,
 } from '../../../shared/ui';
 import { SigsMenu } from '../../../widgets/export';
 import { ROSTER_FILTERS } from '../../../../shared/rosterLists';
 import { dayName } from '../../../../shared/dates';
 import { usePeople } from '../model/usePeople';
-import { HEAD_KEYS, allFilters, ariaSort, chipTip, colsOf, gridOf, nextSort, peopleSub, sortArrow } from '../model/view';
-import { PersonCard, PersonRow } from './PersonRow';
+import { allFilters, chipTip, peopleSub } from '../model/view';
+import { PersonCard } from './PersonRow';
+import { PEOPLE_COLS, RosterTable } from './RosterTable';
 import { PickBar } from './PickBar';
 import { SaveViewDialog } from './SaveViewDialog';
 import { eidSelect, officeButtons, religionSelect, subSelect, unitChips } from './UnitFilters';
 
 type PeopleModel = ReturnType<typeof usePeople>;
 
+// The section «Φέρε άτομα» of the header menu.
+const bringSection = (nav: PeopleModel['nav']): MoreSection => ({
+  key: 'bring',
+  title: 'Φέρε άτομα',
+  rows: [
+    {
+      key: 'import',
+      label: 'Φέρε τους στρατιώτες από Excel…',
+      tip: 'Από το Excel του Δυναμολογίου (Ρυθμίσεις › Φέρε Δυναμολόγιο από Excel)',
+      onClick: () => nav.go('templates', { tab: 'import' }),
+    },
+  ],
+});
+
 // The page header: title, the counts line and the buttons that add, import, export and declare.
-function header(m: PeopleModel) {
+function header(m: PeopleModel, colsReset: MoreSection) {
   const { nav, narrow, xl, total, today, setAdding, exportXl, printRoster, unitMode, essoList, hp } = m;
   return (
     <PageHeader title="Στρατιώτες" sub={peopleSub(total, unitMode, essoList.length)}>
@@ -71,18 +88,7 @@ function header(m: PeopleModel) {
       />
       <MoreMenu
         sections={[
-          {
-            key: 'bring',
-            title: 'Φέρε άτομα',
-            rows: [
-              {
-                key: 'import',
-                label: 'Φέρε τους στρατιώτες από Excel…',
-                tip: 'Από το Excel του Δυναμολογίου (Ρυθμίσεις › Φέρε Δυναμολόγιο από Excel)',
-                onClick: () => nav.go('templates', { tab: 'import' }),
-              },
-            ],
-          },
+          bringSection(nav),
           {
             key: 'pick',
             title: 'Πολλοί μαζί',
@@ -115,6 +121,7 @@ function header(m: PeopleModel) {
               },
             ],
           },
+          ...(m.mobile ? [] : [colsReset]),
         ]}
       />
       </Writable>
@@ -286,18 +293,6 @@ function empty(m: PeopleModel) {
   );
 }
 
-// A sortable heading button.
-function heading(m: PeopleModel, k: string, l: string) {
-  const { sort, nav } = m;
-  return (
-    // biome-ignore lint/a11y/useAriaPropsSupportedByRole: frozen DOM, aria-sort on the heading button as before
-    <button key={k} type="button" aria-sort={ariaSort(sort, k)} onClick={() => nav.set({ sort: nextSort(sort, k) })}>
-      {l}
-      {sortArrow(sort, k)}
-    </button>
-  );
-}
-
 // Phone: one card per soldier.
 function cards(m: PeopleModel) {
   const { rows, height, stOf, lists, open, unitMode, date } = m;
@@ -311,60 +306,6 @@ function cards(m: PeopleModel) {
           <PersonCard key={p.id} p={p} style={style} unit={unitMode} day={date} st={stOf(p)} lists={lists} onOpen={open} />
         )}
       />
-    </div>
-  );
-}
-
-// Desktop: the table with its sortable headings and the virtual rows.
-function table(m: PeopleModel) {
-  const { rows, height, rowH, stOf, lists, open, narrow, withSt, filter, unit, room, dq, sort, nav, marks } = m;
-  const { unitMode, withSub, noPR, date } = m;
-  const [grid, gridMin] = gridOf(narrow, withSt, unitMode, withSub, noPR, m.all);
-  const cols = colsOf(narrow, unitMode, withSub, noPR);
-  return (
-    // biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with role="table" as before
-    <div className="ptable ptable--roster" role="table" aria-rowcount={rows.length}>
-      <div style={{ overflowX: 'auto' }}>
-        <div style={{ minWidth: gridMin + 'px' }}>
-          {/* biome-ignore lint/a11y/useFocusableInteractive: frozen DOM, the header row is not focusable */}
-          {/* biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with role="row" as before */}
-          <div className="ptable__head" role="row" style={{ gridTemplateColumns: grid }}>
-            <span>Α/Α</span>
-            {cols.filter(([k]) => HEAD_KEYS.includes(k)).map(([k, l]) => heading(m, k, l))}
-            {withSt && <span>{filter === 'leave' ? 'Άδεια' : 'Ποινή'}</span>}
-            {cols.filter(([k]) => !HEAD_KEYS.includes(k)).map(([k, l]) => heading(m, k, l))}
-          </div>
-          <VirtualList
-            items={rows}
-            rowHeight={rowH}
-            height={height}
-            resetKey={filter + '|' + unit + '|' + room + '|' + dq + '|' + sort.k + sort.dir}
-            renderRow={(p: Person, i, style) => (
-              <PersonRow
-                key={p.id}
-                p={p}
-                n={i + 1}
-                odd={i % 2 === 1}
-                style={style}
-                grid={grid}
-                narrow={narrow}
-                noPR={noPR}
-                unit={unitMode}
-                withSub={withSub}
-                day={date}
-                st={stOf(p)}
-                lists={lists}
-                selected={nav.params.person === p.id}
-                nm={marks.get('p' + p.id)}
-                onOpen={open}
-                pick={m.pick.picking}
-                ticked={m.pick.picked.has(p.id)}
-                onTick={m.pick.toggle}
-              />
-            )}
-          />
-        </div>
-      </div>
     </div>
   );
 }
@@ -386,14 +327,15 @@ function dialogs(m: PeopleModel) {
 /** The «Λίστα» tab. */
 export function PeopleList() {
   const m = usePeople();
+  const colsReset = useColsReset(PEOPLE_COLS);
   const { rows, mobile } = m;
   return (
     <div>
-      {header(m)}
+      {header(m, colsReset)}
       {toolbar(m)}
       {filters(m)}
       {m.pick.picking && <PickBar pick={m.pick} people={m.state.people} rooms={m.rooms} essos={m.essoList} shown={rows} onLeave={() => m.setLeaving(true)} onSkip={() => m.setSkipping(true)} />}
-      {rows.length === 0 ? empty(m) : mobile ? cards(m) : table(m)}
+      {rows.length === 0 ? empty(m) : mobile ? cards(m) : <RosterTable m={m} />}
       {dialogs(m)}
     </div>
   );

@@ -4,6 +4,7 @@
 // Owner layer: renderer/pages/vehicles. Why: ported from main (screens/vehicles.ts renderRow, #348). Kilometres show
 //   «ώρ.» for tracked vehicles (hours of the engine).
 // Covering test: test/screens-assets.test.ts.
+import { COLS } from '../../../shared/lib/colWidths';
 import type { CSSProperties } from 'react';
 import type { AssetRow } from '../../../../core/assets/assets';
 import { driverText, kmTxt, vehStatus } from '../../../../core/assets/vehicles';
@@ -45,7 +46,7 @@ export function VehicleTableRow({
     <div
       key={r.key}
       className={cx('ptable__row op__row', index % 2 === 1 && 'is-odd', selected && 'is-sel')}
-      style={{ ...style, gridTemplateColumns: VEHICLE_GRID }}
+      style={{ ...style, gridTemplateColumns: COLS }}
       role="row"
       tabIndex={0}
       aria-selected={selected}

@@ -161,6 +161,13 @@ export function gridOf(
   return [cols.join(' '), aa + ks.reduce((a, k) => a + w(k)[1], 0) + (withSt ? 220 : 0) + 18];
 }
 
+/** One key per column of `gridOf` (same order): «aa», the column keys, «st» for the status column. */
+export function gridKeys(narrow: boolean, withSt: boolean, unit = false, withSub = false, noPR = false): string[] {
+  const ks = colsOf(narrow, unit, withSub, noPR).map(([k]) => k);
+  const head = ks.filter((k) => HEAD_KEYS.includes(k));
+  return ['aa', ...head, ...(withSt ? ['st'] : []), ...ks.filter((k) => !HEAD_KEYS.includes(k))];
+}
+
 /** «Άδεια · 12/10–15/10» for the status column and the card badge (`dm` = dd/mm). */
 export const stTxt = (st: Status, lists?: UserLists): string =>
   `${statusKind(st, lists)} · ${dm(st.from)}${st.open ? ' – χωρίς λήξη' : st.to !== st.from ? `–${dm(st.to)}` : ''}`;

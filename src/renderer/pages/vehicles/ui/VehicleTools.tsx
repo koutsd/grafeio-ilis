@@ -4,13 +4,16 @@
 // Owner layer: renderer/pages/vehicles. Why: ported from main (screens/vehicles.ts VehiclesScreen, #383, Michael 24/11).
 // Covering test: test/oximata-redesign.test.ts.
 import { MenuBtn, type MenuItem } from '../../../widgets/registry-kit';
+import { MoreMenu, useColsReset } from '../../../shared/ui';
 import type { VehiclesModel } from '../model/useVehicles';
 import { filterList } from '../model/view';
+import { VEHICLE_COLS } from './VehicleTable';
 
 /** The row. */
 export function VehicleTools({ m }: { m: VehiclesModel }) {
   const { cat, setCat, filter, setFilter, vcats, vrows, rows, kpis, cfg } = m;
   const states = filterList(kpis, cfg.warnDays);
+  const colsReset = useColsReset(VEHICLE_COLS);
   const items: MenuItem[] = states.map(([f, l, n]) => ({
     label: (
       <>
@@ -60,6 +63,7 @@ export function VehicleTools({ m }: { m: VehiclesModel }) {
       <span className="op__count">
         {n === vrows.length ? n + (n === 1 ? ' όχημα' : ' οχήματα') : n + ' από ' + vrows.length}
       </span>
+      <MoreMenu sections={[colsReset]} />
     </div>
   );
 }

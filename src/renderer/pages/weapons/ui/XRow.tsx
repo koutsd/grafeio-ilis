@@ -3,13 +3,13 @@
 // Does NOT: edit or save anything: a second weapon changes in the register (Μητρώο).
 // Owner layer: renderer/pages/weapons. Why: ported from main (screens/weapons.ts, #367, 18/11): a person can hold more than one weapon.
 // Covering test: test/audit-1811-phase4.test.ts (rows), test/screens-main.test.ts.
+import { COLS } from '../../../shared/lib/colWidths';
 import { memo, type CSSProperties } from 'react';
 import { Badge } from '../../../shared/ui';
 import type { Asset } from '../../../../core/model/assets';
 import type { Person } from '../../../../shared/domain';
 import { rankTxt } from '../../../../shared/ranks';
 import { normPos, normRack, normWeapon, secondText, type WeaponInfo } from '../../../../shared/weapons';
-import { GRID } from '../model/layout';
 
 /** Props of `XRow`. */
 export interface XRowProps {
@@ -30,7 +30,7 @@ export const XRow = memo(function XRow({ p, a, info, style, onOpen }: XRowProps)
     // biome-ignore lint/a11y/useFocusableInteractive: frozen DOM, a div with role="row" as before
     <div
       className="ptable__row is-second"
-      style={{ ...style, gridTemplateColumns: GRID, cursor: 'default' }}
+      style={{ ...style, gridTemplateColumns: COLS, cursor: 'default' }}
       role="row"
     >
       <span />

@@ -18,6 +18,8 @@ export interface Prefs {
   calWarn: boolean;
   /** The alert of the Excel files that the user closed on «Σήμερα» (PR 2.9, optional): its words; a different alert shows again. */
   srcSeen?: string;
+  /** Column widths the user dragged (Dimitris 11/12, optional): px by column key, per table id (`shared/lib/colWidths.ts`). */
+  colW?: Record<string, Record<string, number>>;
 }
 export const DEFAULT_PREFS: Prefs = { theme: 'auto', density: 'normal', nav: 'auto', xlZoom: 'fit', rankNames: true, calWarn: true };
 const KEY = 'grafeio.prefs';

@@ -5,7 +5,8 @@
 // Covering test: test/oximata-redesign.test.ts, test/screens-assets.test.ts.
 import { useCallback, type CSSProperties } from 'react';
 import type { AssetRow } from '../../../../core/assets/assets';
-import { Button, VirtualList, useViewportHeight } from '../../../shared/ui';
+import { Button, ColResizer, VirtualList, useColWidths, useViewportHeight } from '../../../shared/ui';
+import { COLS, colsStyle } from '../../../shared/lib/colWidths';
 import { HEAD_H, ROW_H, type VehiclesModel } from '../model/useVehicles';
 import { VEHICLE_GRID, VEHICLE_MIN_W, VehicleTableRow } from './VehicleRow';
 
@@ -26,9 +27,13 @@ function Empty({ m }: { m: VehiclesModel }) {
   );
 }
 
+/** Id of the vehicles table in `grafeio.prefs` `colW` (the column widths the user set). */
+export const VEHICLE_COLS = 'vehicles';
+
 /** The table, or the empty text. */
 export function VehicleTable({ m }: { m: VehiclesModel }) {
   const height = useViewportHeight(300);
+  const cw = useColWidths(VEHICLE_COLS, VEHICLE_GRID, VEHICLE_MIN_W);
   const { state, today, cfg, sel } = m;
   const renderRow = useCallback(
     (r: AssetRow, i: number, style: CSSProperties) => (
@@ -49,7 +54,7 @@ export function VehicleTable({ m }: { m: VehiclesModel }) {
   if (m.rows.length === 0) return <Empty m={m} />;
   return (
     // biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with an ARIA role as in the other tables
-    <div className="ptable op__table" role="table" aria-rowcount={m.rows.length}>
+    <div className="ptable op__table" role="table" aria-rowcount={m.rows.length} style={colsStyle(cw.grid)}>
       <VirtualList
         className="op__body"
         scrollRef={m.body}
@@ -57,12 +62,12 @@ export function VehicleTable({ m }: { m: VehiclesModel }) {
         rowHeight={ROW_H}
         height={height}
         headHeight={HEAD_H}
-        minWidth={VEHICLE_MIN_W}
+        minWidth={cw.min}
         resetKey={m.cat + '|' + m.filter + '|' + m.dq}
         head={
           // biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with an ARIA role as in the other tables
           // biome-ignore lint/a11y/useFocusableInteractive: frozen DOM, a div with role="row" as in the other tables
-          <div className="ptable__head op__head" role="row" style={{ gridTemplateColumns: VEHICLE_GRID }}>
+          <div className="ptable__head op__head" role="row" style={{ gridTemplateColumns: COLS }}>
             <span>Είδος</span>
             <span>Πινακίδα</span>
             <span>Οδηγός</span>
@@ -70,6 +75,7 @@ export function VehicleTable({ m }: { m: VehiclesModel }) {
               Χλμ
             </span>
             <span>Κατάσταση</span>
+            <ColResizer acts={cw.acts} grid={cw.grid} />
           </div>
         }
         renderRow={renderRow}

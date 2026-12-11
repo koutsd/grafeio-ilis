@@ -47,6 +47,21 @@ export const gridLv = (nq: number) => GRID.replace(/ 160px$/, ' 58px'.repeat(nq)
  */
 export const gridAll = (nq: number) => GRID.replace(/ 160px$/, ' minmax(110px,1.4fr)' + ' 58px'.repeat(nq) + ' 62px');
 
+/**
+ * One key per column of `gridLv` / `gridAll` (head order), for the widths the user sets (`grafeio.prefs` `colW`):
+ * a new kind of leave adds a column without moving the width of another.
+ * @param lvIds - the ids of the leave columns
+ * @param withOffice - «Όλη η Μονάδα»: «Λόχος/Ίλη» before «Κατάσταση» and no button column
+ */
+export const cadreKeys = (lvIds: readonly string[], withOffice: boolean): string[] => [
+  'drag', 'aa', 'rank', 'os', 'last', 'first', 'am', 'phone', 'post',
+  ...(withOffice ? ['office'] : []),
+  'st',
+  ...lvIds.map((id) => 'lv:' + id),
+  'apal',
+  ...(withOffice ? [] : ['act']),
+];
+
 /** The three views of the screen (nav param `cview`): the list, the monthly leave plan and the duties of the cadre. */
 export const CADRE_VIEWS = [
   { value: 'list', label: 'Λίστα' },

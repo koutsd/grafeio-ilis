@@ -6,7 +6,8 @@
 //   `resetKey` and the arguments of `WRow` are unchanged, so the `memo` rows hold on a keystroke in the search.
 // Covering test: test/perf.test.ts (rows in the page), test/screens-main.test.ts.
 import type { CSSProperties } from 'react';
-import { Button, VirtualList } from '../../../shared/ui';
+import { Button, ColResizer, VirtualList, useColWidths, type ColWidths } from '../../../shared/ui';
+import { COLS, colsStyle } from '../../../shared/lib/colWidths';
 import { live as liveSts } from '../../../../shared/ranks';
 import { dm } from '../../../../shared/dates';
 import type { Asset } from '../../../../core/model/assets';
@@ -35,12 +36,12 @@ function sortHead(s: WeaponsApi, k: string, l: string) {
 }
 
 /** The header row: select-all, the sort buttons and the column names. */
-function tableHead(s: WeaponsApi) {
+function tableHead(s: WeaponsApi, cw: ColWidths) {
   const { allSel, setSel, tickable, date, today } = s;
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: frozen DOM, a div with role="row" as before
     // biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with an ARIA role as before
-    <div className="ptable__head" role="row" style={{ gridTemplateColumns: GRID }}>
+    <div className="ptable__head" role="row" style={{ gridTemplateColumns: COLS }}>
       <span>
         <input
           type="checkbox"
@@ -72,6 +73,7 @@ function tableHead(s: WeaponsApi) {
       {sortHead(s, 'rack', 'Οπλοβαστός')}
       <span data-tip="Η θέση του όπλου, ό,τι θέλεις να γράψεις (γράφεται με κεφαλαία και στο Excel)">Θέση</span>
       <span>Παρατήρηση</span>
+      <ColResizer acts={cw.acts} grid={cw.grid} />
     </div>
   );
 }
@@ -108,9 +110,40 @@ function weaponLine(s: WeaponsApi, it: Person | Item, k: number, style: CSSPrope
   );
 }
 
+/** Id of the «Όπλα» table in `grafeio.prefs` `colW` (the column widths the user set). */
+export const WEAPON_COLS = 'weapons';
+
+/** The table with the widths the user set; the first 4 columns stay in place in a sideways scroll (`--sticky-N`). */
+function WeaponGrid({ s }: { s: WeaponsApi }) {
+  const { rows, items, height, filter, dq, unit, room, sort } = s;
+  const cw = useColWidths(WEAPON_COLS, GRID, GRID_MIN);
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with an ARIA role as before
+    <div
+      className="ptable ptable--weapons"
+      role="table"
+      aria-rowcount={items ? items.length : rows.length}
+      data-itemof={items ? items.flatMap((x, k) => (x.a ? [] : [k])).join(',') : undefined}
+      style={colsStyle(cw.grid, 4)}
+    >
+      <VirtualList
+        className="weapons__body"
+        items={items || rows}
+        rowHeight={ROW_H}
+        height={height + WHEAD}
+        headHeight={WHEAD}
+        minWidth={cw.min}
+        head={tableHead(s, cw)}
+        resetKey={filter + '|' + dq + '|' + unit + '|' + room + '|' + JSON.stringify(sort)}
+        renderRow={(it: Person | Item, k: number, style: CSSProperties) => weaponLine(s, it, k, style)}
+      />
+    </div>
+  );
+}
+
 /** The rows, or a card saying why there are none. */
 export function weaponTable(s: WeaponsApi) {
-  const { rows, items, dq, unit, room, clear, empty, height, filter, sort } = s;
+  const { rows, dq, unit, room, clear, empty } = s;
   if (rows.length === 0)
     return (
       <div className="ui-card empty">
@@ -126,25 +159,5 @@ export function weaponTable(s: WeaponsApi) {
         )}
       </div>
     );
-  return (
-    // biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with an ARIA role as before
-    <div
-      className="ptable ptable--weapons"
-      role="table"
-      aria-rowcount={items ? items.length : rows.length}
-      data-itemof={items ? items.flatMap((x, k) => (x.a ? [] : [k])).join(',') : undefined}
-    >
-      <VirtualList
-        className="weapons__body"
-        items={items || rows}
-        rowHeight={ROW_H}
-        height={height + WHEAD}
-        headHeight={WHEAD}
-        minWidth={GRID_MIN}
-        head={tableHead(s)}
-        resetKey={filter + '|' + dq + '|' + unit + '|' + room + '|' + JSON.stringify(sort)}
-        renderRow={(it: Person | Item, k: number, style: CSSProperties) => weaponLine(s, it, k, style)}
-      />
-    </div>
-  );
+  return <WeaponGrid s={s} />;
 }

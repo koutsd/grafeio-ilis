@@ -1,0 +1,45 @@
+/*
+ * The handles that change the width of a table column (.colsz, `ColResizer.tsx`).
+ *
+ * Purpose: a layer over the heading row with a thin handle at the right edge of each heading; the handle shows its
+ *   line on hover and while it is dragged.
+ * Does NOT: lay out the table (its grid comes from `useColWidths`) or style the headings.
+ * Owner layer: renderer/shared/ui. Imported by ui.css into layer(shared-ui) from app/styles/index.css.
+ * Why: one look for the four tables with columns the user can widen (Dimitris 11/12). Tokens only, no nesting,
+ *   no !important. `:has()` gives the heading row a place for the layer without a class on every table.
+ * Covering test: bench:styles, test/contrast.test.ts.
+ */
+
+:where(*):has(> .colsz) {
+  position: relative;
+}
+.colsz {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.colsz__h {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--colsz-x) - 4px);
+  width: 8px;
+  cursor: col-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+.colsz__h::after {
+  content: "";
+  position: absolute;
+  top: 20%;
+  bottom: 20%;
+  left: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: transparent;
+}
+.colsz__h:hover::after,
+.colsz__h:active::after {
+  background: var(--primary);
+}
