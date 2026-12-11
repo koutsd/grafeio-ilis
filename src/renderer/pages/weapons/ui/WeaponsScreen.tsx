@@ -8,7 +8,7 @@
 //   screen. Michael, 18/10: exit and entry of weapons with reason and time, one button per row or tick many.
 // Covering test: test/screens-main.test.ts, test/perf.test.ts, test/weapons-page-view.test.ts.
 import { Fragment } from 'react';
-import { Icon, PageHeader, Tabs, Button, DateBar } from '../../../shared/ui';
+import { Icon, PageHeader, Tabs, Button, DateBar, MoreMenu, useColsReset } from '../../../shared/ui';
 import { WeaponInDialog, WeaponOutDialog } from '../../../features/weapon-move';
 import { SigsMenu } from '../../../widgets/export';
 import { dm, dow } from '../../../../shared/dates';
@@ -19,13 +19,14 @@ import { askDialog } from './AskDialog';
 import { MovesView } from './MovesView';
 import { RegistryView } from './registry/RegistryView';
 import { bulkBar, filtersBar, reasonStrip } from './WeaponFilters';
-import { weaponTable } from './WeaponTable';
+import { WEAPON_COLS, weaponTable } from './WeaponTable';
 import { pickBar, weaponToolbar } from './WeaponToolbar';
 import { shownTabs } from '../../../shared/lib/shown';
 
 /** The «Οπλισμός» page. */
 export function WeaponsScreen() {
   const s = useWeapons();
+  const colsReset = useColsReset(WEAPON_COLS);
   const { nav, date, today, tomorrow, xl, exportXl, tab, armedN, secN, total, outN, awayN, info, pm, hp } = s;
   const { outFor, setOutFor, outReason, setLastReason, setSel, setOnlySel, inFor, setInFor } = s;
   const tabs = (
@@ -85,6 +86,7 @@ export function WeaponsScreen() {
             {Icon.print}Εκτύπωση
           </Button>
           <SigsMenu form="weapons" date={date} label="ο Οπλισμός" disabled={xl} headId={hp.headId} go={exportXl} />
+          {tab !== 'moves' && <MoreMenu sections={[colsReset]} />}
         </div>
       </PageHeader>
       <div style={{ marginBottom: '12px' }}>{tabs}</div>

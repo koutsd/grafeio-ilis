@@ -686,8 +686,8 @@ dl.kv dt.kv__sub::before{content:"└ ";color:var(--border)}
 .ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(-n+4),.ptable--moves :is(.ptable__head,.ptable__row) > :nth-child(1){display:flex;align-items:center}
 .ptable--moves .ptable__row > .wmv__who{justify-content:center}
 .ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(1),.ptable--moves :is(.ptable__head,.ptable__row) > :nth-child(1){left:0}
-.ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(2){left:42px}.ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(3){left:72px}
-.ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(4){left:146px}
+.ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(2){left:var(--sticky-2,42px)}.ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(3){left:var(--sticky-3,72px)}
+.ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(4){left:var(--sticky-4,146px)}
 .ptable--moves :is(.ptable__head,.ptable__row) > :nth-child(2){left:36px;box-shadow:1px 0 0 var(--border)}
 .ptable--weapons .ptable__row.is-wout > :first-child{box-shadow:inset 3px 0 0 var(--bad-line)}.ptable--moves .ptable__row.is-auto > :first-child{box-shadow:inset 3px 0 0 var(--warn)}
 .ptable--moves .ptable__head > *{overflow:hidden;text-overflow:ellipsis}
@@ -1202,7 +1202,7 @@ button.lists__n{text-decoration:underline dotted;text-underline-offset:3px;color
 
 /* Στελέχη › Άδειες και απαλλαγές (17/11): στήλες λίστας, πλάκες υπολοίπων, καρτέλα απαλλαγών, κουτί Ρυθμίσεων */
 .cadre-tbl{min-width:960px}
-@media (max-width:1279px){.cadre-tbl{min-width:942px}.cadre-lv{display:none}.cadre-tbl :is(.ptable__head,.ptable__row){grid-template-columns:84px 40px 92px 44px minmax(110px,1.4fr) minmax(80px,1fr) 66px 100px minmax(56px,.6fr) minmax(110px,1.4fr) 160px!important}}
+@media (max-width:1279px){.cadre-tbl{min-width:942px}.cadre-lv,.cadre-tbl .colsz{display:none}.cadre-tbl :is(.ptable__head,.ptable__row){grid-template-columns:84px 40px 92px 44px minmax(110px,1.4fr) minmax(80px,1fr) 66px 100px minmax(56px,.6fr) minmax(110px,1.4fr) 160px!important}}
 .lv{display:flex;flex-direction:column;gap:14px}
 .lv__top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .lv__year{display:flex;align-items:center;gap:8px}

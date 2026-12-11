@@ -6,6 +6,7 @@
 // Owner layer: renderer/pages/cadre. Why: moved verbatim from screens/cadre.ts (Phase 6); the markup, keys and text
 //   nodes are exactly what the htm version rendered.
 // Covering test: test/screens-main.test.ts, test/cadre-page-view.test.ts, test/levels-17-readonly.test.ts.
+import { COLS } from '../../../shared/lib/colWidths';
 import { Writable } from '../../../shared/model';
 import type { DragEvent, KeyboardEvent, MouseEvent } from 'react';
 import type { Cadre } from '../../../../shared/domain';
@@ -140,7 +141,7 @@ export function cadreRow(c: Cadre, i: number, m: CadreModel) {
         drag === c.id && 'is-drag',
         over?.id === c.id && drag !== c.id && (over.after ? 'is-drop-after' : 'is-drop-before'),
       )}
-      style={{ gridTemplateColumns: m.grid }}
+      style={{ gridTemplateColumns: COLS }}
       role="row"
       tabIndex={0}
       {...dragProps(m, c.id)}
