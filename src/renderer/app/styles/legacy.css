@@ -625,6 +625,7 @@ table.legend td { padding: 6px; border-bottom: 1px solid var(--border); vertical
 .ptable--roster .ptable__head > *,.ptable--roster .ptable__row > *{padding-left:7px;padding-right:7px}
 .ptable--roster .ptable__head > *{padding-left:7px;padding-right:3px;letter-spacing:.02em}   /* capitals are wider: the narrow columns keep their titles whole; the left edge is the rows' (7px), so a title stands over its data */
 .ptable--roster .ptable__head > :first-child{overflow:visible;text-overflow:clip}
+.ptable--roster .vlist{scrollbar-gutter:stable}.ptable--roster .ptable__head:has(+ .vlist){padding-right:12px}   /* the rows lose 12px to their scrollbar (::-webkit-scrollbar above): the head loses the same, so the fr columns are as wide as the rows' */
 .ptable--roster .ptable__head > *{overflow:hidden;text-overflow:ellipsis;min-width:0}
 /* Δήλωση κατάστασης: λίστα με όλες τις καταστάσεις και σύνοψη των προηγούμενων βημάτων */
 .stpick{display:flex;flex-direction:column;gap:14px}
@@ -676,7 +677,7 @@ dl.kv dt.kv__sub::before{content:"└ ";color:var(--border)}
 /* Οπλισμός: αριθμός όπλου μέσα στη γραμμή */
 .ptable--weapons .ptable__head > *,.ptable--weapons .ptable__row > *{padding-left:7px;padding-right:7px}
 /* (review 29/10) οι επικεφαλίδες δεν πέφτουν πάνω στη διπλανή στήλη (έβγαινε «Θάλ. ▲.Ι.»): σπάνε σε δύο γραμμές· το επίθετο κόβεται με «…» (το κουμπί είναι μέσα στο span) */
-.ptable--weapons .ptable__head > *{white-space:normal;line-height:1.2;padding-left:7px;padding-right:4px;overflow-wrap:normal}.ptable--weapons .ptable__head > :is(:nth-child(9),:nth-child(10),:nth-child(12),:nth-child(13)){padding-left:16px;padding-right:0}   /* the title over a field starts where the text in the field starts (7 cell + 1 border + 8 padding) */.ptable--weapons .ptable__head > :nth-child(-n+3){white-space:nowrap}
+.ptable--weapons .ptable__head > *{white-space:normal;line-height:1.2;padding-left:7px;padding-right:4px;overflow-wrap:normal}.ptable--weapons .ptable__head > :is(:nth-child(9),:nth-child(10),:nth-child(12),:nth-child(13)){padding-left:16px;padding-right:0}.ptable--weapons .ptable__head > :nth-child(9){padding-left:14px}   /* the title over a field starts where the text in the field starts (7 cell + 1 border + 8 padding) */.ptable--weapons .ptable__head > :nth-child(-n+3){white-space:nowrap}
 /* Οπλισμός: ο πίνακας κυλά οριζόντια μέσα στο πλαίσιό του· οι πρώτες στήλες (επιλογή, Α/Α, βαθμός, επίθετο) μένουν κολλημένες αριστερά */
 .ptable--weapons .ptable__head,.ptable--moves .ptable__head{height:100%}
 .ptable--weapons .ptable__row,.ptable--moves .ptable__row{background:var(--card)}
