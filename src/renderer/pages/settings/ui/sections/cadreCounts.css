@@ -1,0 +1,14 @@
+/*
+ * «Στελέχη ανά βαθμό» (BEM block `cadre-counts`): the number fields of the cadre per rank, one per rank.
+ *
+ * Purpose: the look of the grid in ui/sections/SettingsCard.tsx: a long label («Ανθυπίλαρχοι-Ανθλγοι») takes two lines,
+ *   and the boxes of one row stay on one line (each box at the bottom of its cell).
+ * Does NOT: style `.settings-grid` or `.field` elsewhere.
+ * Owner layer: renderer/pages/settings. Imported by pages/pages.css into layer(pages).
+ * Why: tokens only, no nesting, no !important, no colour literals.
+ * Covering test: test/screens-settings-guide.test.ts, bench:styles.
+ */
+
+.cadre-counts > .field {
+  justify-content: space-between;
+}

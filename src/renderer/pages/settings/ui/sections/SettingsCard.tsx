@@ -72,7 +72,7 @@ function cadreCounts(m: UnitModel) {
       <span className="field__label" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
         Στελέχη ανά βαθμό ({HK()}, στήλη «Τοποθετημένοι») <HkRowsButton />
       </span>
-      <div className="settings-grid">
+      <div className="settings-grid cadre-counts">
         {cadreCountRows(state.settings.lists).map((r) => (
           <label key={r} className="field">
             <span className="field__help">{hkRowLabel(r)}</span>
