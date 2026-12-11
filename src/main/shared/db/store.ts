@@ -21,16 +21,16 @@ import {
 } from '../../../shared/domain';
 import { nowParts, today } from '../../../shared/dates';
 import { STORE_AMBIENT, applyAmbient } from '../../../core/ambient';
-import { capsPerService, ownKinds } from '../../../shared/rules';
 import { writeDurable } from '../../files';
 import { upgradeLists } from '../../../shared/ranks';
-import { isStatusKind, type ListKind } from '../../../shared/sources';
 import { CorruptDbError, quickCheck } from './errors';
 import { backupsToDelete, listBackups } from './backups';
 import { MIGRATIONS, SCHEMA_VERSION, UNDO_KEEP } from './schema';
 import { KV_ENTRIES, KV_KEYS, entriesOf } from './kv';
 import { applyKv, writeKv } from './kvState';
 import { diffMap, emptyPatch, type Patch } from './patch';
+import { REV_STEPS } from './revSteps';
+import { upgradeShared } from '../../../core/model/sharedServices';
 
 /**
  * The database of the app: state in memory, `data/ilh.db` on disk.
@@ -70,29 +70,13 @@ export class Store {
     }
     this.migrate(exists);
     this.load();
-    // Once: every own service (for example Πύλη) gets its own service capacity, with what applied until now through
-    // its kind (rev 6, capsPerService), and then counts as its own (rev 7, ownKinds), so that nobody's numbers change
-    const rev = this.state.settings.rev || 0;
-    if (rev < 7) {
-      const s0 = this.state;
-      const caps = rev < 6 ? capsPerService(s0.settings, s0.caps) : null;
-      const settings = { ...(ownKinds(s0.settings) || s0.settings), rev: 7 };
-      this.commit({ ...s0, ...(caps ? { caps } : {}), settings });
-      this.flush();
-    }
-    // rev 8 (Michael, 30/10: «γιατί δεν σβήνονται από το excel τα ιατρικά, άδειες, ποινές»): the status sheets
-    // write only what applies from today on, so expired ones are removed from the Excel (they stay in the app)
-    if ((this.state.settings.rev || 0) < 8) {
-      const s0 = this.state;
-      const src = s0.settings.sources || {};
-      const sources = Object.fromEntries(
-        Object.entries(src).map(([k, b]) => [
-          k,
-          b && isStatusKind(k as ListKind) ? { ...b, scope: 'active' as const } : b,
-        ]),
-      );
-      this.commit({ ...s0, settings: { ...s0.settings, sources, rev: 8 } });
-      this.flush();
+    // the settings revisions that need the whole state (revSteps.ts): each one is written at once
+    for (const step of REV_STEPS) {
+      const next = step(this.state);
+      if (next) {
+        this.commit(next);
+        this.flush();
+      }
     }
     // origin (Michael, 22/10): rank «ΕΠΟΠ ΛΧΙΑΣ» becomes rank ΛΧΙΑΣ with origin ΕΠΟΠ (only for those who have it); cadre specialty (Michael 24/11) joins the list
     const so = upgradeLists(this.state);
@@ -292,7 +276,7 @@ export class Store {
       e.put.forEach(([k, v]) => m.set(k, v));
       (next as any)[e.key] = KV_ENTRIES[e.key] === 'ids' ? [...m.values()] : Object.fromEntries(m);
     }
-    this.commit(next);
+    this.commit(upgradeShared(next) || next); // an action of an older version puts back its settings and seats
   }
 
   // flush=false: the caller writes once at the end (for example many history rows from one action)

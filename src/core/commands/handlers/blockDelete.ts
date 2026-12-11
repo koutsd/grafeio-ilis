@@ -10,7 +10,7 @@
 import type { ISODate } from '../../lib/dates';
 import type { BlockDef } from '../../model/duty';
 import { PHASE_NAME } from '../../model/duty';
-import { blocksOf, everyBlock, phaseList, phaseName, withBlocks } from '../../model/settingsAccess';
+import { blocksOf, everyBlock, isShared, phaseList, phaseName, withBlocks } from '../../model/settingsAccess';
 import type { AppState } from '../../model/state';
 import type { CommandOf, Result, Ctx } from '../types';
 import { phaseDelWhy } from '../phases';
@@ -44,6 +44,44 @@ function dropFrom(s: AppState, ctx: Ctx, keys: Set<string>): { guards: AppState[
 }
 
 /**
+ * `delPhase` with one list of services (rev 9): the services on in no other form are the form's own. Not used on any
+ * day: they leave with the form. Used: the form stays hidden (gone) for the history, its services are removed
+ * (`gone`) and their duties from tomorrow on go away, as before.
+ */
+function delShared(s: AppState, id: string, name: string, ctx: Ctx): Result {
+  const others = ['sven', 'spen', ...(s.settings.phases || []).filter((x) => x.id !== id && !x.gone).map((x) => x.id)];
+  const own = new Set(
+    s.settings.blocks
+      .filter((b) => !b.hidden && !b.offIn?.includes(id) && others.every((ph) => b.offIn?.includes(ph)))
+      .map((b) => b.id),
+  );
+  const mine = new Set(s.settings.blocks.filter((b) => own.has(b.id)).flatMap((b) => b.posts.map((p) => p.k)));
+  const used = mine.size > 0 && Object.values(s.guards).some((g) => Object.keys(g).some((k) => mine.has(k)));
+  const strip = (b: BlockDef): BlockDef => {
+    if (!b.offIn?.includes(id)) return b;
+    const { offIn: _was, ...rest } = b;
+    const offIn = b.offIn.filter((x) => x !== id);
+    return offIn.length ? { ...rest, offIn } : rest;
+  };
+  if (!used) {
+    const blocks = s.settings.blocks.filter((b) => !own.has(b.id)).map(strip);
+    const phases = s.settings.phases!.filter((x) => x.id !== id);
+    return {
+      state: { ...s, settings: { ...s.settings, phases, blocks } },
+      text: 'Διαγράφηκε το έντυπο υπηρεσιών ΦΡΟΥΡΑ ' + name,
+      files: [],
+    };
+  }
+  const { guards, gone } = dropFrom(s, ctx, mine);
+  const blocks = s.settings.blocks.map((b) => (own.has(b.id) ? goneBlock(b, ctx.today) : strip(b)));
+  const phases = s.settings.phases!.map((x) => (x.id === id ? { ...x, gone: ctx.today, blocks: [] } : x));
+  return {
+    state: { ...s, guards, settings: { ...s.settings, phases, blocks } },
+    text: 'Διαγράφηκε το έντυπο υπηρεσιών ΦΡΟΥΡΑ ' + name + ' (μένει κρυμμένο για το ιστορικό' + goneTxt(gone) + ')',
+    files: [],
+  };
+}
+/**
  * Handler of the command `delPhase`. Posts that only this form has: if they were used on some day, the form stays
  * hidden (gone) for the history and its duties from tomorrow on go away; otherwise it is deleted as before.
  */
@@ -52,6 +90,7 @@ export function handleDelPhase(s: AppState, c: CommandOf<'delPhase'>, ctx: Ctx):
   if (!f) throw new Error('Η ΣΒΕΝ και η ΣΠΕΝ δεν διαγράφονται (μόνο «Κρύψε»)');
   const why = phaseDelWhy(s, c.id);
   if (why) throw new Error(why);
+  if (isShared(s.settings)) return delShared(s, c.id, f.name, ctx);
   const mine = new Set(f.blocks.flatMap((b) => b.posts.map((p) => p.k)));
   for (const b of everyBlock({ ...s.settings, phases: (s.settings.phases || []).filter((x) => x.id !== c.id) }))
     for (const p of b.posts) mine.delete(p.k);

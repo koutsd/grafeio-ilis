@@ -16,7 +16,7 @@ function base(opArmed = false, strict = true): AppState {
   const st: Status = { id: 'ea', pid: EA, type: 'EA', from: '2026-10-10', to: '2026-10-20' };
   return {
     ...s, statuses: [st], rules: { ...s.rules, strictUnarmed: strict },
-    settings: { ...s.settings, phase: 'spen', blocksSpen: s.settings.blocksSpen.map(b => (b.kind === 'op' ? { ...b, armed: opArmed } : b)) }
+    settings: { ...s.settings, phase: 'spen', blocks: s.settings.blocks.map(b => (b.kind === 'op' ? { ...b, armed: opArmed } : b)) }
   };
 }
 const unarmed = new Set([...AOPLO, EA]);
@@ -54,8 +54,8 @@ describe('Αυστηρά Άοπλοι', () => {
   it('άοπλη σκοπιά: με «Αυστηρά Άοπλοι» ούτε ΕΑ ως τελευταία λύση, η θέση μένει κενή και το λέει', () => {
     const s0 = base();
     // σκοπιές άοπλες, όλες οι άλλες θέσεις πιασμένες· σε δύναμη μόνο ο ΕΑ και δύο ΑΟΠΛΟ
-    const blocksSpen = s0.settings.blocksSpen.map(b => (b.kind === 'sk' ? { ...b, armed: false } : b));
-    const s1: AppState = { ...s0, people: s0.people.map(p => ({ ...p, active: [EA, 2, 4].includes(p.id) })), settings: { ...s0.settings, blocksSpen } };
+    const blocks = s0.settings.blocks.map(b => (b.kind === 'sk' ? { ...b, armed: false } : b));
+    const s1: AppState = { ...s0, people: s0.people.map(p => ({ ...p, active: [EA, 2, 4].includes(p.id) })), settings: { ...s0.settings, blocks } };
     const taken = Object.fromEntries(postsOf(s1.settings).filter(x => x.kind !== 'sk').map(x => [x.k, 1]));
     const s: AppState = { ...s1, guards: { [D]: taken } };
     const r = fillDay(s, D);

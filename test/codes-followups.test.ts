@@ -9,6 +9,7 @@ import { DEFAULT_SETTINGS, migrateSettings, type AppState, type BlockDef } from 
 import { codeErrors } from '../src/shared/codes';
 import { Store } from '../src/main/db';
 import { needsBaselineReview } from '../src/renderer/screens/people';
+import { DEFAULT_BLOCKS, DEFAULT_BLOCKS_SPEN } from '../src/core/model/defaultBlocks';
 import { fakeState } from './fixtures';
 
 const ctx = { today: '2026-10-12', newId: () => Math.random().toString(36).slice(2) };
@@ -20,7 +21,7 @@ const codeOfK = (list: BlockDef[], k: string) => list.flatMap(b => b.posts).find
 describe('μετάβαση στους κωδικούς (B3)', () => {
   it('δική σου υπηρεσία θαλαμοφυλάκων στη ΣΒΕΝ δεν παίρνει τους κωδικούς της ΣΠΕΝ', () => {
     const mine: BlockDef = { id: 'c9', kind: 'th', name: 'Θαλαμοφύλακες γ΄', armed: false, custom: true, posts: [{ k: 'c9_1', label: 'Γ 1', short: '1' }, { k: 'c9_2', label: 'Γ 2', short: '2' }] };
-    const old = { ...DEFAULT_SETTINGS, rev: 2, blocks: [...noCodes(DEFAULT_SETTINGS.blocks), mine], blocksSpen: noCodes(DEFAULT_SETTINGS.blocksSpen) };
+    const old = { ...DEFAULT_SETTINGS, rev: 2, blocks: [...noCodes(DEFAULT_BLOCKS), mine], blocksSpen: noCodes(DEFAULT_BLOCKS_SPEN) };
     const m = migrateSettings(old);
     expect(['th1', 'th2', 'th3', 'th4'].map(k => codeOfK(m.blocksSpen, k))).toEqual(['Θ1', 'Θ2', 'Θ3', 'Θ4']);
     expect([codeOfK(m.blocks, 'th1'), codeOfK(m.blocks, 'th8')]).toEqual(['Θ1α', 'Θ4β']);

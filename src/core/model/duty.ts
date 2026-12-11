@@ -120,6 +120,9 @@ export interface BlockDef {
   // only when no unarmed person is free (with a warning). Counts only when !armed, not for Λ/Υ-Δ/Υ and not for «Μόνο
   // στελέχη»; missing = as always.
   only?: 'unarmed';
+  // offIn (Michael 11/12, settings rev 9): the forms (ΣΒΕΝ, ΣΠΕΝ, own) where the service is switched off; missing = on
+  // in every form. There is one list of services for all forms (core/model/sharedServices.ts).
+  offIn?: Phase[];
 }
 /**
  * «Ίδια άτομα για X μέρες» of a duty (Michael 1/12, main #435): periods of `days` days counted from the day `from`. On

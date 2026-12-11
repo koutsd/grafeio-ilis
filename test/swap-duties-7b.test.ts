@@ -19,7 +19,7 @@ const run = (s: AppState, c: Command, today = T) => exec(s, c, today).state;
 // 3, 4, 5 με υπηρεσία: Τετ Θ1α (3), Κυρ Θ3β (4), Τετ Μ1 (5)
 const base = (): AppState => {
   const s = fakeState(20);
-  return { ...s, people: s.people.map(p => ({ ...p, post: null, si: 'Ι1' })), guards: { [WED]: { th1: 3, mg1: 5 }, [SUN]: { th7: 4 } } };
+  return { ...s, people: s.people.map(p => ({ ...p, post: null, si: 'Ι1' })), guards: { [WED]: { th1: 3, mg1: 5 }, [SUN]: { op3: 4 } } };
 };
 const A = (k?: string) => ({ pid: 3, date: WED, ...(k ? { k } : {}) });
 
@@ -29,8 +29,8 @@ describe('Ανταλλαγή υπηρεσιών: περιπτώσεις', () => 
     expect(s.guards[WED]).toEqual({ th1: 5, mg1: 3 });
   });
   it('(α) άλλη μέρα: ο καθένας παίρνει τη θέση του άλλου εκείνη τη μέρα', () => {
-    const s = run(base(), { t: 'swapDuties', a: A('th1'), b: { pid: 4, date: SUN, k: 'th7' } });
-    expect(s.guards[WED]).toEqual({ th1: 4, mg1: 5 }); expect(s.guards[SUN]).toEqual({ th7: 3 });
+    const s = run(base(), { t: 'swapDuties', a: A('th1'), b: { pid: 4, date: SUN, k: 'op3' } });
+    expect(s.guards[WED]).toEqual({ th1: 4, mg1: 5 }); expect(s.guards[SUN]).toEqual({ op3: 3 });
   });
   it('(β) υπηρεσία + κενό κελί της ίδιας μέρας: περνά στον άλλον', () => {
     const s = run(base(), { t: 'swapDuties', a: A('th1'), b: { pid: 8, date: WED } });
@@ -54,14 +54,14 @@ describe('Ανταλλαγή υπηρεσιών: περιπτώσεις', () => 
 describe('Ανταλλαγή υπηρεσιών: κανόνες', () => {
   it('σπάει κανόνας (άδεια): θέλει αιτία· με force περνά και η αιτία μπαίνει στο ιστορικό', () => {
     const s = run(base(), { t: 'declare', cmd: { type: 'LEAVE', pids: [4], from: WED, to: WED } });
-    expect(() => run(s, { t: 'swapDuties', a: A('th1'), b: { pid: 4, date: SUN, k: 'th7' } })).toThrow(/Δεν γίνεται η ανταλλαγή/);
-    const r = exec(s, { t: 'swapDuties', a: A('th1'), b: { pid: 4, date: SUN, k: 'th7' }, force: 'εντολή λοχία' });
+    expect(() => run(s, { t: 'swapDuties', a: A('th1'), b: { pid: 4, date: SUN, k: 'op3' } })).toThrow(/Δεν γίνεται η ανταλλαγή/);
+    const r = exec(s, { t: 'swapDuties', a: A('th1'), b: { pid: 4, date: SUN, k: 'op3' }, force: 'εντολή λοχία' });
     expect(r.state.guards[WED].th1).toBe(4); expect(r.text).toMatch(/εντολή λοχία/);
   });
   it('ανάπαυση: ισχύει στη νέα μέρα του καθενός', () => {
     // ο 5 έχει Τετ· ο 4 Κυρ. Ο 4 παίρνει Τετ, ο 3 παίρνει Κυρ: ο 3 δεν έχει άλλη υπηρεσία κοντά → καθαρά
     const s = base();
-    const pl = swapPlan({ ...s, guards: { ...s.guards, [addD(SUN, 1)]: { mg1: 3 } } }, { pid: 3, date: WED, k: 'th1' }, { pid: 4, date: SUN, k: 'th7' }, T);
+    const pl = swapPlan({ ...s, guards: { ...s.guards, [addD(SUN, 1)]: { mg1: 3 } } }, { pid: 3, date: WED, k: 'th1' }, { pid: 4, date: SUN, k: 'op3' }, T);
     expect(pl.soft.join()).toMatch(/ανάπαυση/);   // ο 3 στην Κυριακή έχει υπηρεσία Δευτέρα
   });
   it('δύο υπηρεσίες την ίδια μέρα: το (β) σε στρατιώτη που έχει ήδη υπηρεσία', () => {
@@ -72,11 +72,11 @@ describe('Ανταλλαγή υπηρεσιών: κανόνες', () => {
   it('Σ.Ι. ΑΟΠΛΟ σε ένοπλη θέση θέλει αιτία· ο στρατιώτης με Σ.Ι. Ι1 δεν έχει πρόβλημα', () => {
     const s0 = base(); const s: AppState = { ...s0, people: s0.people.map(p => (p.id === 4 ? { ...p, si: 'Ι3 ΑΟΠΛΟ' } : p)), settings: { ...s0.settings, blocks: s0.settings.blocks.map(b => (b.id === 'th' ? { ...b, armed: true } : b)) } };
     expect(guardUnavailable(s, WED, 4, 'th1')).toBeTruthy();
-    expect(() => run(s, { t: 'swapDuties', a: A('th1'), b: { pid: 4, date: SUN, k: 'th7' } })).toThrow(/Δεν γίνεται η ανταλλαγή/);
+    expect(() => run(s, { t: 'swapDuties', a: A('th1'), b: { pid: 4, date: SUN, k: 'op3' } })).toThrow(/Δεν γίνεται η ανταλλαγή/);
     // με PostDef.unarmed η θέση είναι άοπλη: περνά
     const u = run(s, { t: 'editBlock', phase: 'sven', id: 'th', name: '', hrs: {}, unarmed: ['th1'] });
     expect(guardUnavailable(u, WED, 4, 'th1')).toBeNull();
-    expect(() => run(u, { t: 'swapDuties', a: A('th1'), b: { pid: 4, date: SUN, k: 'th7' } })).not.toThrow(/Σ\.Ι\./);
+    expect(() => run(u, { t: 'swapDuties', a: A('th1'), b: { pid: 4, date: SUN, k: 'op3' } })).not.toThrow(/Σ\.Ι\./);
   });
   it('όριο υπηρεσιών: ο παραλήπτης που θα ξεπεράσει το όριο μήνα θέλει αιτία', () => {
     const s0 = base(); const s: AppState = { ...s0, rules: { ...s0.rules, dutyMax: 1, dutyMaxPer: 'month' }, guards: { ...s0.guards, '2026-12-10': { th1: 8 } } };
@@ -86,7 +86,7 @@ describe('Ανταλλαγή υπηρεσιών: κανόνες', () => {
     expect(pl2.soft.join()).toMatch(/όριο/i);
   });
   it('μέρα που πέρασε: θέλει ξεκλείδωμα (unlock)', () => {
-    const cmd = { t: 'swapDuties', a: A('th1'), b: { pid: 4, date: SUN, k: 'th7' } } as const;
+    const cmd = { t: 'swapDuties', a: A('th1'), b: { pid: 4, date: SUN, k: 'op3' } } as const;
     expect(() => run(base(), cmd, '2026-12-03')).toThrow(/ξεκλείδωσέ/);
     expect(run(base(), { ...cmd, unlock: true }, '2026-12-03').guards[WED].th1).toBe(4);
   });
@@ -97,9 +97,9 @@ const addD = (d: string, n: number) => { const x = new Date(d + 'T00:00:00Z'); x
 describe('Ανταλλαγή υπηρεσιών: μετρητές, «Μετρά για 1», αναίρεση', () => {
   it('αργίες: ο ένας παίρνει Κυριακή (+1), ο άλλος τη χάνει (−1)', () => {
     expect(isHol(base().settings, SUN)).toBe(true); expect(isHol(base().settings, WED)).toBe(false);
-    const s = base(); const pl = swapPlan(s, A('th1'), { pid: 4, date: SUN, k: 'th7' }, T);
+    const s = base(); const pl = swapPlan(s, A('th1'), { pid: 4, date: SUN, k: 'op3' }, T);
     expect(pl.hol).toEqual([{ pid: 3, before: 0, after: 1 }, { pid: 4, before: 1, after: 0 }]);
-    const r = run(s, { t: 'swapDuties', a: A('th1'), b: { pid: 4, date: SUN, k: 'th7' } });
+    const r = run(s, { t: 'swapDuties', a: A('th1'), b: { pid: 4, date: SUN, k: 'op3' } });
     expect(dutyStats(r).get(3)!.hol).toBe(1); expect(dutyStats(r).get(4)!.hol).toBe(0);
     expect(pl.month).toEqual([]);   // το ίδιο σύνολο μήνα
   });
@@ -109,7 +109,7 @@ describe('Ανταλλαγή υπηρεσιών: μετρητές, «Μετρά 
   });
   it('«Μετρά για 1»: όποιος αλλάζει αριθμό υπηρεσιών στη μέρα χάνει την απάντηση· όποιος μένει με τον ίδιο την κρατά', () => {
     const b0 = base();   // μονάδα: 2 υπηρεσίες την ίδια μέρα επιτρέπονται
-    let s: AppState = { ...b0, settings: { ...b0.settings, mode: 'unit' }, rules: { ...b0.rules, twoPerDay: 'free', twoGap: 0 }, guards: { [WED]: { th1: 3, mg1: 3, th2: 5 }, [SUN]: { th7: 4 } } };
+    let s: AppState = { ...b0, settings: { ...b0.settings, mode: 'unit' }, rules: { ...b0.rules, twoPerDay: 'free', twoGap: 0 }, guards: { [WED]: { th1: 3, mg1: 3, th2: 5 }, [SUN]: { op3: 4 } } };
     s = run(s, { t: 'setDutyOnce', date: WED, who: '3', once: true }); s = run(s, { t: 'setDutyOnce', date: WED, who: '5', once: true });
     expect(monthDuties(s, WED, 3, undefined, true)).toBe(1);
     // (β): ο 3 δίνει th1 σε κενό κελί του 8 → ο 3 έχει 1 υπηρεσία, η απάντησή του σβήνεται· ο 5 δεν άλλαξε
@@ -123,7 +123,7 @@ describe('Ανταλλαγή υπηρεσιών: μετρητές, «Μετρά 
     expect(r3.guards[WED].th4).toBe(6);
   });
   it('μία αναίρεση γυρίζει ακριβώς την προηγούμενη κατάσταση (patch)', () => {
-    const s = base(); const r = exec(s, { t: 'swapDuties', a: A('th1'), b: { pid: 4, date: SUN, k: 'th7' } });
+    const s = base(); const r = exec(s, { t: 'swapDuties', a: A('th1'), b: { pid: 4, date: SUN, k: 'op3' } });
     expect(r.text).toMatch(/Ανταλλαγή υπηρεσιών/); expect(r.text).toContain('02/12'); expect(r.text).toContain('06/12');
     for (const p of s.people.filter(x => [3, 4].includes(x.id))) expect(r.text).toContain(p.last);
     expect(r.state.guards).not.toEqual(s.guards); expect(s.guards[WED].th1).toBe(3);   // η αρχική κατάσταση δεν αλλάζει (καθαρή συνάρτηση)
@@ -134,11 +134,11 @@ describe('Ανταλλαγή υπηρεσιών: μετρητές, «Μετρά 
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gipl-'));
     const WASM = path.join(__dirname, '..', 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm');
     const st = new Store(dir, WASM); await st.open();
-    const b0 = base(); const s0: AppState = { ...b0, settings: { ...b0.settings, mode: 'unit' }, rules: { ...b0.rules, twoPerDay: 'free', twoGap: 0 }, guards: { [WED]: { th1: 3, mg1: 3 }, [SUN]: { th7: 4 } } };
+    const b0 = base(); const s0: AppState = { ...b0, settings: { ...b0.settings, mode: 'unit' }, rules: { ...b0.rules, twoPerDay: 'free', twoGap: 0 }, guards: { [WED]: { th1: 3, mg1: 3 }, [SUN]: { op3: 4 } } };
     st.commit(s0);
     st.commit(run(st.state, { t: 'setDutyOnce', date: WED, who: '3', once: true }));
     const before = JSON.stringify({ g: st.state.guards, o: st.state.dutyOnce });
-    const p = st.commit(run(st.state, { t: 'swapDuties', a: A('th1'), b: { pid: 4, date: SUN, k: 'th7' }, force: 'δοκιμή' }));
+    const p = st.commit(run(st.state, { t: 'swapDuties', a: A('th1'), b: { pid: 4, date: SUN, k: 'op3' }, force: 'δοκιμή' }));
     expect(st.state.guards[WED]).toEqual({ th1: 4, mg1: 3 }); expect(st.state.dutyOnce?.[WED]).toBeUndefined();
     st.revert(p);
     expect(JSON.stringify({ g: st.state.guards, o: st.state.dutyOnce })).toBe(before);
@@ -150,7 +150,7 @@ describe('Ανταλλαγή υπηρεσιών: μετρητές, «Μετρά 
 describe('Ανταλλαγή υπηρεσιών: παράθυρο (rewrite)', () => {
   it('γραμμές ελέγχου, κελί και γιατί είναι γκρι το κουμπί', () => {
     const s = base(); const who = (id: number) => 'P' + id;
-    const pl = swapPlan(s, A('th1'), { pid: 4, date: SUN, k: 'th7' }, T);
+    const pl = swapPlan(s, A('th1'), { pid: 4, date: SUN, k: 'op3' }, T);
     expect(planLines(pl, who).map(l => (l.ok ? '✓ ' : '⚠ ') + l.text)).toEqual([
       '✓ Κανείς δεν έχει άδεια, ιατρικό, έξοδο ή κανόνα που να εμποδίζει',
       '⚠ ΣΚ/αργία: P3 +1 αργία (0 → 1)', '⚠ ΣΚ/αργία: P4 −1 αργία (1 → 0)',

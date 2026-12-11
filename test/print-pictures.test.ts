@@ -36,11 +36,11 @@ describe('χωρίς εικόνες, τίποτα δεν αλλάζει', () => 
   ];
   const HASH: Record<string, string> = {
     hkai: '4af69b8ec2d22f58/4cc2d40d06a54a8f',
-    froura: '2a2f8450506f3bfa/02f31a002126917d',
+    froura: '3ae367266a0e31a5/9421c42abd2bf4d7',
     'froura-spen': '99a6928d61607219/6b472816ee57350c',
     exodouxoi: '557f273745515d35/88e22c25eb96a371',
     'fill-hkai': '5391405be5db939a/b12dc3d494d9db8f',
-    'fill-froura': 'ca385019f59bc6c9/7b598eb5ac3e9b1b',
+    'fill-froura': 'a0f05879ed10fedf/e928f9645d38b4e0',
     'fill-outs': '37b41167f36daee5/5881c3cfc81bf566',
   };
   for (const [name, get] of files) {

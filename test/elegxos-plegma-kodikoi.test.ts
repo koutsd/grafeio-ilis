@@ -22,7 +22,8 @@ const st = (o: Partial<Status> & Pick<Status, 'id' | 'pid' | 'type' | 'from' | '
 function fixture(): AppState {
   const s = fakeState(6);
   const th = DEFAULT_BLOCKS.find(b => b.id === 'th')!;
-  const settings = { ...s.settings, phase: 'sven' as const, blocks: [th, own('c1', 'Πύλη')], blocksSpen: [...(s.settings.blocksSpen || []), own('c2', 'Κουζίνα')] };
+  // one list of services (rev 9): «ΠΥΛΗ» off in ΣΠΕΝ, «ΚΟΥΖΙΝΑ» off in ΣΒΕΝ
+  const settings = { ...s.settings, phase: 'sven' as const, blocks: [th, { ...own('c1', 'Πύλη'), offIn: ['spen'] }, { ...own('c2', 'Κουζίνα'), offIn: ['sven'] }] };
   return {
     ...s, settings,
     guards: { '2026-10-02': { th1: 1, c1a: 2 }, '2026-10-05': { th2: 1 } },

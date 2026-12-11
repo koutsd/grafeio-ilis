@@ -10,7 +10,7 @@ const ctx: Ctx = { today: '2026-10-20', newId: () => 'k' + ++seq };
 export const run = (s: AppState, c: Command) => { try { return apply(s, c, ctx).state; } catch { return s; } };
 const rng = (seed: number) => () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
 export const DAYS: ISODate[] = []; for (let d = '2026-10-21'; d <= '2026-11-04'; d = addDays(d, 1)) DAYS.push(d);
-const POSTS = ['ly', 'dy', 'th1', 'th3', 'th8', 'mg1', 'op2', 'sk3a', 'tae'];
+const POSTS = ['ly', 'dy', 'th1', 'th3', 'op4', 'mg1', 'op2', 'sk3a', 'tae'];
 const TIMES = ['06:00', '10:00', '14:00', '16:00', '18:00', '22:00'];
 
 // realistic: όπως στην οθόνη χωρίς επιβεβαίωση (όποιος έχει υπηρεσία, ποινή, άδεια… δεν παίρνει έξοδο)

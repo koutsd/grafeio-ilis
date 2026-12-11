@@ -14,6 +14,7 @@ import { tnorm, type FNum, type FTable, type FrouraMap } from '../../tplmap';
 import type { Seat } from './frouraSeats';
 import { refOf } from './common';
 import { DEFAULT_BLOCKS, DEFAULT_BLOCKS_SPEN, type BlockDef, type Post } from '../../../shared/domain';
+import { DEFAULT_SERVICES } from '../../../core/model/defaultBlocks';
 
 type Rect = { r1: number; r2: number; c1: number; c2: number };
 
@@ -35,7 +36,8 @@ export function frouraTitles(
     const ids = new Set(posts.filter((x) => seats.get(x.k)?.t === t).map((x) => x.block));
     if (ids.size !== 1) continue;
     const b = blocks.find((x) => x.id === [...ids][0]);
-    const def = b && defs.find((x) => x.id === b.id);
+    // one list of services (rev 9): the Οπλοφύλακες of ΣΒΕΝ compare with the default list
+    const def = b && (defs.find((x) => x.id === b.id) || DEFAULT_SERVICES.find((x) => x.id === b.id));
     const name = b?.name.replace(/\s+/g, ' ').trim();
     if (!b || b.custom || !def || !name || name === def.name || tnorm(name) === tnorm(t.title)) continue;
     out.set(t, name);

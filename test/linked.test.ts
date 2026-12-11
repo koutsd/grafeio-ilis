@@ -324,7 +324,7 @@ describe('έλεγχος υπηρεσιών (μηνιαίο πλέγμα)', () =
     s2 = run(s2, { t: 'assign', date: '2026-09-10', k: 'ly', pid: 1, force: 'δοκιμή' });
     const w = planDutiesWrite(sh, b, s2, TODAY);
     const c1 = 12, c10 = 21;
-    expect(w.sets).toEqual(expect.arrayContaining([{ r: 3, c: c1, v: 'Μ1' }, { r: 4, c: c1, v: 'Θ2α' }, { r: 2, c: c10, v: 'ΛΥ' }]));
+    expect(w.sets).toEqual(expect.arrayContaining([{ r: 3, c: c1, v: 'Μ1' }, { r: 4, c: c1, v: 'Θ2' }, { r: 2, c: c10, v: 'ΛΥ' }]));
     expect(w.sets).toHaveLength(3); expect(w.warn).toBeUndefined();
     expect(w.sets.some(x => x.r === 7)).toBe(false);   // Κ.Α του 6ου μένει
     expect(w.notFound).toEqual([]);
@@ -345,7 +345,7 @@ describe('έλεγχος υπηρεσιών (μηνιαίο πλέγμα)', () =
     const w = await writeSource('duties', b, s2, { keys: [], at: 'x', mtime: 0, size: 0 }, TODAY);
     expect(w.ok && w.changed).toBe(2);
     const rows = (await sheetOf(file, sh.name)).rows;
-    expect([rows[3][40], rows[4][41]]).toEqual(['Θ1Α', 'Μ1']);
+    expect([rows[3][40], rows[4][41]]).toEqual(['Θ1', 'Μ1']);   // the codes of ΣΠΕΝ since rev 9 (Michael 11/12)
   });
 });
 

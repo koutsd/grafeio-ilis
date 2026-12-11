@@ -183,6 +183,6 @@ describe('υπηρεσίες με το χέρι: το παράθυρο', () => {
     const st = { state: s, today: T, run: async () => true, undoMark: () => ({ label: 'Αναίρεση', fn: () => {} }) } as unknown as StoreValue;
     const h = renderToString(React.createElement(StoreCtx.Provider, { value: st }, React.createElement(DutyHandDialog, { ym: YM, onClose: () => {} })));
     expect(h).toContain('Υπηρεσίες του μήνα με το χέρι'); expect(h).toContain('εφ. <!-- -->2'); expect(h).toContain('Σύνολο μήνα'); expect(h).toContain('Μηδένισε τον μήνα');
-    expect(h).toContain('3<!-- --> ενεργές υπηρεσίες'); expect(h).toContain('value="5"'); expect(h).toContain('hand__tot">5<');
+    expect(h).toContain('4<!-- --> ενεργές υπηρεσίες');   // ΣΒΕΝ has Οπλοφύλακες since rev 9 expect(h).toContain('value="5"'); expect(h).toContain('hand__tot">5<');
   });
 });

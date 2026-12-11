@@ -35,8 +35,8 @@ describe('Κ-Υ1 ένοπλες θέσεις', () => {
   }
   it('ΕΑ: επιτρέπεται σε άοπλη θέση (Κ-Υ2), αλλά όχι σε μαγειρεία (λοχίας, 10/10)', () => {
     const s = declare(armed(fakeState(20)), 'EA', 2, D);
-    expect(guardUnavailable(s, D, 2, 'th5')).toBeNull();
-    expect(run(s, { t: 'assign', date: D, k: 'th5', pid: 2 }).guards[D].th5).toBe(2);
+    expect(guardUnavailable(s, D, 2, 'op1')).toBeNull();
+    expect(run(s, { t: 'assign', date: D, k: 'op1', pid: 2 }).guards[D].op1).toBe(2);
     expect(guardUnavailable(s, D, 2, 'mg1')).toMatch(/Όχι μαγειρεία: ΕΑ/);
     // κανένα πλήρες μπλοκάρισμα (Michael, 17/10): χωρίς αιτία όχι, με αιτία ναι
     expect(() => run(s, { t: 'assign', date: D, k: 'mg1', pid: 2 })).toThrow(/Όχι μαγειρεία/);
@@ -333,7 +333,8 @@ describe('Υπενθυμίσεις «Σήμερα»', () => {
 });
 
 describe('Απαντήσεις του λοχία (10/10)', () => {
-  const spen = (s: AppState, blocksSpen = s.settings.blocksSpen): AppState => ({ ...s, settings: { ...s.settings, phase: 'spen' as const, blocksSpen } });
+  // one list of services (rev 9): `blocks` is the list of every form
+  const spen = (s: AppState, blocks = s.settings.blocks): AppState => ({ ...s, settings: { ...s.settings, phase: 'spen' as const, blocks } });
   it('ΕΟ/ΕΑ σε άοπλη σκοπιά: μόνο αν δεν υπάρχει άλλος, με προειδοποίηση', () => {
     const sk = { ...DEFAULT_BLOCKS_SPEN.find(b => b.id === 'sk')!, armed: false };
     const s = declare(spen(fakeState(3), [sk]), 'EO', 1, D);
@@ -456,7 +457,7 @@ describe('Από την εφαρμογή του άλλου γραφέα', () => 
   });
   it('ΣΤΕΠ: σε καμία υπηρεσία, ούτε άοπλη (Michael, 13/10)', () => {
     const s = declare(fakeState(20), 'STEP', 2, D);
-    for (const k of ['th5', 'mg1']) expect(guardUnavailable(s, D, 2, k)).toMatch(/ΣΤΕΠ/);
+    for (const k of ['op1', 'mg1']) expect(guardUnavailable(s, D, 2, k)).toMatch(/ΣΤΕΠ/);
   });
 });
 

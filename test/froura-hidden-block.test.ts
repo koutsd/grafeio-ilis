@@ -52,10 +52,10 @@ describe('ΦΡΟΥΡΑ: ανενεργή υπηρεσία', () => {
     expect(rowOf(b.d.cells, /^ΑΛΧΙΑΣ ΙΛΗΣ$/)).toBe(rowOf(a.d.cells, /^ΑΛΧΙΑΣ ΙΛΗΣ$/) - 2);
     expect(b.d.merges).not.toContain('A9:D9'); expect(b.d.merges).not.toContain('A10:E10');
   });
-  it('πίνακας δίπλα σε άλλον (β΄ θαλαμοφύλακες): αδειάζει μόνο το κομμάτι του, οι γραμμές μένουν', async () => {
+  it('πίνακας δίπλα σε άλλον (οπλοφύλακες): αδειάζει μόνο το κομμάτι του, οι γραμμές μένουν', async () => {
     const s = mk('sven');
-    const a = await out(s); const b = await out(off(s, ['th2']));
-    expect(a.d.cells.J12).toBe('ΘΑΛΑΜΟΦΥΛΑΚΕΣ'); expect(b.d.cells.J12).toBeUndefined();
+    const a = await out(s); const b = await out(off(s, ['op']));
+    expect(a.d.cells.J12).toBe('ΟΠΛΟΦΥΛΑΚΕΣ'); expect(b.d.cells.J12).toBeUndefined();
     expect(b.d.cells.I13).toBeUndefined(); expect(b.d.cells.K13).toBeUndefined();
     expect(b.d.cells.C12).toBe('ΘΑΛΑΜΟΦΥΛΑΚΕΣ'); expect(b.d.cells.D13).toBe(a.d.cells.D13);
     expect(rowOf(b.d.cells, /^ΤΙΜΩΡΗΜΕΝΟΙ$/)).toBe(rowOf(a.d.cells, /^ΤΙΜΩΡΗΜΕΝΟΙ$/));
@@ -78,13 +78,14 @@ describe('ΦΡΟΥΡΑ: ανενεργή υπηρεσία', () => {
   });
   it('τίποτα ανενεργό: ίδια κελιά με το έντυπο όπως πάντα', async () => {
     const s = mk('sven');
-    const a = await out(s); const b = await out(setBlocks(s, 'sven', bs => bs.map(x => ({ ...x, hidden: false }))));
+    const a = await out(s); // sk and tae are off in ΣΒΕΝ (one list of services, rev 9): saving the list as it is changes nothing
+    const b = await out(setBlocks(s, 'sven', bs => bs.map(x => ({ ...x }))));
     expect(b.d).toEqual(a.d);
     expect(a.d.cells.F26).toBe('ΜΑΓΕΙΡΕΙΑ '); expect(a.d.cells.A34).toBe('ΤΙΜΩΡΗΜΕΝΟΙ');
   });
   it('κενές θέσεις της προεπισκόπησης: μετακινούνται μαζί με τις γραμμές', async () => {
     const s = mk('sven');
-    const a = await out(s); const b = await out(off(s, ['th', 'th2']));
+    const a = await out(s); const b = await out(off(s, ['th', 'op']));
     const k = rowOf(a.d.cells, /^ΜΑΓΕΙΡΕΙΑ/) - rowOf(b.d.cells, /^ΜΑΓΕΙΡΕΙΑ/);
     expect(k).toBeGreaterThan(0);
     const ea = a.r.empty!, eb = b.r.empty!;

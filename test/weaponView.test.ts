@@ -21,7 +21,8 @@ const WASM = path.resolve('node_modules/sql.js/dist/sql-wasm.wasm');
 const base = (guards: Record<string, number>): AppState => {
   const s = fakeState(8);
   s.people = s.people.map(p => ({ ...p, weapon: String(100 + p.id), rack: 'Ε', wpos: String(p.id) }));
-  s.settings = { ...s.settings, phase: 'spen' };
+  // the Οπλοφύλακες are unarmed by default since rev 9 (Michael 11/12): here they are the armed duty
+  s.settings = { ...s.settings, phase: 'spen', blocks: s.settings.blocks.map(b => (b.id === 'op' ? { ...b, armed: true } : b)) };
   s.guards = { [D]: guards };
   return s;
 };
