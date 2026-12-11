@@ -117,3 +117,17 @@ export const DEFAULT_BLOCKS_SPEN: BlockDef[] = [
     posts: [{ k: 'tae', label: 'ΤΑΕ', short: 'ΤΑΕ', hrs: '', code: 'ΤΑΕ' }],
   },
 ];
+/**
+ * The one list of services of a new installation (settings rev 9, Michael 11/12): the services of ΣΠΕΝ with its codes;
+ * ΣΒΕΝ uses the same list with the sentries and ΤΑΕ switched off (`offIn`). The 1st table of room guards of ΣΒΕΝ is
+ * «Θαλαμοφύλακες», the 2nd is «Οπλοφύλακες»; the weapon guards are unarmed in every form (E1).
+ * @decision Michael 11/12: the same services in every form, each switched on or off per form; the codes of ΣΠΕΝ.
+ * @see test/shared-services.test.ts
+ */
+export const DEFAULT_SERVICES: BlockDef[] = DEFAULT_BLOCKS_SPEN.map((b) =>
+  b.id === 'op'
+    ? { ...b, armed: false }
+    : b.id === 'sk' || b.id === 'tae'
+      ? { ...b, offIn: ['sven'] }
+      : b,
+);

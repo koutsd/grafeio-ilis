@@ -28,6 +28,7 @@ describe('έλεγχος υπηρεσιών: κρατιέται η εφαρμο�
   it('περνά ό,τι λείπει από την εφαρμογή· όπου διαφέρουν μένει της εφαρμογής', () => {
     const s = { ...fakeState(12), guards: { '2026-09-01': { th1: 1, mg1: 2 } } };
     // ο 1ος στο Excel σε άλλη θέση (διαφέρει), ο 2ος ίδια, ο 3ος μόνο στο Excel, ο 4ος στη θέση που στην εφαρμογή έχει ο 1ος
+    // the old ΣΒΕΝ codes (Θ1α…) still read; the app writes the codes of ΣΠΕΝ since rev 9 (Michael 11/12)
     const sh2 = sheetOf(s, { '0:1': 'Θ2α', '1:1': 'Μ1', '2:1': 'Θ3α', '3:1': 'Θ1α', '4:3': 'Μ' });
     const p2 = planDuties(sh2, bind(sh2), s, '2026-09', TODAY);
     expect(p2.errors).toEqual([]);
@@ -52,7 +53,7 @@ describe('έλεγχος υπηρεσιών: κρατιέται η εφαρμο�
     const s2 = run(s, { t: 'importDuties', ...dutiesCmd(p), source: 'x' }).state;
     expect(s2).toBe(s);
     const w = planDutiesWrite(sh, b, s2, TODAY, p.keys);
-    expect(w.sets).toEqual(expect.arrayContaining([{ r: 7, c: C1, v: 'Μ2' }, { r: 3, c: C1 + 3, v: 'Θ2α' }]));
+    expect(w.sets).toEqual(expect.arrayContaining([{ r: 7, c: C1, v: 'Μ2' }, { r: 3, c: C1 + 3, v: 'Θ2' }]));
     expect(w.sets).toHaveLength(2);
   });
 
@@ -69,7 +70,7 @@ describe('έλεγχος υπηρεσιών: κρατιέται η εφαρμο�
     expect(run(s2, { t: 'importDuties', ...dutiesCmd(p2), source: 'x' }).state).toBe(s2);
     const w = planDutiesWrite(sh, b, s2, TODAY, p.keys);
     expect(w.sets.filter(x => x.v == null)).toEqual([]);
-    expect(w.sets).toEqual([{ r: 2, c: C1, v: 'Θ' }, { r: 3, c: C1, v: 'Θ1α' }]);   // ο 1ος έχασε τη Θ1α στην εφαρμογή (του 2ου)
+    expect(w.sets).toEqual([{ r: 2, c: C1, v: 'Θ' }, { r: 3, c: C1, v: 'Θ1' }]);   // ο 1ος έχασε τη Θ1α στην εφαρμογή (του 2ου)
   });
 
   it('ίδιος κωδικός θέσης δύο φορές την ίδια μέρα: η μέρα στα λάθη, δεν περνά, δεν γράφεται', () => {
@@ -102,7 +103,7 @@ describe('έλεγχος υπηρεσιών: κρατιέται η εφαρμο�
     const s = { ...fakeState(12), guards: { '2026-09-01': { th1: 1 } } };
     const sh = sheetOf(s, { '2:1': 'Μ3', '4:1': 'Θ' });
     const w = planDutiesWrite(sh, bind(sh), s, TODAY);
-    expect(w.sets).toEqual([{ r: 2, c: C1, v: 'Θ1α' }]);
+    expect(w.sets).toEqual([{ r: 2, c: C1, v: 'Θ1' }]);
     expect(w.warn?.join(' ')).toMatch(/2 υπηρεσίες του Excel δεν είναι ακόμα στην εφαρμογή/);
   });
 

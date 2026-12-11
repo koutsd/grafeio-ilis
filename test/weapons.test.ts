@@ -102,7 +102,8 @@ describe('Οπλισμός', () => {
   it('εντός/εκτός: εκτός όποιος έχει ένοπλη υπηρεσία τη μέρα, με τη θέση ως λόγο', () => {
     const D = '2026-10-17';
     let s = W(fakeState(6), [{ pid: 1, weapon: '1' }, { pid: 2, weapon: '2' }, { pid: 3, weapon: '3' }]);
-    s = { ...s, guards: { [D]: { sk3a: 1, mg1: 2, op1: 4 } } };
+    // the Οπλοφύλακες are unarmed by default since rev 9 (Michael 11/12): here they are an armed duty
+    s = { ...s, settings: { ...s.settings, blocks: s.settings.blocks.map(b => (b.id === 'op' ? { ...b, armed: true } : b)) }, guards: { [D]: { sk3a: 1, mg1: 2, op1: 4 } } };
     const info = weaponInfo(s, D);
     expect(inOutText(s.people[0], info)).toMatch(/^ΕΚΤΟΣ: Σκοπ/);
     expect(inOutText(s.people[1], info)).toBe('ΕΝΤΟΣ');

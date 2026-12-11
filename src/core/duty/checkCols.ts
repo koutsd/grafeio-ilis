@@ -38,7 +38,9 @@ export function checkOwnCols(st: Settings, forms: CheckFormsUse): { name: string
   if (forms === 'none') return [];
   const names = new Set<string>();
   const all = everyBlock(st);
-  for (const b of forms === 'all' ? all : blocksOf(st) || [])
+  // a service switched off in the form in force (rev 9, BlockDef.offIn) is not one of its services, as before
+  const active = (blocksOf(st) || []).filter((b) => !b.offIn?.includes(st.phase || 'sven'));
+  for (const b of forms === 'all' ? all : active)
     if (b.custom && !BASE_KINDS.includes(b.kind)) names.add(colName(all, b));
   return [...names].map((name) => ({ name }));
 }

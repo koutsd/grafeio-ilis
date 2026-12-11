@@ -25,6 +25,26 @@ export interface Seat {
 }
 
 /**
+ * The kind each table takes. A form of ΣΒΕΝ has two «ΘΑΛΑΜΟΦΥΛΑΚΕΣ» tables and no «ΟΠΛΟΦΥΛΑΚΕΣ»; since settings rev 9
+ * its 2nd table is the weapon guards (Michael 11/12), so a room-guard table left over after one per room-guard service
+ * takes the weapon guards when the form has no table of their own. The heading of the unit's form stays as it is.
+ */
+function spareRoomTables(
+  map: FrouraMap,
+  posts: Post[],
+  kindOfPost: (x: Post, own: Set<string>) => string,
+  own: Set<string>,
+): (t: FTable) => string {
+  const same = (t: FTable) => t.kind;
+  if (map.tables.some((t) => t.kind === 'op') || !posts.some((x) => kindOfPost(x, own) === 'op')) return same;
+  const rooms = map.tables.filter((t) => t.kind === 'th');
+  const thBlocks = new Set(posts.filter((x) => kindOfPost(x, own) === 'th').map((x) => x.block)).size;
+  if (rooms.length <= thBlocks) return same;
+  const spare = new Set(rooms.slice(thBlocks));
+  return (t) => (spare.has(t) ? 'op' : t.kind);
+}
+
+/**
  * The seats of the guard in the cells of the template: every table gets the seats of its kind (room guards, armourers,
  * kitchens, sentries or an own service of the user by its name), in order, one per number; the sentries in pairs, at
  * the number of their sentry-box ("3η"). What finds no seat goes into a table of its own below (frouraTables). `over`
@@ -60,9 +80,10 @@ export function seatFroura(
     return g;
   };
   const kinds = [...new Set(posts.filter((x) => x.k !== 'ly' && x.k !== 'dy').map((x) => kindOfPost(x, own)))];
+  const tableKind = spareRoomTables(map, posts, kindOfPost, own);
   for (const kind of kinds) {
     const ps = posts.filter((x) => x.k !== 'ly' && x.k !== 'dy' && kindOfPost(x, own) === kind);
-    const tabs = map.tables.filter((t) => t.kind === kind);
+    const tabs = map.tables.filter((t) => tableKind(t) === kind);
     const singles: Seat[] = map.single
       .filter((x) => x.kind === kind)
       .map((x) => ({ ref: refOf(x.c, x.r), t: null, n: null }));

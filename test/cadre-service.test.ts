@@ -239,9 +239,10 @@ describe('6. χωρίς υπηρεσία «Μόνο στελέχη» τίποτ�
   // νέοι αριθμοί με τη ματιά μπροστά σε κάθε αυτόματη συμπλήρωση (Michael 3/12: «Yes, update the 7 checks»)
   // και με τη μέρα εισαγωγής στο σχέδιο του μήνα (έλεγχος δικαιοσύνης 4/12, πρόβλημα 1· Michael 4/12: «Update»)
   // σπόροι 2, 3: ίδιες θέσεις, νέες ειδοποιήσεις «κενή· μόνο ο … μπορούσε να μπει» (έλεγχος δικαιοσύνης 4/12, ερώτηση· Michael 4/12: «Update»)
+  // one list of services (settings rev 9, Michael 11/12): new numbers; with the old lists (rev 8) the old numbers still come out
   const GOLD: Record<number, string> = {
-    1: '1803cf8d77c1cee9b12cd858dc3908db6c6ee99a', 2: '2e79ccb14e176ba4ae447cbaf83ea8002412ba27', 3: '0e4f40d42e66f3f89005abd1a507d1c0215a3e18',
-    5: '233bd5325566374f73d0fcc00085ad693aa0d7dc', 11: '134eb59fca338c94d51ff7d193c821e97e5c45aa'
+    1: '9ed17ca48d4b211845589f57d6feb57f956399aa', 2: 'bca4cf207d48e81b2d044d95b6a398133a948ac5', 3: '2e930b37f917cdaabf9a9fea2843e2e43375ecfc',
+    5: 'deeafa717c8327108c0545d1ed33d0b1e963ddcc', 11: '4a005718ace012ab29b847b47505b6d9933ca332'
   };
   for (const seed of Object.keys(GOLD).map(Number)) {
     it('σπόρος ' + seed + ': ίδιες θέσεις και ειδοποιήσεις με πριν', () => {

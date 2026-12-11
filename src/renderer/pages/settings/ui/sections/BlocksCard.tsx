@@ -213,7 +213,7 @@ export function BlocksCard() {
       {goneLine(m)}
       <div style={{ marginTop: '8px' }}>
         <Button variant="outline" size="sm" onClick={() => setAdd(true)}>
-          + Νέα υπηρεσία στη ΦΡΟΥΡΑ {cur.name}
+          + Νέα υπηρεσία
         </Button>
       </div>
       {add && <AddBlockDialog phase={phase} onClose={() => setAdd(false)} />}

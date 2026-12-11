@@ -13,7 +13,7 @@
 //   test/rules.test.ts, test/duty-fuzz.test.ts.
 import { dm, dow } from '../../lib/dates';
 import type { BlockDef } from '../../model/duty';
-import { blocksOf, phaseBase, phaseList, phaseName, withBlocks } from '../../model/settingsAccess';
+import { blocksOf, isShared, phaseBase, phaseList, phaseName, withBlocks } from '../../model/settingsAccess';
 import { blockGroups, blockShape, MAX_NUMS, MAX_PER, reshapeBlock, shiftGroups } from '../../model/blocks';
 import { hasShift } from '../../model/shifts';
 import type { AppState } from '../../model/state';
@@ -50,19 +50,27 @@ export function handleAddPhase(s: AppState, c: CommandOf<'addPhase'>, ctx: Ctx):
       .newId()
       .replace(/[^a-z0-9]/gi, '')
       .slice(0, 8);
+  // one list of services (rev 9): the new form has no list of its own, its services are on where they are on in `from`
+  const shared = isShared(s.settings);
   const phases = [
     ...(s.settings.phases || []),
     {
       id,
       name,
       base: phaseBase(s.settings, c.from),
-      blocks: blocksOf(s.settings, c.from)
-        .filter((b) => !b.gone)
-        .map((b) => ({ ...b, posts: b.posts.map((p) => ({ ...p })) })),
+      blocks: shared
+        ? []
+        : blocksOf(s.settings, c.from)
+            .filter((b) => !b.gone)
+            .map((b) => ({ ...b, posts: b.posts.map((p) => ({ ...p })) })),
     },
   ];
+  const offIds = new Set(blocksOf(s.settings, c.from).filter((b) => b.hidden && !b.gone).map((b) => b.id));
+  const blocks = shared
+    ? s.settings.blocks.map((b) => (offIds.has(b.id) ? { ...b, offIn: [...(b.offIn || []), id] } : b))
+    : s.settings.blocks;
   return {
-    state: { ...s, settings: { ...s.settings, phases } },
+    state: { ...s, settings: { ...s.settings, phases, blocks } },
     text: 'Νέο έντυπο υπηρεσιών: ΦΡΟΥΡΑ ' + name + ' (αντίγραφο της ΦΡΟΥΡΑ ' + phaseName(s.settings, c.from) + ')',
     files: [],
   };

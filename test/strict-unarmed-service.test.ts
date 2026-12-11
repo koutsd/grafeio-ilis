@@ -37,7 +37,7 @@ function base(n = 45, only = true): { s: AppState; id: string; ks: string[] } {
     settings: {
       ...s0.settings,
       phase: 'spen',
-      blocksSpen: s0.settings.blocksSpen.map((b) => (b.kind === 'op' ? { ...b, armed: true } : b)),
+      blocks: s0.settings.blocks.map((b) => (b.kind === 'op' ? { ...b, armed: true } : b)),
     },
   };
   s = run(s, {
@@ -82,7 +82,7 @@ describe('Αυστηρά άοπλη: αποθήκευση', () => {
     const armed = run(s, { t: 'setBlock', phase: 'spen', id, patch: { armed: true } });
     expect('only' in blockOf(armed, id)).toBe(false);
     expect(
-      run(s, { t: 'editBlock', phase: 'spen', id, name: '', hrs: {}, armed: true }).settings.blocksSpen.find(
+      run(s, { t: 'editBlock', phase: 'spen', id, name: '', hrs: {}, armed: true }).settings.blocks.find(
         (b) => b.id === id,
       )!.only,
     ).toBeUndefined();

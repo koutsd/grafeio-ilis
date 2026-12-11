@@ -13,7 +13,7 @@
 import { norm } from '../lib/text';
 import type { ISODate } from '../lib/dates';
 import { TYPES, type Status } from '../model/status';
-import { blocksOf, dutyStartOf, phaseBase } from '../model/settingsAccess';
+import { blocksOf, dutyStartOf, isShared, phaseBase } from '../model/settingsAccess';
 import { blockShape, buildPosts, groupKey } from '../model/blocks';
 import { fullName, type Person } from '../model/person';
 import type { AppState } from '../model/state';
@@ -60,10 +60,8 @@ export const FROURA_FORMS: Record<BasePhase, FrouraForm> = {
     file: 'froura.xlsx',
     pos: {
       ...range4('th', 'C'),
-      th5: 'J13',
-      th6: 'J16',
-      th7: 'J19',
-      th8: 'J22',
+      // the 2nd table is the weapon guards (Michael 11/12, settings rev 9: one list of services)
+      ...range4('op', 'J'),
       mg1: 'F27',
       mg2: 'F28',
       mg3: 'F29',
@@ -243,9 +241,10 @@ export function frouraPer(s: AppState, phase: Phase = phaseOf(s)): number[] {
     blocksOf(s.settings, phase).filter((b) => !b.hidden),
     dutyStartOf(s.settings),
   );
-  const spen = phaseBase(s.settings, phase) === 'spen';
-  const right = spen ? 'op' : 'th',
-    off = spen ? 1 : 5;
+  // the 2nd table is the weapon guards in both forms (settings rev 9); older settings: Θ5…Θ8 in ΣΒΕΝ
+  const old = !isShared(s.settings) && phaseBase(s.settings, phase) !== 'spen';
+  const right = old ? 'th' : 'op',
+    off = old ? 5 : 1;
   return [0, 1, 2, 3].map((i) => {
     const ns = [ps.find((x) => x.k === 'th' + (i + 1)), ps.find((x) => x.k === right + (i + off))]
       .filter((x) => x && !x.hidden && x.slots)

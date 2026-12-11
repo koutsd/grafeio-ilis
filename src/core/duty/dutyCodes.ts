@@ -68,6 +68,14 @@ function codeIdx(settings: Settings): CodeIdx {
   idxCache.set(settings, x);
   return x;
 }
+// The codes ΣΒΕΝ wrote before settings rev 9 (Θ1α…Θ4α room guards, Θ1β…Θ4β the 2nd table = the weapon guards): an
+// Excel made before still reads; no post gets them any more (Michael 11/12: the codes of ΣΠΕΝ)
+const OLD_SVEN: Readonly<Record<string, string>> = Object.fromEntries(
+  [1, 2, 3, 4].flatMap((n) => [
+    [codeKey('Θ' + n + 'α'), 'th' + n],
+    [codeKey('Θ' + n + 'β'), 'op' + n],
+  ]),
+);
 /** What a duty-check cell stands for: a kind, and the post when the cell had a post code. */
 export type CellDuty = { k?: string; kind: DutyKind };
 /**
@@ -91,7 +99,7 @@ export function readDuty(raw: string, settings: Settings): CellDuty | 'abs' | 'u
   }
   const hit = x.map.get(codeKey(t));
   if (hit) return { k: hit.k, kind: hit.kind };
-  const al = settings.dutyCodeAliases?.[codeKey(t)];
+  const al = settings.dutyCodeAliases?.[codeKey(t)] ?? OLD_SVEN[codeKey(t)];
   if (al === 'ignore') return null;
   if (al && al.startsWith('kind:') && KIND_CODE[al.slice(5) as DutyKind]) return { kind: al.slice(5) as DutyKind };
   if (al && x.kinds.has(al)) return { k: al, kind: x.kinds.get(al)! };
@@ -162,7 +170,8 @@ export function codeErrors(settings: Settings, only?: { phase: Phase; id: string
         continue;
       }
       const bare = dutyCode(code);
-      const def = defaultCode(phaseBase(settings, ph), b.id, p.k);
+      // one list of services (rev 9): a code of either built-in form is the form's code (ΤΑΕ of ΣΠΕΝ also in ΣΒΕΝ)
+      const def = defaultCode(phaseBase(settings, ph), b.id, p.k) ?? defaultCode('spen', b.id, p.k);
       if (
         isBareCode(code) &&
         bare &&

@@ -34,9 +34,10 @@ describe('κανόνες', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).not.toContain(6); // πόστο ΚΨΜ
   });
-  it('Κ-15: Ι3 άοπλος δεν κάνει οπλοφύλακα ή σκοπιά', () => {
+  it('Κ-15: Ι3 άοπλος δεν κάνει σκοπιά· οι οπλοφύλακες είναι άοπλοι (Michael 11/12)', () => {
     const s = fakeState(12);
-    expect(capsOf(s, 10).op).toBeTruthy();
+    expect(capsOf(s, 10).sk).toBeTruthy();
+    expect(capsOf(s, 10).op).toBeFalsy();
     expect(capsOf(s, 10).th).toBeFalsy();
   });
   it('Κ-16, Κ-18: θάλαμοι εξόδου και ουλαμός', () => {

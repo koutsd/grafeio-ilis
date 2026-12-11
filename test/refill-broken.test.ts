@@ -45,7 +45,7 @@ describe('refillBroken', () => {
   });
   it('μέρα που πέρασε: αρνείται, και μια θέση που είναι ήδη κενή δεν μετρά', () => {
     expect(() => apply(broken(), { t: 'refillBroken', seats: [{ date: '2026-11-19', k: 'th1' }] }, ctx)).toThrow();
-    expect(() => apply(broken(), { t: 'refillBroken', seats: [{ date: THU, k: 'th5' }] }, ctx)).toThrow();
+    expect(() => apply(broken(), { t: 'refillBroken', seats: [{ date: THU, k: 'op1' }] }, ctx)).toThrow();
   });
   it('μία αναίρεση τα επαναφέρει όλα', async () => {
     const s = broken();

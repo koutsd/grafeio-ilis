@@ -35,7 +35,8 @@ function busy(phase: 'sven' | 'spen' = 'sven', gate = false, every = 0): AppStat
   let s = fakeState(90);
   s = { ...s, settings: { ...s.settings, unit: UNIT } };
   if (phase === 'spen') s = apply(s, { t: 'setPhase', phase: 'spen' }, ctx).state;
-  if (every) { const k = phase === 'spen' ? 'blocksSpen' : 'blocks'; s = { ...s, settings: { ...s.settings, [k]: s.settings[k].map(b => (['th', 'th2', 'op'].includes(b.id) ? { ...b, shift: { every } } : b)) } }; }
+  // one list of services for both forms (settings rev 9, Michael 11/12)
+  if (every) s = { ...s, settings: { ...s.settings, blocks: s.settings.blocks.map(b => (['th', 'op'].includes(b.id) ? { ...b, shift: { every } } : b)) } };
   if (gate) s = apply(s, { t: 'addBlock', phase, name: 'Πύλη', kind: 'other', armed: true, n: 2, hrs: '08:00-20:00' }, ctx).state;
   s = apply(s, { t: 'autofill', date: D }, ctx).state;
   s = apply(s, { t: 'declare', cmd: { type: 'LEAVE', pids: [20, 21, 22, 23, 24], from: '2026-10-10', to: '2026-10-14' } }, ctx).state;
@@ -91,10 +92,10 @@ describe('ΦΡΟΥΡΑ σε τυχαία templates', () => {
         const hit = cs.filter(x => re.test(N0(x.t))); expect(hit, why + ' ' + k).toHaveLength(1);
         expect(N0(hit[0].t), why + ' ' + k).toContain(N0(pm.get(g[k])!.last));
       }
-      // σκοποί: α΄ πίνακας θ1–θ4, β΄ θ5–θ8 (ΣΒΕΝ) ή οπλοφύλακες (ΣΠΕΝ)
+      // σκοποί: α΄ πίνακας θ1–θ4, β΄ = οι οπλοφύλακες (στη ΣΒΕΝ ο 2ος πίνακας «ΘΑΛΑΜΟΦΥΛΑΚΕΣ», rev 9) ή ο πίνακας ΟΠΛΟΦΥΛΑΚΕΣ (ΣΠΕΝ)
       const tabs = cs.filter(x => /^ΘΑΛΑΜΟΦΥΛΑΚΕΣ$/.test(N0(x.t))).sort((a, b) => a.r - b.r || a.c - b.c);
       const ops = cs.filter(x => /^ΟΠΛΟΦΥΛΑΚΕΣ$/.test(N0(x.t)));
-      const groups: [Cell, string][] = phase === 'sven' ? [[tabs[0], 'th1'], [tabs[1], 'th5']] : [[tabs[0], 'th1'], [ops[0], 'op1']];
+      const groups: [Cell, string][] = phase === 'sven' ? [[tabs[0], 'th1'], [tabs[1], 'op1']] : [[tabs[0], 'th1'], [ops[0], 'op1']];
       for (const [h, k0] of groups) {
         expect(h, why).toBeTruthy();
         const aa = aaLeft(cs, h); const nr = numRows(cs, aa);

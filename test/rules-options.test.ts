@@ -30,7 +30,7 @@ function strictBase(): AppState {
   const s = fakeState(20);
   return {
     ...s, people: s.people.map(p => ({ ...p, si: AOPLO.includes(p.id) ? 'Ι3 ΑΟΠΛΟ' : 'Ι1' })), statuses: [{ id: 'ea', pid: EA, type: 'EA', from: '2026-10-10', to: '2026-10-20' }],
-    rules: { ...s.rules, strictUnarmed: true }, settings: { ...s.settings, phase: 'spen', blocksSpen: s.settings.blocksSpen.map(b => (b.kind === 'op' ? { ...b, armed: false } : b)) }
+    rules: { ...s.rules, strictUnarmed: true }, settings: { ...s.settings, phase: 'spen', blocks: s.settings.blocks.map(b => (b.kind === 'op' ? { ...b, armed: false } : b)) }
   };
 }
 
@@ -107,7 +107,7 @@ describe('Β. η σειρά των Αυστηρά Άοπλοι', () => {
   });
   it('δική σου άοπλη υπηρεσία πρώτη: την παίρνει άοπλος· στην προεπιλογή (δεν είναι στη σειρά) όχι', () => {
     const s0 = run(strictBase(), { t: 'addBlock', phase: 'spen', name: 'Πύλη', armed: false, n: 1, hrs: '' } as Command);
-    const gate = s0.settings.blocksSpen.find(b => b.custom)!; const k = gate.posts[0].k;
+    const gate = s0.settings.blocks.find(b => b.custom)!; const k = gate.posts[0].k;
     const key = 'b:' + gate.id;
     expect(strictTier(postBy(s0, k)!, [key, 'mg', 'mid', 'edge'])).toBe(1);
     expect(strictTier(postBy(s0, k)!, ['mg', 'mid', 'edge'])).toBe(4);

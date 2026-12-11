@@ -25,7 +25,8 @@ const WASM = path.resolve('node_modules/sql.js/dist/sql-wasm.wasm');
 const base = (guards: Record<string, number>, day = D): AppState => {
   const s = fakeState(8);
   s.people = s.people.map(p => ({ ...p, weapon: String(100 + p.id) }));
-  s.settings = { ...s.settings, phase: 'spen' };
+  // the Οπλοφύλακες are unarmed by default since rev 9 (Michael 11/12): here they are the armed duty
+  s.settings = { ...s.settings, phase: 'spen', blocks: s.settings.blocks.map(b => (b.id === 'op' ? { ...b, armed: true } : b)) };
   s.guards = { [day]: guards };
   return s;
 };
@@ -57,7 +58,7 @@ describe('Ένοπλες υπηρεσίες: ώρες από τα νούμερα
   it('«ίδιες ώρες»: στις ώρες της θέσης, με περιθώριο (ώρες πριν την αρχή του κύκλου είναι της επόμενης μέρας)', () => {
     const s = base({ x1_1: 3, x2_1: 4 });
     const blk = (id: string, hrs: string) => ({ id, kind: 'other' as const, name: 'Πύλη ' + id, armed: true, custom: true, posts: [{ k: id + '_1', label: 'Πύλη ' + id, short: 'Π', hrs }] });
-    s.settings = { ...s.settings, blocksSpen: [...s.settings.blocksSpen, blk('x1', '15:00-21:00'), blk('x2', '08:00-14:00')] };
+    s.settings = { ...s.settings, blocks: [...s.settings.blocks, blk('x1', '15:00-21:00'), blk('x2', '08:00-14:00')] };
     const rows = armedRows(s, D);
     expect(rows.map(r => [r.who, win(r), calDay(D, r.out)])).toEqual([[3, '14:45–21:15', D], [4, '07:45–14:15', D1]]);
   });
@@ -129,7 +130,7 @@ describe('Ένοπλες υπηρεσίες: δικό του και της θέ�
   });
   it('η ρύθμιση «της θέσης» γράφεται μόνο όταν δεν είναι η προεπιλογή', () => {
     const s = post(fakeState(3));
-    const op = (st: AppState) => st.settings.blocksSpen.find(b => b.id === 'op')!;
+    const op = (st: AppState) => st.settings.blocks.find(b => b.id === 'op')!;
     expect(op(s).armWeapon).toBe('post');
     expect('armWeapon' in op(run(s, { t: 'setBlock', phase: 'spen', id: 'op', patch: { armWeapon: 'own' } }).state)).toBe(false);
   });

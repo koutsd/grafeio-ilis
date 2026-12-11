@@ -169,7 +169,7 @@ describe('Ημερολόγιο μήνα: Excel και καρτέλα', () => {
           .map(String),
       );
     expect(all.filter((v) => !/^[ΘΜ]\d[αβ]?(\/.*)?$/.test(v)).filter((v) => !capsOk(v))).toEqual([]);
-    expect(all).toContain('Θ1α');
+    expect(all).toContain('Θ1');   // the codes of ΣΠΕΝ since rev 9
     expect(all).toContain(CAL_DN);
     expect(all.some((v) => /ΝΟΕΜΒΡΙΟΣ 2026/.test(v))).toBe(true);
     expect(all.some((v) => /ΕΞΑΙΡΕΣΗ ΑΠΟ ΥΠΗΡΕΣΙΕΣ/.test(v))).toBe(true);

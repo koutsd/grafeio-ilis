@@ -56,40 +56,40 @@ describe('Ημερολόγιο μήνα: θέσεις της μέρας με έ�
 describe('Ημερολόγιο μήνα: ίδια θέση πολλές μέρες', () => {
   it('κάθε μέρα κρίνεται πάνω στις προηγούμενες που είναι τικαρισμένες (ανάπαυση ανάμεσα στις μέρες)', () => {
     const s = base(); const d = [FRI, SAT, '2026-12-06'];
-    const none = daysPlan(s, 8, 'th5', d, new Set());
+    const none = daysPlan(s, 8, 'op1', d, new Set());
     expect(none.map(r => r.state)).toEqual(['ok', 'ok', 'ok']);
-    const on = daysPlan(s, 8, 'th5', d, new Set(d));
+    const on = daysPlan(s, 8, 'op1', d, new Set(d));
     expect(on[0].state).toBe('ok'); expect(on[1].state).toBe('warn'); expect(on[1].why).toMatch(/ανάπαυση/);
   });
   it('προεπιλογή: όχι οι γεμάτες· με «μόνο όσες μπορεί» όχι και όσες θέλουν αιτία', () => {
-    const s = { ...base(), guards: { ...base().guards, [SAT]: { th5: 9 } } };
+    const s = { ...base(), guards: { ...base().guards, [SAT]: { op1: 9 } } };
     const d = [FRI, SAT, '2026-12-06', '2026-12-07'];
-    expect([...daysDefault(s, 8, 'th5', d, true)]).toEqual([FRI, '2026-12-06', '2026-12-07']);
-    const strict = daysDefault(s, 8, 'th5', d, false);
+    expect([...daysDefault(s, 8, 'op1', d, true)]).toEqual([FRI, '2026-12-06', '2026-12-07']);
+    const strict = daysDefault(s, 8, 'op1', d, false);
     expect(strict.has(FRI)).toBe(true); expect(strict.has(SAT)).toBe(false);
     expect(strict.has('2026-12-06')).toBe(true);   // το Σάββατο δεν μπήκε, άρα η Κυριακή δεν έχει ανάπαυση
   });
   it('εκτός δύναμης και άγνωστη θέση: ✗', () => {
     const s = base(); const o = { ...s, people: s.people.map(p => (p.id === 8 ? { ...p, active: false } : p)) };
-    expect(daysPlan(o, 8, 'th5', [FRI], new Set())[0].state).toBe('no');
+    expect(daysPlan(o, 8, 'op1', [FRI], new Set())[0].state).toBe('no');
     expect(daysPlan(s, 8, 'zz9', [FRI], new Set())[0].why).toMatch(/δεν υπάρχει/);
   });
 });
 
 describe('Εντολή assignDays', () => {
   it('βάζει τον στρατιώτη στη θέση όλες τις μέρες, ένα ενιαίο κείμενο στο Ιστορικό', () => {
-    const s = base(); const r = apply(s, { t: 'assignDays', pid: 8, k: 'th5', dates: [FRI, '2026-12-06'] }, { today: T, newId: () => 'x' });
-    expect(r.state.guards[FRI].th5).toBe(8); expect(r.state.guards['2026-12-06'].th5).toBe(8);
+    const s = base(); const r = apply(s, { t: 'assignDays', pid: 8, k: 'op1', dates: [FRI, '2026-12-06'] }, { today: T, newId: () => 'x' });
+    expect(r.state.guards[FRI].op1).toBe(8); expect(r.state.guards['2026-12-06'].op1).toBe(8);
     expect(r.text).toMatch(/04\/12–06\/12/); expect(r.text).toContain('2 μέρες');
   });
   it('μέρα που σπάει κανόνα θέλει αιτία· με αιτία περνά και γράφεται στο Ιστορικό', () => {
     const s = base();
-    expect(() => run(s, { t: 'assignDays', pid: 8, k: 'th5', dates: [FRI, SAT] })).toThrow(/ανάπαυση/);
-    const r = apply(s, { t: 'assignDays', pid: 8, k: 'th5', dates: [FRI, SAT], force: 'εντολή λοχία' }, { today: T, newId: () => 'x' });
-    expect(r.state.guards[SAT].th5).toBe(8); expect(r.text).toContain('εντολή λοχία');
+    expect(() => run(s, { t: 'assignDays', pid: 8, k: 'op1', dates: [FRI, SAT] })).toThrow(/ανάπαυση/);
+    const r = apply(s, { t: 'assignDays', pid: 8, k: 'op1', dates: [FRI, SAT], force: 'εντολή λοχία' }, { today: T, newId: () => 'x' });
+    expect(r.state.guards[SAT].op1).toBe(8); expect(r.text).toContain('εντολή λοχία');
   });
   it('καμία μέρα: σφάλμα· γεμάτη θέση: ο κάτοχος βγαίνει', () => {
-    const s = base(); expect(() => run(s, { t: 'assignDays', pid: 8, k: 'th5', dates: [] })).toThrow();
+    const s = base(); expect(() => run(s, { t: 'assignDays', pid: 8, k: 'op1', dates: [] })).toThrow();
     expect(run(s, { t: 'assignDays', pid: 8, k: 'th1', dates: [WED], force: 'δοκιμή' }).guards[WED].th1).toBe(8);
   });
   it('στη βάση: μία αναίρεση γυρίζει όλες τις μέρες', async () => {
@@ -97,8 +97,8 @@ describe('Εντολή assignDays', () => {
     const WASM = path.join(__dirname, '..', 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm');
     const st = new Store(dir, WASM); await st.open();
     st.commit(base()); const before = JSON.stringify(st.state.guards);
-    const p = st.commit(run(st.state, { t: 'assignDays', pid: 8, k: 'th5', dates: [FRI, SAT, '2026-12-06'], force: 'δοκιμή' }));
-    expect(st.state.guards[SAT].th5).toBe(8);
+    const p = st.commit(run(st.state, { t: 'assignDays', pid: 8, k: 'op1', dates: [FRI, SAT, '2026-12-06'], force: 'δοκιμή' }));
+    expect(st.state.guards[SAT].op1).toBe(8);
     st.revert(p);
     expect(JSON.stringify(st.state.guards)).toBe(before);
     st.close();
@@ -135,7 +135,7 @@ describe('Ημερολόγιο μήνα: κείμενα οθόνης (rewrite)',
     expect(seatNeed(seats[0], ' ', false, false)).toBe('Λείπει: Αιτία');
     expect(seatNeed(seats[0], 'x', true, false)).toBe('Περασμένη μέρα: ξεκλείδωσέ την πρώτα');
     expect(seatNeed(seats[0], 'x', true, true)).toBe('');
-    const rows = daysPlan(s, 8, 'th5', [FRI, SAT], new Set([FRI, SAT]));
+    const rows = daysPlan(s, 8, 'op1', [FRI, SAT], new Set([FRI, SAT]));
     expect(daysNeed([], '', T, false)).toBe('Διάλεξε μέρες'); expect(daysNeed(rows, '', T, false)).toBe('Λείπει: Αιτία');
     const w = { ...base(), guards: { ...base().guards, [THU]: { th2: 3 } } };
     const m = calModel(w, '2026-12', 'all'); const list = warnList(m, calWarns(w, m.days.map(d => d.d), m.rows.map(r => r.p)));

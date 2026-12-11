@@ -82,7 +82,7 @@ describe('Σ.Ι.: ο πίνακας, ανά υπηρεσία', () => {
   });
   it('μια υπηρεσία που γίνεται άοπλη δέχεται και τους άοπλους· δική σου ένοπλη υπηρεσία όχι', () => {
     let s = withSi('Ι4', {});
-    s = { ...s, settings: { ...s.settings, blocksSpen: s.settings.blocksSpen.map(b => (b.kind === 'op' ? { ...b, armed: false } : b)) } };
+    s = { ...s, settings: { ...s.settings, blocks: s.settings.blocks.map(b => (b.kind === 'op' ? { ...b, armed: false } : b)) } };
     expect(capBlock(s, D, pid, seat(s, 'op'))).toBeNull();
     const r = apply(s, { t: 'addBlock', phase: 'spen', name: 'Πύλη', kind: 'other', armed: true, n: 1, hrs: '' }, { today: D, newId: () => 'x' }).state;
     expect(capBlock(r, D, pid, seat(r, 'other'))).toMatch(/Σ\.Ι\. Ι4/);
@@ -105,7 +105,8 @@ describe('Σ.Ι.: ο πίνακας, ανά υπηρεσία', () => {
     expect(guardUnavailable(p6, D, 6, 'ly')).toBeNull();
   });
   it('στην κάρτα του ατόμου: όσα είδη δεν κάνει σε κανένα έντυπο· «Αυστηρά Άοπλοι» από τον πίνακα', () => {
-    expect(Object.keys(capsOf(withSi('Ι3 ΑΟΠΛΟ', {}), pid))).toEqual(['op', 'sk', 'tae']);
+    // the Οπλοφύλακες are unarmed since rev 9 (Michael 11/12): Ι3 does them
+    expect(Object.keys(capsOf(withSi('Ι3 ΑΟΠΛΟ', {}), pid))).toEqual(['sk', 'tae']);
     expect(capsOf(withSi('Ι3 ΑΟΠΛΟ', { si: { cells: { 'Ι3 ΧΩΡΙΣ ΟΠΛΟ': { op: true, sk: true, tae: true } } } }), pid)).toEqual({});
     expect(isUnarmed(withSi('Ι3 ΑΟΠΛΟ', {}), D, pid)).toBe(true);
     expect(isUnarmed(withSi('Ι3 ΑΟΠΛΟ', { si: { cells: { 'Ι3 ΧΩΡΙΣ ΟΠΛΟ': { sk: true } } } }), D, pid)).toBe(false);
@@ -114,7 +115,7 @@ describe('Σ.Ι.: ο πίνακας, ανά υπηρεσία', () => {
   it('η αλλαγή γίνεται από τις Ρυθμίσεις και αναιρείται· η κατηγορία πάθησης μπαίνει στον νέο στρατιώτη', () => {
     const lists: UserLists = { si: { cells: { 'Ι3 ΧΩΡΙΣ ΟΠΛΟ': { tae: true } } } };
     const s = apply(withSi('Ι3 ΑΟΠΛΟ', {}), { t: 'setSettings', settings: { lists }, text: 'Σ.Ι.' }, { today: D, newId: () => 'x' }).state;
-    expect(capsOf(s, pid)).toEqual({ op: 'Σ.Ι. Ι3 ΧΩΡΙΣ ΟΠΛΟ', sk: 'Σ.Ι. Ι3 ΧΩΡΙΣ ΟΠΛΟ' });
+    expect(capsOf(s, pid)).toEqual({ sk: 'Σ.Ι. Ι3 ΧΩΡΙΣ ΟΠΛΟ' });
     const p = { ...s0.people[0], id: 0, last: 'ΝΕΟΣ', first: 'ΔΟΚΙΜΙΟΣ', asm: '999999', si: 'Ι4', siCat: 'ορθοπαιδικό ' };
     const r = apply(s0, { t: 'addPerson', person: p }, { today: D, newId: () => 'x' }).state;
     expect(r.people[r.people.length - 1]).toMatchObject({ si: 'Ι4', siCat: 'ΟΡΘΟΠΑΙΔΙΚΟ' });

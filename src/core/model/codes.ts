@@ -10,7 +10,7 @@ import { DEFAULT_BLOCKS, DEFAULT_BLOCKS_SPEN } from './defaultBlocks';
 import type { BasePhase, BlockDef } from './duty';
 import { KIND_CODE } from './duty';
 import type { Settings } from './settings';
-import { everyBlock } from './settingsAccess';
+import { everyBlock, isShared } from './settingsAccess';
 
 /**
  * Post codes (rev 3): posts without a code get the form's default (Θ1α…Θ4β in ΣΒΕΝ; Θ1…Θ4, ΟΠ1…ΟΠ4, Σ3α… in ΣΠΕΝ;
@@ -41,12 +41,14 @@ export function withCodes(st: Settings): Settings {
         return { ...p, code: c };
       }),
     }));
-  const blocks = fill('sven', st.blocks, false),
+  // one list of services (rev 9): the codes of ΣΠΕΝ (Michael 11/12)
+  const main: BasePhase = isShared(st) ? 'spen' : 'sven';
+  const blocks = fill(main, st.blocks, false),
     blocksSpen = fill('spen', st.blocksSpen, false);
   const own = (st.phases || []).map((x) => ({ ...x, blocks: fill(x.base, x.blocks, false) }));
   return {
     ...st,
-    blocks: fill('sven', blocks, true),
+    blocks: fill(main, blocks, true),
     blocksSpen: fill('spen', blocksSpen, true),
     ...(st.phases ? { phases: own.map((x) => ({ ...x, blocks: fill(x.base, x.blocks, true) })) } : {}),
   };

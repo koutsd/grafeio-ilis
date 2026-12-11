@@ -91,7 +91,7 @@ describe('ώρες: υπηρεσίες', () => {
     let s = with1(leave(pid, '2026-10-14', '2026-10-16', { fromTime: '09:00', toTime: '12:00' }));
     s = { ...s, settings: { ...DEFAULT_SETTINGS, blocks: s.settings.blocks } };
     const g13 = fillDay(s, '2026-10-13').guards['2026-10-13'];
-    for (const [k, v] of Object.entries(g13)) if (v === pid) expect(['th1', 'th5', 'mg1', 'mg2', 'mg3', 'mg4', 'mg5'], k).toContain(k);
+    for (const [k, v] of Object.entries(g13)) if (v === pid) expect(['th1', 'op1', 'mg1', 'mg2', 'mg3', 'mg4', 'mg5'], k).toContain(k);
     expect(guardUnavailable(s, '2026-10-16', pid, 'th1')).toBeNull();
   });
   it('η δήλωση με ώρα αναχώρησης αδειάζει την υπηρεσία της προηγούμενης μέρας που δεν προλαβαίνει', () => {

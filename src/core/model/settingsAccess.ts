@@ -37,9 +37,36 @@ export const unitOf = (p: Pick<Person, 'room'>, st?: Pick<Settings, 'rooms'> | n
 // The user's own duty form with this id (none for the built-in ΣΒΕΝ and ΣΠΕΝ)
 const ownPhase = (st: Settings, ph: Phase) =>
   ph === 'sven' || ph === 'spen' ? undefined : (st.phases || []).find((x) => x.id === ph);
-/** The duty blocks of a form (default: the form in force). */
-export const blocksOf = (settings: Settings, phase: Phase = settings.phase): BlockDef[] =>
-  phase === 'spen' ? settings.blocksSpen : ownPhase(settings, phase)?.blocks || settings.blocks;
+/**
+ * True for settings with one list of services (rev 9 and later). Older settings (before the upgrade step of the store,
+ * or the copy of an office that did not upgrade yet) are read as before: one list per form.
+ */
+export const isShared = (st: Pick<Settings, 'rev'>) => (st.rev || 0) >= 9;
+// The services of each form, cached per list: the same array for the same form (the post caches key on it)
+const formIdx = new WeakMap<BlockDef[], Map<Phase, BlockDef[]>>();
+/**
+ * The duty blocks of a form (default: the form in force). There is one list for all forms (settings rev 9,
+ * `settings.blocks`); a service switched off in this form (`BlockDef.offIn`) comes as inactive (`hidden`), so every
+ * reader treats it as before.
+ * @decision Michael 11/12: the same services in every form, switched on or off per form.
+ * @see test/shared-services.test.ts
+ */
+export function blocksOf(settings: Settings, phase: Phase = settings.phase): BlockDef[] {
+  if (!isShared(settings))
+    return phase === 'spen' ? settings.blocksSpen : ownPhase(settings, phase)?.blocks || settings.blocks;
+  const all = settings.blocks;
+  // a form that is not there any more reads as ΣΒΕΝ, as before
+  const ph = phase === 'spen' || ownPhase(settings, phase) ? phase : 'sven';
+  if (!all.some((b) => b.offIn?.includes(ph))) return all;
+  let m = formIdx.get(all);
+  if (!m) formIdx.set(all, (m = new Map()));
+  let list = m.get(ph);
+  if (!list) {
+    list = all.map((b) => (b.offIn?.includes(ph) && !b.hidden ? { ...b, hidden: true } : b));
+    m.set(ph, list);
+  }
+  return list;
+}
 /** Which built-in form it is written with (ΣΒΕΝ or ΣΠΕΝ): for the template, the cells, the signatures. */
 export const phaseBase = (st: Settings, ph: Phase = st.phase): BasePhase =>
   ph === 'spen' ? 'spen' : ownPhase(st, ph)?.base || 'sven';
@@ -79,14 +106,23 @@ export const lyOff = (st: Settings, k: string, phase: Phase = st.phase || 'sven'
 /** Start of the Excel file name: «ΦΡΟΥΡΑ », «ΦΡΟΥΡΑ ΣΠΕΝ », «ΦΡΟΥΡΑ ΑΣΚΗΣΗ »; unit mode: plain «ΦΡΟΥΡΑ », never twice. */
 export const frouraFile = (st: Settings, ph: Phase = st.phase || 'sven') =>
   'ΦΡΟΥΡΑ ' + (ph === 'sven' || (st.mode === 'unit' && ph === 'spen') ? '' : phaseName(st, ph) + ' ');
-/** The duties of every form (ΣΒΕΝ, ΣΠΕΝ, own), for whatever looks at all forms together (codes, history, columns). */
+/**
+ * The duties of every form (ΣΒΕΝ, ΣΠΕΝ, own), for whatever looks at all forms together (codes, history, columns):
+ * the one list as each form sees it.
+ */
 export const phaseBlocks = (st: Settings): [Phase, BlockDef[]][] => [
-  ['sven', st.blocks || []],
-  ['spen', st.blocksSpen || []],
-  ...(st.phases || []).map((x) => [x.id, x.blocks || []] as [Phase, BlockDef[]]),
+  ['sven', blocksOf(st, 'sven')],
+  ['spen', blocksOf(st, 'spen')],
+  ...(st.phases || []).map((x) => [x.id, blocksOf(st, x.id)] as [Phase, BlockDef[]]),
 ];
-/** Every block of every form, flat. */
-export const everyBlock = (st: Settings): BlockDef[] => phaseBlocks(st).flatMap(([, b]) => b);
+/**
+ * Every block of every form, flat: the one list (rev 9), or every old list one after the other (the old migrations
+ * read it so).
+ */
+export const everyBlock = (st: Settings): BlockDef[] =>
+  isShared(st)
+    ? st.blocks || []
+    : [...(st.blocks || []), ...(st.blocksSpen || []), ...(st.phases || []).flatMap((x) => x.blocks || [])];
 /**
  * Is the duty in force on `day`? Without from/to: always.
  * @decision Michael 1/12: «Πότε ισχύει: Από–έως».
@@ -112,11 +148,36 @@ export function blockRoots(st: Settings): Map<string, string> {
 }
 /** The id of the first duty of a version (itself when it is not a copy): counts and columns go by it. */
 export const rootOf = (st: Settings, id: string): string => blockRoots(st).get(id) ?? id;
-/** The settings with new duties in one form. */
+// Every form a service can be switched off in
+const formIds = (st: Settings): Phase[] => ['sven', 'spen', ...(st.phases || []).map((x) => x.id)];
+// A service as the list of the form `ph` gave it back, in the one list: `hidden` of that form is its `offIn`
+function backToShared(st: Settings, ph: Phase, b: BlockDef, was: BlockDef | undefined): BlockDef {
+  const gone = !!b.gone;
+  const off = new Set(was ? was.offIn || [] : formIds(st).filter((x) => x !== ph));
+  if (gone) off.clear();
+  else if (b.hidden && !was?.hidden) off.add(ph);
+  else off.delete(ph);
+  const out: BlockDef = { ...b };
+  if (gone) out.hidden = true;
+  else if (was?.hidden && b.hidden) out.hidden = true;
+  else delete out.hidden;
+  if (off.size) out.offIn = [...off];
+  else delete out.offIn;
+  return out;
+}
+/**
+ * The settings with the duties of one form changed: `list` is what `blocksOf(st, ph)` gave, changed. A switch to
+ * inactive (`hidden`) switches the service off in `ph` only; a new service is on only in `ph`; a service left out of
+ * `list` leaves every form; the order of `list` is the order of every form.
+ */
 export function withBlocks(st: Settings, ph: Phase, list: BlockDef[]): Settings {
-  if (ph === 'spen') return { ...st, blocksSpen: list };
-  if (ph === 'sven' || !ownPhase(st, ph)) return { ...st, blocks: list };
-  return { ...st, phases: (st.phases || []).map((x) => (x.id === ph ? { ...x, blocks: list } : x)) };
+  if (!isShared(st)) {
+    if (ph === 'spen') return { ...st, blocksSpen: list };
+    if (ph === 'sven' || !ownPhase(st, ph)) return { ...st, blocks: list };
+    return { ...st, phases: (st.phases || []).map((x) => (x.id === ph ? { ...x, blocks: list } : x)) };
+  }
+  const old = new Map((st.blocks || []).map((b) => [b.id, b]));
+  return { ...st, blocks: list.map((b) => backToShared(st, ph, b, old.get(b.id))) };
 }
 /** Is a «ΗΚΑΙ» section on? Sections off by default need hkai.on, the others are on unless in hkai.off. */
 export const hkOn = (st: Settings, k: HkSection) =>

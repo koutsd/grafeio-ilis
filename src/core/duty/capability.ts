@@ -15,7 +15,7 @@ import type { CapKey, Caps } from '../model/dutyRules';
 import type { StatCell, UserLists } from '../model/lists';
 import type { Person } from '../model/person';
 import type { Settings } from '../model/settings';
-import { blocksOf, everyBlock, rootOf } from '../model/settingsAccess';
+import { blocksOf, everyBlock, isShared, rootOf } from '../model/settingsAccess';
 import type { AppState } from '../model/state';
 import { TYPES } from '../model/status';
 import { siAllows, siOf } from '../people/si';
@@ -47,7 +47,10 @@ export const allBlocks = (st: Settings): BlockDef[] => {
   let b = blocksIdx.get(st);
   if (!b) {
     const seen = new Set<string>();
-    b = [...(blocksOf(st) || []), ...everyBlock(st)].filter((x) => !seen.has(x.id) && !!seen.add(x.id));
+    // one list of services (rev 9): a service off in the form in force still counts, as one of another form did
+    b = isShared(st)
+      ? everyBlock(st)
+      : [...(blocksOf(st) || []), ...everyBlock(st)].filter((x) => !seen.has(x.id) && !!seen.add(x.id));
     blocksIdx.set(st, b);
   }
   return b;
