@@ -768,7 +768,7 @@ dl.kv dt.kv__sub::before{content:"└ ";color:var(--border)}
 
 /* Οπλισμός: διακόπτης ΕΝΤΟΣ | ΕΚΤΟΣ στη γραμμή και το μικρό παράθυρο εξόδου/εισόδου */
 .wstate{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:0;width:100%}
-.wstate__row{display:flex;align-items:center;gap:8px;max-width:100%}
+.wstate__row{display:flex;align-items:center;gap:8px;max-width:100%;min-width:0}
 .wstate__fix,.wstate__time{border:0;background:none;padding:0;font-family:var(--f-mono);font-size:12px;font-weight:700;color:var(--warn);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .wstate__fix{text-decoration:underline dotted;cursor:pointer}
 .wstate__fix:hover{text-decoration:none}
