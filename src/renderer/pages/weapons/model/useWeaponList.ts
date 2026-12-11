@@ -13,7 +13,6 @@ import { listOf } from '../../../../shared/ranks';
 import type { Asset } from '../../../../core/model/assets';
 import { platoonShort, platoonsOf, type Person } from '../../../../shared/domain';
 import {
-  canOut,
   awayPeople,
   outPeople,
   outReasons as byReason,
@@ -101,11 +100,8 @@ export function useWeaponList(base: WeaponBase, selection: WeaponSelection) {
   const shown = useMemo(() => new Set(rows.map((p) => p.id)), [rows]);
   const hidN = selP.filter((p) => !shown.has(p.id)).length;
   const selOut = selP.map((p) => info.moves.get(p.id)).filter(Boolean) as { id: string }[];
-  // Header tick: those shown AND able to go out; if nobody (e.g. filter «Εκτός οπλοβαστού»), those out, for ΕΝΤΟΣ.
-  const tickable = useMemo(() => {
-    const g = rows.filter((p) => canOut(p, info));
-    return g.length ? g : rows.filter((p) => info.moves.has(p.id));
-  }, [rows, info]);
+  // Header tick: every row shown (Dimitris 11/12: «όλα»); ΕΚΤΟΣ / ΕΝΤΟΣ still act only on the ticked who can (`outSplit`).
+  const tickable = rows;
   const allSel = tickable.length > 0 && tickable.every((p) => sel.has(p.id));
   useEffect(() => {
     if (!sel.size) setOnlySel(false);
