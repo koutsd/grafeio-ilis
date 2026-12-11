@@ -4,7 +4,7 @@
 personnel, duties, outs, medical, penalties, ΗΚΑΙ, and Excel/Word outputs filled from templates.
 Target: Windows 7 x64, Intel Atom, 2 GB RAM, no internet. Runtime: Electron 22 = Chromium 108 / V8 10.8 / Node 16.17
 (the last Electron for Win7). npm, TypeScript, React.
-Owner: Dimitris decides and makes the changes (from 11/12). Michael is no longer on the project; the earlier decisions
+Owner: Dimitris decides and makes the changes.; the earlier decisions
 marked «Michael dd/mm» below stay in force as the record of why the code is as it is.
 All user-facing texts (screens, Excel, Word, guide) are Greek. Code, identifiers and comments are English
 (quote unit terms as they are, e.g. `«ΗΚΑΙ» back page`).
