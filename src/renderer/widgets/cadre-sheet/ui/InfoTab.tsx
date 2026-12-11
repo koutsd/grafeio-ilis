@@ -31,7 +31,7 @@ export function infoTab(
         <dd>{c.origin || '—'}</dd>
         <dt>Ο/Σ</dt>
         <dd>{c.spec || '—'}</dd>
-        <dt>Επίθετο</dt>
+        <dt>Επώνυμο</dt>
         <dd>{c.last || '—'}</dd>
         <dt>Όνομα</dt>
         <dd>{c.first || '—'}</dd>

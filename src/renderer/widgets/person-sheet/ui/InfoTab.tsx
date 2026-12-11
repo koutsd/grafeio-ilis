@@ -136,7 +136,7 @@ export function infoTab(m: PersonSheetModel, view: PersonSheetView) {
       <dd>{p.origin || '—'}</dd>
       <dt>Ο/Σ</dt>
       <dd>{p.spec || '—'}</dd>
-      <dt>Επίθετο</dt>
+      <dt>Επώνυμο</dt>
       <dd>{p.last || '—'}</dd>
       <dt>Όνομα</dt>
       <dd>{p.first || '—'}</dd>

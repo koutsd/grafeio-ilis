@@ -34,7 +34,7 @@ function rosterHead(m: CadreModel) {
         <span>Α/Α</span>
         <span>Βαθμός</span>
         <span>Ο/Σ</span>
-        <span>Επίθετο</span>
+        <span>Επώνυμο</span>
         <span>Όνομα</span>
         <span>ΑΜ</span>
         <span>Τηλέφωνο</span>
