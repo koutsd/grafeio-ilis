@@ -40,9 +40,10 @@ export const SI_CATS = [
   'ΑΙΜΑΤΟΛΟΓΙΚΟ',
   'ΕΝΔΟΚΡΙΝΟΛΟΓΙΚΟ',
 ];
-// Other spellings found in the Δυναμολόγιο: «ΑΟΠΛΟ», «ΑΟΠΛΟΣ», «ΕΝΟΠΛΟΣ» (without spaces and dots).
+// Other spellings found in the Δυναμολόγιο: «ΑΟΠΛΟ», «ΑΟΠΛΟΣ», «ΕΝΟΠΛΟΣ» (without spaces and dots), and the short
+// «ΧΟ» / «Χ.Ο.» for «ΧΩΡΙΣ ΟΠΛΟ» (@decision Michael 11/12: «Ι3 ΧΟ» is «Ι3 ΧΩΡΙΣ ΟΠΛΟ»).
 const SYN: [RegExp, string][] = [
-  [/^(ΑΟΠΛ|ΧΩΡΙΣΟΠΛ)/, 'ΧΩΡΙΣ ΟΠΛΟ'],
+  [/^(ΑΟΠΛ|ΧΩΡΙΣΟΠΛ|ΧΟ$)/, 'ΧΩΡΙΣ ΟΠΛΟ'],
   [/^(ΜΕΟΠΛ|ΕΝΟΠΛ)/, 'ΜΕ ΟΠΛΟ'],
 ];
 // Without spaces, dots and slashes: «Ι/3», «Ι 3» and «I3» (Latin) are the same.

@@ -24,6 +24,14 @@ describe('Σ.Ι.: ανάγνωση', () => {
     expect(parseSi('Ι/3 ΕΝΟΠΛΟΣ')).toEqual({ base: 'Ι3', sub: 'ΜΕ ΟΠΛΟ', ok: true });
     for (const v of ['I4', 'Ι 4', 'Ι4 ΑΟΠΛΟ', 'Ι4 ΜΕ ΟΠΛΟ']) expect(parseSi(v), v).toEqual({ base: 'Ι4', sub: '', ok: true });
     expect(parseSi('Ι5')).toEqual({ base: 'Ι5', sub: '', ok: true });
+    // «ΧΟ» = «ΧΩΡΙΣ ΟΠΛΟ» (Michael 11/12): με κενά, τελείες ή λατινικά· μόνο ως ολόκληρη λέξη
+    for (const v of ['Ι3 ΧΟ', 'Ι3 Χ.Ο.', 'i3 xo', 'Ι3ΧΟ']) {
+      expect(parseSi(v), v).toEqual({ base: 'Ι3', sub: 'ΧΩΡΙΣ ΟΠΛΟ', ok: true });
+      expect(siUnarmed(v), v).toBe(true);
+      expect(siOf({ si: v }).label, v).toBe('Ι3 ΧΩΡΙΣ ΟΠΛΟ');
+    }
+    expect(parseSi('Ι3 ΧΟΡΟΣ')?.ok).toBe(false);
+    expect(siUnarmed('Ι3 ΧΟΡΟΣ')).toBe(false);
     expect(parseSi('Ι2 ΑΟΠΛΟ')?.ok).toBe(false);          // το Ι2 δεν χωρίζεται σε με όπλο / άοπλο
     expect(parseSi('Ι3 ΧΩΡΙΣ ΝΥΧΤΕΡΙΝΗ')?.ok).toBe(false);
     expect(parseSi('ΑΟΠΛΟΣ')).toBeNull();
