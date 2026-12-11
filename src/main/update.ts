@@ -18,7 +18,7 @@ export type Fetcher = (
   o: { timeoutMs: number; maxBytes: number; onProgress?: (got: number, total: number) => void; signal?: AbortSignal },
 ) => Promise<Buffer>;
 
-export const REPO = 'Michael-Gkotsis/grafeio-ilis';
+export const REPO = 'koutsd/grafeio-ilis';
 export const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
 export const MANIFEST_URL = `https://github.com/${REPO}/releases/latest/download/latest.json`;
 export const zipUrl = (m: Manifest) => `https://github.com/${REPO}/releases/download/v${m.version}/${m.app.file}`;
