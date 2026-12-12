@@ -18,6 +18,9 @@
   inset: 0;
   z-index: 4;
   pointer-events: none;
+  /* the last handle must not stick out of the table: its 4px made a scrollbar come and go in every frame (the short
+     list «Ίδιος αριθμός» shook on a wide screen) */
+  overflow: clip;
 }
 .colsz__h {
   position: absolute;
