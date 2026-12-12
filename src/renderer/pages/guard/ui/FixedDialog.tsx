@@ -1,11 +1,10 @@
 // The dialog «Μόνιμο άτομο: <service>»: one permanent person per post, placed every day outside the fair order.
-// Purpose: `FixedDialog`, saves with `setSettings` (`fixed`, by post key).
-// Does NOT: place anybody (the autofill does, with the permanent people first).
-// Owner layer: renderer/pages/guard. Why: moved from screens/guardFixed.ts (port of main #393) with the screen (Phase 6);
-//   the command and its text are unchanged.
-// Covering test: test/fixed-seat.test.ts, test/screens-dialogs.test.ts.
+// Purpose: `FixedDialog`, saves with the command `setFixed` (the people of this service and their seats from today).
+// Does NOT: decide the days they enter (core/duty/fixedSeats.ts).
+// Owner layer: renderer/pages/guard. Why: moved from screens/guardFixed.ts (port of main #393) with the screen (Phase 6).
+// Covering test: test/fixed-auto.test.ts, test/screens-dialogs.test.ts.
 import { useState } from 'react';
-import { blocksOf, shortName, type Person, type Post } from '../../../../shared/domain';
+import { blocksOf, type Person, type Post } from '../../../../shared/domain';
 import { personMap, postsOf } from '../../../../shared/rules';
 import { PersonPicker, RkName } from '../../../entities/person';
 import { useStore } from '../../../shared/model';
@@ -21,7 +20,7 @@ type Fixed = Record<string, number | undefined>;
 
 /** The dialog. */
 export function FixedDialog({ onClose, block }: FixedDialogProps) {
-  const { state, run } = useStore();
+  const { state, run, undoMark, lastText } = useStore();
   const toast = useToast();
   const pm = personMap(state.people);
   const b = blocksOf(state.settings).find((x) => x.id === block);
@@ -53,25 +52,15 @@ export function FixedDialog({ onClose, block }: FixedDialogProps) {
     </div>
   );
   const save = async () => {
-    const fixed: Record<string, number> = {};
-    for (const [k, v] of Object.entries(f)) if (v) fixed[k] = v;
-    const name = (k: string) => postsOf(state.settings).find((x) => x.k === k)?.label || k;
-    const txt =
-      'μόνιμα άτομα: ' +
-      (Object.keys(fixed).length
-        ? Object.entries(fixed)
-            .map(([k, v]) => name(k) + ' ' + (pm.get(v) ? shortName(pm.get(v)!) : ''))
-            .join(', ')
-        : 'κανένα');
-    if (await run({ t: 'setSettings', settings: { fixed }, text: txt }, false)) {
+    if (await run({ t: 'setFixed', block, fixed: f }, false)) {
       onClose();
-      toast({ text: 'Αποθηκεύτηκε: ' + txt + '. Μπαίνουν μόνα τους με την αυτόματη συμπλήρωση.' });
+      toast({ text: lastText?.() || 'Αποθηκεύτηκε.', actions: [undoMark()] });
     }
   };
   return (
     <Dialog
       title={'Μόνιμο άτομο: ' + (b?.name || '')}
-      description="Μπαίνει μόνο του κάθε μέρα στη θέση και δεν μπαίνει στη σειρά για άλλες υπηρεσίες. Αν λείπει, η θέση γεμίζει με τη σειρά. Για μία μέρα, άλλαξέ τον με «Αλλαγή» στη θέση."
+      description="Μπαίνει μόνο του στις κενές θέσεις του, από σήμερα και για 30 μέρες μπροστά, και δεν μπαίνει στη σειρά για άλλες υπηρεσίες. Αν λείπει, η θέση μένει κενή και γεμίζει με το «Συμπλήρωσε αυτόματα». Για μία μέρα, άλλαξέ τον με «Αλλαγή» στη θέση."
       onClose={onClose}
       footer={
         <>

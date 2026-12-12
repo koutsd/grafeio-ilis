@@ -1,6 +1,6 @@
-// The shapes of the commands `addBlock` and `editBlock` (a service of a form), parts of the `Command` union in types.ts.
+// The shapes of the commands `addBlock`, `editBlock` (a service of a form) and `setFixed` / `fixedDays`, parts of the `Command` union in types.ts.
 //
-// Purpose: `AddBlockCmd` and `EditBlockCmd`, the two widest command shapes, kept apart so types.ts stays under 400 lines.
+// Purpose: `BlockCmd` = `AddBlockCmd`, `EditBlockCmd` (the two widest command shapes) and `FixedCmd`, kept apart so types.ts stays under 400 lines.
 // Does NOT: contain any logic or runtime code; it is types only. The handlers are in blocks.ts and handlers/.
 // Owner layer: core/commands (pure: no fs, no Electron, no React).
 // Why: moved verbatim out of types.ts (the file-size ratchet, rule 6) when main #526/#527 added fields; the union and
@@ -66,3 +66,14 @@ export type EditBlockCmd = {
   // «Αυστηρά άοπλη» (main #527): null = off, missing = as it is
   only?: 'unarmed' | null;
 };
+
+/**
+ * `setFixed`: the permanent people of ONE service (seat key → person id; a missing seat = none) and their seats from today, one undo.
+ * `fixedDays`: every day by the app, the new days of the permanent people. @see test/fixed-auto.test.ts
+ */
+export type FixedCmd =
+  | { t: 'setFixed'; block: string; fixed: Partial<Record<string, number>> }
+  | { t: 'fixedDays' };
+
+/** The commands of this file, as one part of the `Command` union. */
+export type BlockCmd = AddBlockCmd | EditBlockCmd | FixedCmd;

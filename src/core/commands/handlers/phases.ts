@@ -18,6 +18,7 @@ import { blockGroups, blockShape, MAX_NUMS, MAX_PER, reshapeBlock, shiftGroups }
 import { hasShift } from '../../model/shifts';
 import type { AppState } from '../../model/state';
 import { codeErrors } from '../../duty/dutyCodes';
+import { putFixed } from '../../duty/fixedSeats';
 import { namedRange } from '../../duty/stayPut';
 import type { CommandOf, Result, Ctx } from '../types';
 import { phaseNameOk } from '../phases';
@@ -25,12 +26,14 @@ import { blockShift, cadreOnlyFor, dropEdited, editPosts, hkColFor, setBlockFlag
 import { dropFutureGuards } from '../guards';
 
 /** Handler of the command `setPhase`. */
-export function handleSetPhase(s: AppState, c: CommandOf<'setPhase'>): Result {
+export function handleSetPhase(s: AppState, c: CommandOf<'setPhase'>, ctx: Ctx): Result {
   if (c.phase === s.settings.phase) return { state: s, text: '', files: [] };
   if (!phaseList(s.settings).some((x) => x.id === c.phase)) throw new Error('Δεν βρέθηκε το έντυπο υπηρεσιών');
+  // a form chosen by hand is the user's: `unitSpen` goes, so the way back to centre mode does not change it
+  const settings = (({ unitSpen: _unitSpen, ...rest }) => ({ ...rest, phase: c.phase }))(s.settings);
   return {
-    // a form chosen by hand is the user's: `unitSpen` goes, so the way back to centre mode does not change it
-    state: { ...s, settings: (({ unitSpen: _unitSpen, ...rest }) => ({ ...rest, phase: c.phase }))(s.settings) },
+    // the services that only this form has get their permanent people now
+    state: putFixed({ ...s, settings }, ctx.today).state,
     text: 'Έντυπο υπηρεσιών: ΦΡΟΥΡΑ ' + phaseName(s.settings, c.phase),
     files: [],
   };
