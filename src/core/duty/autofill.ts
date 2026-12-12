@@ -160,6 +160,14 @@ function fillOne(
   return { guards: { ...s.guards, [date]: g }, n: n + co.n, empty: [...empty, ...co.empty], warn, ...(co.cadreList ? { cadreList: co.cadreList } : {}) };
 }
 
+/** Why a permanent person cannot enter his seat that day (away, over his month, leaving, already in another post); null = he enters. */
+export const fixedAway = (s: AppState, date: ISODate, pid: number, x: Post, idx: ReturnType<typeof dutyIndexOf>) =>
+  // «Already in another post» is judged on its own: another reason must not hide it, or he would enter twice
+  dutyBlock(live(s), date, pid, x, s.settings.lists) ||
+  monthBlock(s, date, pid, idx) ||
+  leavingBlock(s, date, pid) ||
+  alreadyOn(s, date, pid, x.k);
+
 /**
  * 1. The permanent Λ/Υ and Δ/Υ always enter the empty post (Michael, 18/10), and despite the rules (rest, weekend,
  * days without duty, «Τι κάνει»), with a warning. Not only when a status holds him (leave, ΕΥ…) or he is already in
@@ -182,12 +190,7 @@ function placeFixed(
     const f = s.settings.fixed?.[x.k];
     if (g[x.k] || !f || (only && !only.has(x.k)) || !all.some((p) => p.id === f)) continue;
     const who = 'Μόνιμος ' + x.label + ' ' + shortName(pm0.get(f)!);
-    // «Already in another post» is judged on its own: another reason must not hide it, or he would enter twice
-    const st =
-      dutyBlock(live(work()), date, f, x, s.settings.lists) ||
-      monthBlock(work(), date, f, idx) ||
-      leavingBlock(work(), date, f) ||
-      alreadyOn(work(), date, f, x.k);
+    const st = fixedAway(work(), date, f, x, idx);
     if (st) {
       warn.push(who + ': δεν μπήκε (' + st + ')');
       continue;

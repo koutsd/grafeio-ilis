@@ -538,6 +538,10 @@ src/renderer/    app/ (Root, Shell, routes, shortcuts, styles/index.css layer or
   the codes Σ1α…Σ2β in the duty check): `sentryWords` (`core/model/defaultBlocks.ts`, also used by `reshapeBlock`) gives «Σκοπός 1ος (α)», «1ος α», «Σ1α»; the keys
   sk3a…sk4b stay. The upgrade `core/model/sentryNames.ts` (`upgradeSentries`, `REV_STEPS` and `Store.revert`) replaces only the words the app gave; the old codes Σ3α…Σ4β still read
   (`OLD_SVEN` in `core/duty/dutyCodes.ts`). Test: `test/sentries-1-2.test.ts`.
+- Permanent people enter by themselves (Dimitris 12/12; no change of a form's look, the names of `settings.fixed` are simply in `guards` earlier): `core/duty/fixedSeats.ts`
+  (`putFixed` = the EMPTY seats from today to `FIXED_DAYS` = 30 days, with `fixedAway` of `autofill.ts` as the one check; `dropFixed` = the old man's seats after today). `settings.fixedTo` (additive, per post key)
+  = the last day done, so a seat the user empties is not filled again. Commands `setFixed` (`FixedDialog`, ONE service, one undo) and `fixedDays` (main's `daily()`, no undo) in `core/commands/handlers/fixed.ts`;
+  `setPhase` also calls `putFixed`. A day he is away stays empty and the text names it. Test: `test/fixed-auto.test.ts`.
 - Enforced by `test/architecture.test.ts`: imports only go downwards in that renderer order; no slice-to-slice
   import within a layer; import a slice only through its `index.ts`; renderer never imports main; core and shared
   stay free of Node, Electron, React and htm; no new import cycle.

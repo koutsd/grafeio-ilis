@@ -71,6 +71,7 @@ export interface Settings {
   layout?: Partial<Record<LayoutForm, Layout>>; // where the user moved signatures, header, date on the paper, layout.ts
   outputDir: string; // folder for the Excel files (empty = default)
   fixed: Partial<Record<string, number>>; // a permanent person per post (post key: 'ly', 'dy', 'Θ1α'…): goes in by himself every day, out of turn (Michael 24/11: every service)
+  fixedTo?: Partial<Record<string, ISODate>>; // per post key: the last day `fixed` was put in by the app; what the user empties up to it stays empty (core/duty/fixedSeats.ts)
   rev: number; // settings revision, for changes of defaults (migrate.ts)
   views?: SavedView[]; // saved lists in «Προσωπικό» (e.g. «Θαλαμάρχες»)
   sources?: Partial<Record<ListKind, SourceBinding>>; // which Excel/sheet/table each kind reads from and writes to
