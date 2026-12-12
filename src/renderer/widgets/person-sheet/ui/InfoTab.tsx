@@ -157,6 +157,8 @@ export function infoTab(m: PersonSheetModel, view: PersonSheetView) {
       <dd>{p.post || '—'}</dd>
       <dt>Ρόλος</dt>
       <dd>{p.role || '—'}</dd>
+      <dt>Αριθμός όπλου</dt>
+      <dd className="num">{p.weapon || '—'}</dd>
       <dt>
         <abbr data-tip="Σωματική ικανότητα (από το Δυναμολόγιο)">Σ.Ι.</abbr>
       </dt>
