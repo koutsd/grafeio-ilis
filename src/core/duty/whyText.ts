@@ -11,6 +11,7 @@ import { ruleBlock } from './dutyCheck';
 import { limited, monthDuties, seatlessOn } from './dutyIndex';
 import { limitWhy, skippedForLimit } from './dutyLimit';
 import { type Fair, fairCompare, fairKey, fairMap, fairOf } from './fairness';
+import { statOf } from './dutyStats';
 import { dutyAhead } from './holdBack';
 import { isHol } from './holidays';
 import { dutyPool, isEpop, seatMap } from './indexes';
@@ -88,6 +89,20 @@ const typeName = (s: AppState, post: Post) => {
 };
 
 /**
+ * How many times he did this duty before, and its name. The rotation counts Λ/Υ and Δ/Υ as one kind, but the text speaks
+ * about the one he is in. Duties with no seat (previous duties, by hand, from Excel) do not say which of the two: then
+ * the total of both is written as «Λ/Υ ή Δ/Υ».
+ */
+function timesBefore(s: AppState, date: ISODate, pid: number, post: Post, f: Fair): { n: number; nm: string } {
+  const all = f.byType[dutyType(s, post.k, post.kind)] || 0;
+  if (post.kind !== 'ly') return { n: all, nm: typeName(s, post) };
+  const log = statOf(s, pid).log.filter((e) => e.d !== date && (e.k === 'ly' || e.k === 'dy'));
+  return log.length === all
+    ? { n: log.filter((e) => e.k === post.k).length, nm: post.short }
+    : { n: all, nm: 'Λ/Υ ή Δ/Υ' };
+}
+
+/**
  * «Γιατί αυτός;»: one line of reasons for whoever is in a post: the numbers of the fairness order (holidays, days
  * without duty, total and the ones due), the rotation, armed / unarmed. For cadre and ΕΠΟΠ/ΟΒΑ: by hand, the number of
  * the duty of the month.
@@ -140,8 +155,7 @@ export function whyText(
   const ah = isFixed(s, pid, k) ? null : dutyAhead(s, date, pid);
   if (ah) parts.push('έχει ήδη υπηρεσία ' + dm(ah));
   if (s.rules.rotate !== false) {
-    const n = f.byType[dutyType(s, k, post.kind)] || 0;
-    const nm = typeName(s, post);
+    const { n, nm } = timesBefore(s, date, pid, post, f);
     parts.push(n ? nm + ' ' + n + (n === 1 ? ' φορά' : ' φορές') + ' πριν' : 'πρώτη φορά ' + nm);
   }
   if (post.armed) parts.push('ένοπλος');
