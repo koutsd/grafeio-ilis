@@ -9,21 +9,30 @@ marked «Michael dd/mm» below stay in force as the record of why the code is as
 All user-facing texts (screens, Excel, Word, guide) are Greek. Code, identifiers and comments are English
 (quote unit terms as they are, e.g. `«ΗΚΑΙ» back page`).
 
-## Commands (repo root; CI `.github/workflows/elegxos.yml` runs typecheck, test, build and Biome on every PR)
-- `npm test`: vitest over `test/**/*.test.ts`; includes the golden output hashes, screen HTML snapshots and the
-  architecture ratchet. Must pass.
+## Commands (repo root; CI `.github/workflows/elegxos.yml` runs typecheck, both test tiers (parallel jobs), build and Biome on every PR)
+- `npm test`: fast tier, vitest over `test/**/*.test.ts` minus the slow and perf lists; includes the golden output hashes,
+  screen HTML snapshots and the architecture ratchet. Must pass. `npm run test:slow`: slow tier (seeded fuzz/soak/property
+  sweeps), then the perf tier in a second `vitest run`. `npm run test:all`: all of them (release packaging runs this).
+  All must pass. The fast tier is two runs: projects `fast` + `screens` isolated, then `fast-shared` with
+  `--poolOptions.threads.isolate=false` (one module graph per thread): the files with no mocks, stubs, fake timers, jsdom,
+  env/global writes or module-state setters, by the rule `ISOLATE_IF` in `vitest.workspace.mjs` (new files too).
+- Slow list = `SLOW` in `vitest.workspace.mjs`: add a file only when most of its time is loops over many seeds/random
+  states or it takes > ~8 s alone; deterministic example tests stay fast.
+- Perf list = `PERF` (project `perf`: one file at a time, run alone after the other tiers): every test that asserts a
+  wall-clock limit, in `test/perf*.test.ts` or a `test/<feature>-perf.test.ts` next to its feature file.
 - `npm run typecheck`: `tsc --noEmit` over src, test, bench. Must pass. `scripts/*.mjs` is not type-checked.
 - `npm run build`: esbuild main/preload + vite renderer into `dist/`. Must pass.
 - `npm run check`: Biome format + lint. CI lints changed files and runs `biome ci` on added files; reformat existing
   files only in their own PR. Import sorting is off on purpose: import order can carry side effects.
-- One test file: `npx vitest run test/<name>.test.ts`
+- One test file (either tier): `npx vitest run test/<name>.test.ts`
 - `npm run gen:print-window`: run after editing `src/main/shared/print/previewWindow/` (a test fails on a stale bundle).
 - UI/structure PRs also: `npm run bench:ui` (headless Linux: `xvfb-run -a npm run bench:ui`; no screen may get slower,
   compare with `npm run bench:compare -- new.json` on the same machine) and `npm run bench:styles` (0 differences
   vs `main`, or each one explained; report in `dist/styles-diff/`).
 - Hot paths: `npm run bench`; main/db: `npm run bench:full`. Never run `package:*` (CI only).
 - `npm run bench:screens` (headless: `xvfb-run -a npm run bench:screens`) opens every screen and tab in Electron at 1024×768 and
-  reports console errors and cut-off buttons. `SOAK_SEEDS=220 npx vitest run test/elegxos-2611-p8-soak.test.ts` = long 90-day soak.
+  reports console errors and cut-off buttons. `SOAK_SEEDS=220 npx vitest run elegxos-2611-p8-soak` = long 90-day soak
+  (files `-a/-b/-c`, seeds split by (seed − 1) mod 3).
 - Design system («Γραφείο Λοχία» Design System artifact, https://claude.ai/artifact/D6UzVYtf7F2rsbL4qR9hZ4; DS-1, Michael 8/12):
   `npm run ds:export` writes `dist/design-system/project/` (tokens.json + CONTRAST.md from `scripts/ds/tokens.mjs`, the renderer
   built for a plain browser in `screens/`, the page «Οθόνες» `components/Screens/`); Claude publishes it with the artifact tools
@@ -312,6 +321,7 @@ src/renderer/    app/ (Root, Shell, routes, shortcuts, styles/index.css layer or
   or deleted gives «Το κελί C30 γράφει ΘΑΝΟΣ ΜΙΧΑΗΛ, που είναι εκτός δύναμης …» (`goneWarned` → «Άνοιξε τον χάρτη…»; the advice «Κάν' το «Μόνιμη θέση…»» only when `permsOf` has the text, i.e. when the button shows); `formsNaming` lists the forms that write a man by name in «Εκτός δύναμης…» (`impactRows` `forms`, `CadreLeaveDialog`).
   «Μόνιμη θέση…» (`OldIndex.perms` / `permsOf`: the permanent person of a post in `settings.fixed` as the texts `whoSpec` / `who` / `name`; `OldCell.perm`, `oldPerm`, `OldAnswer` `perm`; `TextForm`) makes a fixed name cell the seat cell of that post.
   `main/features/exports/oldOnce.ts`: the old-cells warning (`oldWarned`) shows once for each form and day in this run of the app (the preview always says it); `TplStop.see` = the only reason is old cells, the button says «Δες τα». Test: `test/pr215-*.test.ts`.
+- Sets of services keep their map (PR 2.16, P-192 P-194 a P-198 a b; no paper change): `addPhase` also copies the services maps of the original set for the copy, in the same command (`core/commands/phaseMaps.ts` `mapsForCopy`; the copy keeps the seat keys; additive entries of the stored shape). The set list has the title «Σετ υπηρεσιών»; «Διαγραφή» of an own set asks first (`DelPhaseDialog` in `BlockExtras.tsx`); the screens say «σετ υπηρεσιών» where they said «έντυπο». Test: `test/pr216-set-map.test.ts`.
 - Duty check of another unit («Αντιστοίχιση…» of the monthly grid): `core/excel-in/{dutyGrid,dutyUnit}.ts`, dialog
   `renderer/features/duty-map`.
 - Roster of another unit («Αντιστοίχιση…» of the Δυναμολόγιο: cadre inside the list, own ranks, ΙΛΗ, ΚΑΤΑΣΤΑΣΗ, lists of absent / present):
@@ -534,6 +544,12 @@ src/renderer/    app/ (Root, Shell, routes, shortcuts, styles/index.css layer or
   (`main/shared/db/revSteps.ts` `REV_STEPS`) and after an undo of an older action (`Store.revert`). Old ΣΒΕΝ codes Θ1α…Θ4β still read (`OLD_SVEN` in `core/duty/dutyCodes.ts`);
   an old ΣΒΕΝ template with two «ΘΑΛΑΜΟΦΥΛΑΚΕΣ» tables puts the Οπλοφύλακες in the 2nd one (`spareRoomTables` in `main/shared/forms/frouraSeats.ts`). `addPhase` / `delPhase`
   only change `offIn` (a form whose own services were used stays `gone`, `delShared` in `handlers/blockDelete.ts`). Test: `test/shared-services.test.ts`.
+- A new service: the right hours, code and words (PR 2.17, Michael 11/12; P-015 P-016 P-018 P-026 P-027 P-028 P-029 P-031 P-143 P-104 a b P-159 a; no paper change): «Ώρες» of «Νέα υπηρεσία» has «24ωρη από την ώρα αλλαγής (13:00–13:00)»
+  (`h24Range`, `isH24`, `h24Label` in `duty-blocks/model/steps.ts`; stored as the fixed hours «HH:MM-HH:MM», no new field; `HoursField` `h24`). The code: `core/duty/newCode.ts` (`proposeCode`, `codesFor`, `codeProblem`),
+  `AddBlockCmd.codes` (optional; `withNewCodes` in `handlers/phases.ts`), `ui/CodeRow.tsx`. `pages/guard/model/savedText.ts` names the part of the rules that changed. `shownCols` / `colWord` (`pages/guard/model/whoView.ts`): «Ποιος κάνει τι» shows
+  the columns of the form in force and writes a service as typed; `siCells` / `statCells` skip duties of other forms, `bulkTargets` `allNo`, `whoSentence` names the duty. A limit 0 in `updatePerson` sets `caps[pid].none`.
+  `Settings.holidaysYearly` (optional 'MM-DD' list; `holidaysOf` repeats the own holiday from its year on; `holidaysView.ts` `pastWarning`, `nextYearly`). `editBlock` text names who left the seats (`leftNames`; `dropFutureGuards` `who`).
+  Month fill: `pages/guard/model/fillHolidays.ts`; `dutyCheck.ts` says «Θα κάνει αργία» for a later day. Tests: `test/pr217-*.test.ts`.
 - Sentries 1ος / 2ος (settings rev 10, Dimitris 11/12; the paper change: the sentry names on every paper, «1η»/«2η» in the Α/Α of «ΣΚΟΠΟΙ» of ΦΡΟΥΡΑ ΣΠΕΝ,
   the codes Σ1α…Σ2β in the duty check): `sentryWords` (`core/model/defaultBlocks.ts`, also used by `reshapeBlock`) gives «Σκοπός 1ος (α)», «1ος α», «Σ1α»; the keys
   sk3a…sk4b stay. The upgrade `core/model/sentryNames.ts` (`upgradeSentries`, `REV_STEPS` and `Store.revert`) replaces only the words the app gave; the old codes Σ3α…Σ4β still read

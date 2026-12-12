@@ -5,7 +5,7 @@
 // Owner layer: core/duty (no fs, no Electron, no React); imports only from src/core.
 // Why: Each step only improves the result of the one before; none breaks a rule, and none touches posts the user set by
 //   hand.
-// Covering tests: test/fill-repair.test.ts, test/strict.test.ts, test/duty-fuzz.test.ts.
+// Covering tests: test/fill-repair.test.ts, test/strict.test.ts, test/duty-fuzz*.test.ts.
 import type { ISODate } from '../lib/dates';
 import { guardUnavailable, ruleBlock } from './dutyCheck';
 import { seatlessOn } from './dutyIndex';
@@ -179,7 +179,7 @@ export function fillAfterHoliday(
       .filter(
         (p) =>
           !guardUnavailable(wf, date, p.id, x.k, idx) &&
-          guardUnavailable(w, date, p.id, x.k, idx)?.startsWith('Έκανε αργία'),
+          /^(Έκανε|Θα κάνει) αργία/.test(guardUnavailable(w, date, p.id, x.k, idx) || ''),
       )
       .map((p) => fair.get(p.id)!)
       // «Αυστηρά άοπλη» (main #527): an unarmed person before an armed one, then the fairness order

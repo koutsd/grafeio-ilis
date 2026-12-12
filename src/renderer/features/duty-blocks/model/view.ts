@@ -1,4 +1,4 @@
-// Pure rules of the service-block dialogs («Νέα υπηρεσία», «Επεξεργασία», «Νέο έντυπο υπηρεσιών»).
+// Pure rules of the service-block dialogs («Νέα υπηρεσία», «Επεξεργασία», «Νέο σετ υπηρεσιών»).
 // Purpose: the starting form, number labels, validation message, shape preview facts, the saved command and the phase
 //   naming, as plain functions that a test can call without React.
 // Does NOT: read the store, render, or run commands (the hook `useBlockForm` and the dialogs do).
@@ -51,6 +51,8 @@ export interface BlockF {
   sh: ShiftForm;
   hrs: string[];
   codes: Record<string, string>;
+  /** «Κωδικός» of a NEW service (P-016): `''` = the proposal from the name. Not used when a service is edited. */
+  code: string;
   /** The post keys that are unarmed seats of an armed duty (main #431, `PostDef.unarmed`). */
   unarmed: string[];
   /** «Πότε ισχύει» (Michael 1/12, main #433): always, or from/to (yyyy-mm-dd, '' = open). */
@@ -98,6 +100,7 @@ export function initialForm(b: BlockDef | undefined, lists?: UserLists, today = 
       sh: shiftForm(),
       hrs: [''],
       codes: {},
+      code: '',
       unarmed: [],
       when: 'always',
       from: '',
@@ -127,6 +130,7 @@ export function initialForm(b: BlockDef | undefined, lists?: UserLists, today = 
     sh: shiftForm(b),
     hrs,
     codes: Object.fromEntries(b.posts.map((x) => [x.k, x.code || ''])),
+    code: '',
     unarmed: b.posts.filter((x) => x.unarmed).map((x) => x.k),
     when: b.from || b.to ? 'dates' : 'always',
     from: b.from || '',
@@ -219,7 +223,13 @@ const stayCmd = (f: BlockF) => {
 const onlyCmd = (f: BlockF) => (f.only && !f.armed && f.who !== 'cadre' ? ('unarmed' as const) : null);
 
 /** The command a save runs: «editBlock» for an existing block, «addBlock» for a new one. */
-export function blockCommand(b: BlockDef | undefined, phase: Phase, f: BlockF, rotating: boolean): Command {
+export function blockCommand(
+  b: BlockDef | undefined,
+  phase: Phase,
+  f: BlockF,
+  rotating: boolean,
+  newCodes?: string[],
+): Command {
   if (!b) {
     return {
       t: 'addBlock',
@@ -235,6 +245,7 @@ export function blockCommand(b: BlockDef | undefined, phase: Phase, f: BlockF, r
       armWeapon: f.weapon,
       ...(onlyCmd(f) ? { only: 'unarmed' as const } : {}),
       ...(f.hkCol ? { hkCol: f.hkCol } : {}),
+      ...(newCodes?.length ? { codes: newCodes } : {}),
       ...(f.who === 'cadre' ? cadreCmd(f) : {}),
     };
   }
@@ -276,7 +287,7 @@ export function addedToastText(f: BlockF, inCurrentPhase: boolean, phaseLabel: s
   return 'Προστέθηκε: ' + f.name + (from ? ', ' + fromWords(from) : '') + tail;
 }
 
-/** Value of the last option of the phase list: «+ Νέο έντυπο υπηρεσιών…». */
+/** Value of the last option of the phase list: «+ Νέο σετ υπηρεσιών…». */
 export const NEW_PHASE = '__new';
 
 /** Tip of the ΦΡΟΥΡΑ built-ins, shown on the phase select. */
@@ -288,7 +299,7 @@ export const PHASE_TIP: Record<string, string> = {
 /** Tip of the phase select: a custom form says which template it uses, a built-in has its own text. */
 export const phaseTip = (cur: { id: Phase; custom: boolean; base: BasePhase }, baseName: Record<BasePhase, string>) =>
   cur.custom
-    ? 'Δικό σου έντυπο υπηρεσιών, βγαίνει στο Excel με το έντυπο της ' + baseName[cur.base]
+    ? 'Δικό σου σετ υπηρεσιών, βγαίνει στο Excel με το έντυπο της ' + baseName[cur.base]
     : PHASE_TIP[cur.id];
 
 /** Why «Προσθήκη» / «Αποθήκευση» of a phase is off ('' = on): the name is empty. */

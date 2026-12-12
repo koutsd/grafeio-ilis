@@ -10,10 +10,12 @@
 //   function per command type, grouped by topic, so every command can be read and tested on its own. The bodies are
 //   the old `case` bodies, unchanged.
 // Covering tests: test/own-phases.test.ts, test/own-kind.test.ts, test/shifts.test.ts, test/golden-outputs.test.ts,
-//   test/rules.test.ts, test/duty-fuzz.test.ts.
+//   test/rules.test.ts, test/duty-fuzz*.test.ts.
 import { dm, dow } from '../../lib/dates';
 import type { BlockDef } from '../../model/duty';
-import { blocksOf, isShared, phaseBase, phaseList, phaseName, withBlocks } from '../../model/settingsAccess';
+import { shortName } from '../../model/person';
+import { codeKey } from '../../model/codes';
+import { blocksOf, everyBlock, isShared, phaseBase, phaseList, phaseName, withBlocks } from '../../model/settingsAccess';
 import { blockGroups, blockShape, MAX_NUMS, MAX_PER, reshapeBlock, shiftGroups } from '../../model/blocks';
 import { hasShift } from '../../model/shifts';
 import type { AppState } from '../../model/state';
@@ -24,17 +26,18 @@ import type { CommandOf, Result, Ctx } from '../types';
 import { phaseNameOk } from '../phases';
 import { blockShift, cadreOnlyFor, dropEdited, editPosts, hkColFor, setBlockFlags, usedKeys, fillCodes, shapeTxt } from '../blocks';
 import { dropFutureGuards } from '../guards';
+import { mapsForCopy } from '../phaseMaps';
 
 /** Handler of the command `setPhase`. */
 export function handleSetPhase(s: AppState, c: CommandOf<'setPhase'>, ctx: Ctx): Result {
   if (c.phase === s.settings.phase) return { state: s, text: '', files: [] };
-  if (!phaseList(s.settings).some((x) => x.id === c.phase)) throw new Error('Δεν βρέθηκε το έντυπο υπηρεσιών');
+  if (!phaseList(s.settings).some((x) => x.id === c.phase)) throw new Error('Δεν βρέθηκε το σετ υπηρεσιών');
   // a form chosen by hand is the user's: `unitSpen` goes, so the way back to centre mode does not change it
   const settings = (({ unitSpen: _unitSpen, ...rest }) => ({ ...rest, phase: c.phase }))(s.settings);
   return {
     // the services that only this form has get their permanent people now
     state: putFixed({ ...s, settings }, ctx.today).state,
-    text: 'Έντυπο υπηρεσιών: ΦΡΟΥΡΑ ' + phaseName(s.settings, c.phase),
+    text: 'Σετ υπηρεσιών: ΦΡΟΥΡΑ ' + phaseName(s.settings, c.phase),
     files: [],
   };
 }
@@ -46,7 +49,7 @@ export function handleSetPhase(s: AppState, c: CommandOf<'setPhase'>, ctx: Ctx):
 export function handleAddPhase(s: AppState, c: CommandOf<'addPhase'>, ctx: Ctx): Result {
   const name = phaseNameOk(s.settings, c.name);
   // a hidden ΣΒΕΝ/ΣΠΕΝ («Κρύψε») can still be the base of a new form; deleted duties are not copied
-  if (!phaseList(s.settings, true).some((x) => x.id === c.from)) throw new Error('Δεν βρέθηκε το έντυπο υπηρεσιών');
+  if (!phaseList(s.settings, true).some((x) => x.id === c.from)) throw new Error('Δεν βρέθηκε το σετ υπηρεσιών');
   const id =
     'f' +
     ctx
@@ -72,9 +75,12 @@ export function handleAddPhase(s: AppState, c: CommandOf<'addPhase'>, ctx: Ctx):
   const blocks = shared
     ? s.settings.blocks.map((b) => (offIds.has(b.id) ? { ...b, offIn: [...(b.offIn || []), id] } : b))
     : s.settings.blocks;
+  // the map of the unit's form goes with the copy, in the same command (one undo): the copy keeps the seat keys (P-192)
+  const extra = mapsForCopy(s.settings.cellMaps, c.from, id, ctx.newId);
+  const cellMaps = extra.length ? [...(s.settings.cellMaps || []), ...extra] : s.settings.cellMaps;
   return {
-    state: { ...s, settings: { ...s.settings, phases, blocks } },
-    text: 'Νέο έντυπο υπηρεσιών: ΦΡΟΥΡΑ ' + name + ' (αντίγραφο της ΦΡΟΥΡΑ ' + phaseName(s.settings, c.from) + ')',
+    state: { ...s, settings: { ...s.settings, phases, blocks, ...(cellMaps ? { cellMaps } : {}) } },
+    text: 'Νέο σετ υπηρεσιών: ΦΡΟΥΡΑ ' + name + ' (αντίγραφο της ΦΡΟΥΡΑ ' + phaseName(s.settings, c.from) + ')',
     files: [],
   };
 }
@@ -92,6 +98,14 @@ export function handleRenamePhase(s: AppState, c: CommandOf<'renamePhase'>): Res
     text: 'ΦΡΟΥΡΑ ' + f.name + ': λέγεται πια ΦΡΟΥΡΑ ' + name,
     files: [],
   };
+}
+/** P-016: the codes the user saw go to the posts in order, but only the ones no other post has (the rest get the next free). */
+function withNewCodes(s: AppState, b: BlockDef, codes?: string[]): BlockDef {
+  if (!codes?.length) return b;
+  const used = new Set(everyBlock(s.settings).flatMap((x) => x.posts.flatMap((p) => (p.code ? [codeKey(p.code)] : []))));
+  const fresh = codes.map((x) => x.trim()).filter((x) => x && !used.has(codeKey(x)));
+  if (fresh.length !== codes.length) return b;
+  return { ...b, posts: b.posts.map((p, i) => (codes[i] ? { ...p, code: codes[i].trim() } : p)) };
 }
 /** Handler of the command `addBlock`. */
 export function handleAddBlock(s: AppState, c: CommandOf<'addBlock'>, ctx: Ctx): Result {
@@ -130,7 +144,11 @@ export function handleAddBlock(s: AppState, c: CommandOf<'addBlock'>, ctx: Ctx):
   return {
     state: {
       ...s,
-      settings: fillCodes(withBlocks(s.settings, c.phase, [...blocksOf(s.settings, c.phase), b]), c.phase, id),
+      settings: fillCodes(
+        withBlocks(s.settings, c.phase, [...blocksOf(s.settings, c.phase), withNewCodes(s, b, c.codes)]),
+        c.phase,
+        id,
+      ),
     },
     text:
       'Νέα υπηρεσία στη ΦΡΟΥΡΑ ' +
@@ -217,7 +235,7 @@ export function handleEditBlock(s: AppState, c: CommandOf<'editBlock'>, ctx: Ctx
   // fewer people (Michael): hidden posts cannot stay filled from tomorrow (they would count unseen); as in setBlock,
   // today's stays and only in the form in force
   const nowHidden = new Set(posts.filter((p) => p.hidden && !b.posts.find((o) => o.k === p.k)?.hidden).map((p) => p.k));
-  const { guards, gone } = dropEdited(s, ctx, c.phase, b, nb, nowHidden);
+  const { guards, gone, who } = dropEdited(s, ctx, c.phase, b, nb, nowHidden);
   return {
     state: { ...s, guards, settings },
     text:
@@ -226,10 +244,24 @@ export function handleEditBlock(s: AppState, c: CommandOf<'editBlock'>, ctx: Ctx
       ', ' +
       name +
       ': άλλαξαν τα στοιχεία' +
-      (gone ? ', βγήκαν ' + gone + (gone === 1 ? ' υπηρεσία' : ' υπηρεσίες') + ' από αύριο και μετά' : '') +
+      goneText(s, gone, who) +
       newStayNote(s, b, nb, ctx),
     files: [],
   };
+}
+/** «, βγήκαν 7 υπηρεσίες από αύριο και μετά (ΑΒΓ, … και 2 ακόμα)»; '' when nothing left. */
+function goneText(s: AppState, gone: number, who: number[]): string {
+  if (!gone) return '';
+  return ', βγήκαν ' + gone + (gone === 1 ? ' υπηρεσία' : ' υπηρεσίες') + ' από αύριο και μετά' + leftNames(s, who);
+}
+/** P-143: « (ΑΒΓ, ΔΕΖ και 3 ακόμα» = the men who left the seats (up to 5), like the text of `refillBroken`. '' = nobody. */
+function leftNames(s: AppState, who: number[]): string {
+  const names = who.flatMap((id) => {
+    const p = s.people.find((x) => x.id === id);
+    return p ? [shortName(p)] : [];
+  });
+  if (!names.length) return '';
+  return ' (' + names.slice(0, 5).join(', ') + (names.length > 5 ? ' και ' + (names.length - 5) + ' ακόμα' : '') + ')';
 }
 /**
  * P-196 (a): «Ίδια άτομα» turned on or changed on a service whose days from today already have names. Nothing changes:
