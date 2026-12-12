@@ -171,7 +171,9 @@ describe('το παράθυρο «Χάρτης…» των Υπηρεσιών ό
     await mount(React.createElement(CellMapDialog, { form: 'frouraSpen', onClose() {} }), st, D2);
     const text = () => (document.body.textContent || '');
     expect(text()).toContain('Το φύλλο «ΚΥ», που είχε ο χάρτης, δεν υπάρχει πια στο αρχείο.'); expect(btn(/^Όπως ήταν$/)).toBeTruthy();
-    await press(/^Μετάφερε τον χάρτη σε αυτό το φύλλο$/); await act(async () => { await new Promise(r => setTimeout(r, 50)); });
+    await press(/^Μετάφερε τον χάρτη σε αυτό το φύλλο$/);
+    // the model reads a real workbook: on a slow CI machine a fixed wait is not enough, so wait until the reading ends (at most 20 s)
+    for (let i = 0; i < 400 && (i === 0 || text().includes('Διαβάζεται το αρχείο')); i++) await act(async () => { await new Promise(r => setTimeout(r, 50)); });
     expect(asked).toEqual([{}, { sheet: m.sheet, phase: 'spen', moveTo: true }]);
     expect(text()).toContain(map.slots.length + ' κελιά σε άλλη θέση.'); expect(text()).not.toContain('δεν υπάρχει πια στο αρχείο'); expect(tint()).toContain('td[data-a="D6"]');
   }, 60000);
