@@ -129,7 +129,7 @@ describe('διάταξη', () => {
     } finally { (globalThis as unknown as { matchMedia: unknown }).matchMedia = saved; }
   });
   it('Σ.Ι. σύντομα σε στενές στήλες', () => {
-    expect(siShort('Ι3 ΧΩΡΙΣ ΟΠΛΟ')).toBe('Ι3 άοπλος');
+    expect(siShort('Ι3 ΧΩΡΙΣ ΟΠΛΟ')).toBe('Ι3 ΧΟ');
     expect(siShort('Ι3 ΜΕ ΟΠΛΟ ΟΡΘΟΠΑΙΔΙΚΟ')).toBe('Ι3 ένοπλος ΟΡΘΟΠΑΙΔΙΚΟ');
     expect(siShort('Ι1')).toBe('Ι1');
   });

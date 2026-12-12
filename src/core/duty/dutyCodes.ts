@@ -70,12 +70,17 @@ function codeIdx(settings: Settings): CodeIdx {
 }
 // The codes ΣΒΕΝ wrote before settings rev 9 (Θ1α…Θ4α room guards, Θ1β…Θ4β the 2nd table = the weapon guards): an
 // Excel made before still reads; no post gets them any more (Michael 11/12: the codes of ΣΠΕΝ)
-const OLD_SVEN: Readonly<Record<string, string>> = Object.fromEntries(
-  [1, 2, 3, 4].flatMap((n) => [
+// and the sentry codes before settings rev 10 (Σ3α…Σ4β, Dimitris 11/12: now Σ1α…Σ2β); a code a post has now wins
+const OLD_SVEN: Readonly<Record<string, string>> = Object.fromEntries([
+  ...[1, 2, 3, 4].flatMap((n) => [
     [codeKey('Θ' + n + 'α'), 'th' + n],
     [codeKey('Θ' + n + 'β'), 'op' + n],
   ]),
-);
+  ...[3, 4].flatMap((n) => [
+    [codeKey('Σ' + n + 'α'), 'sk' + n + 'a'],
+    [codeKey('Σ' + n + 'β'), 'sk' + n + 'b'],
+  ]),
+]);
 /** What a duty-check cell stands for: a kind, and the post when the cell had a post code. */
 export type CellDuty = { k?: string; kind: DutyKind };
 /**

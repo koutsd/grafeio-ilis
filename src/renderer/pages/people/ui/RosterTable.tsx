@@ -16,14 +16,21 @@ type PeopleModel = ReturnType<typeof usePeople>;
 /** Id of the soldiers' table in `grafeio.prefs` `colW` (widths by column key, `gridKeys`). */
 export const PEOPLE_COLS = 'people';
 
-// A sortable heading button.
-function heading(m: PeopleModel, k: string, l: string) {
+// A sortable heading button; a title that does not fit is cut with «…» and the arrow stays in view (`.whead__t`).
+function heading(m: PeopleModel, k: string, l: string, tip = l) {
   const { sort, nav } = m;
+  const arrow = sortArrow(sort, k).trim();
   return (
     // biome-ignore lint/a11y/useAriaPropsSupportedByRole: frozen DOM, aria-sort on the heading button as before
-    <button key={k} type="button" aria-sort={ariaSort(sort, k)} onClick={() => nav.set({ sort: nextSort(sort, k) })}>
-      {l}
-      {sortArrow(sort, k)}
+    <button
+      key={k}
+      type="button"
+      data-tip={tip}
+      aria-sort={ariaSort(sort, k)}
+      onClick={() => nav.set({ sort: nextSort(sort, k) })}
+    >
+      <span className="whead__t">{l}</span>
+      {arrow && <span className="whead__dir">{arrow}</span>}
     </button>
   );
 }
@@ -43,9 +50,9 @@ export function RosterTable({ m }: { m: PeopleModel }) {
           {/* biome-ignore lint/a11y/useFocusableInteractive: frozen DOM, the header row is not focusable */}
           {/* biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with role="row" as before */}
           <div className="ptable__head" role="row" style={{ gridTemplateColumns: COLS }}>
-            <span>Α/Α</span>
+            {heading(m, 'aa', 'Α/Α', 'Α/Α · πάτα για την αρχική σειρά: επώνυμο και όνομα')}
             {cols.filter(([k]) => HEAD_KEYS.includes(k)).map(([k, l]) => heading(m, k, l))}
-            {withSt && <span>{filter === 'leave' ? 'Άδεια' : 'Ποινή'}</span>}
+            {withSt && heading(m, 'st', filter === 'leave' ? 'Άδεια' : 'Ποινή')}
             {cols.filter(([k]) => !HEAD_KEYS.includes(k)).map(([k, l]) => heading(m, k, l))}
             <ColResizer acts={cw.acts} grid={cw.grid} />
           </div>

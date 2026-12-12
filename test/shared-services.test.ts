@@ -46,7 +46,7 @@ const on = (st: Settings, ph: string) =>
 describe('one list of services (rev 9)', () => {
   it('the defaults: the same list in both forms; ΣΚΟΠΟΙ and ΤΑΕ off in ΣΒΕΝ; Οπλοφύλακες unarmed, codes of ΣΠΕΝ, no false error', () => {
     const st = DEFAULT_SETTINGS;
-    expect(st.rev).toBe(9);
+    expect(st.rev).toBe(10);
     expect(st.blocksSpen).toEqual([]);
     expect(on(st, 'sven')).toEqual(['ly', 'th', 'op', 'mg']);
     expect(on(st, 'spen')).toEqual(['ly', 'th', 'op', 'sk', 'mg', 'tae']);
@@ -118,14 +118,14 @@ describe('one list of services (rev 9)', () => {
     st.close();
     st = new Store(dir, WASM);
     await st.open();
-    expect(st.state.settings.rev).toBe(9);
+    expect(st.state.settings.rev).toBe(10);
     expect(st.state.guards[D]).toEqual({ op1: 1 });
     // an action that put back the old settings and an old seat (an undo patch of an older version)
     const patch = emptyPatch();
     patch.kv.put.push(['settings', oldSettings()]);
     patch.guard.put.push(['2026-10-14', { th6: 2 }]);
     st.revert(patch);
-    expect(st.state.settings.rev).toBe(9);
+    expect(st.state.settings.rev).toBe(10);
     expect(st.state.settings.blocksSpen).toEqual([]);
     expect(st.state.guards['2026-10-14']).toEqual({ op2: 2 });
     st.close();

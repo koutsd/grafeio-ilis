@@ -18,7 +18,6 @@ import { siOf } from '../../../../shared/si';
 import { collator } from '../../../../shared/text';
 import {
   WEAPON_FILTERS,
-  bySeat,
   isOut,
   noSeat,
   normPos,
@@ -36,6 +35,7 @@ import {
   type WeaponInfo,
 } from '../../../../shared/weapons';
 import { dutyNotes, type WeaponNote } from './dutyNotes';
+import { rowSorter, type WeaponSort } from './sort';
 import { personMatch, statusHint, type StatusHint } from '../../../../shared/weaponView';
 import type { Status } from '../../../../shared/domain';
 
@@ -54,7 +54,8 @@ export const LBL: Record<WeaponField, string> = {
   wpos: 'Θέση όπλου',
 };
 
-export type { WeaponNote };
+export type { WeaponNote, WeaponSort };
+export { rowSorter };
 
 /** The remarks of a row before they become badges. */
 export interface WeaponNotes {
@@ -162,25 +163,12 @@ export function roomCounts(people: Person[]): [number, number][] {
   return [...m].sort((a, b) => a[0] - b[0]);
 }
 
-/** Sort key of the header buttons and its direction (1 up, -1 down). */
-export interface WeaponSort {
-  k: string;
-  dir: number;
-}
-
-/** The comparator of a sort key; the weapon and rack sorts put the empty ones last. */
-export function rowSorter(sort: WeaponSort): (a: Person, b: Person) => number {
-  if (sort.k === 'rack')
-    return (a, b) =>
-      (rackKey(a.rack) ? 0 : 1) - (rackKey(b.rack) ? 0 : 1) || bySeat(a, b) * sort.dir || byRoomName(a, b);
-  if (sort.k === 'weapon')
-    return (a, b) =>
-      (weaponKey(a.weapon) ? 0 : 1) - (weaponKey(b.weapon) ? 0 : 1) ||
-      collator.compare(weaponKey(a.weapon), weaponKey(b.weapon)) * sort.dir ||
-      byRoomName(a, b);
-  if (sort.k === 'last')
-    return (a, b) => (collator.compare(a.last, b.last) || collator.compare(a.first, b.first)) * sort.dir;
-  return (a, b) => byRoomName(a, b) * sort.dir;
+/**
+ * The text of the «Παρατήρηση» cell, for its sort: the warnings first, then «αυτόματα» and the status of the day.
+ * @see weaponNotes
+ */
+export function noteText(n: WeaponNotes): string {
+  return [...n.items.map((x) => x.text), n.autoTip ? 'αυτόματα' : '', n.hint?.text ?? ''].filter(Boolean).join(' ');
 }
 
 /** What `weaponRows` filters by. */
@@ -200,11 +188,14 @@ export interface WeaponRowsQuery {
   sort: WeaponSort;
   /** The second weapons of the register: a person shows also when only one of them fits the filter. */
   seconds?: Map<number, Asset[]>;
+  lists?: Lists;
+  /** The text of the «Παρατήρηση» cell, only asked when that column sorts. */
+  note?: (p: Person) => string;
 }
 
 /** The rows of the «Όπλα» table, sorted. «Ίδιος αριθμός» puts the same numbers one under the other. */
 export function weaponRows(q: WeaponRowsQuery): Person[] {
-  const { people, place, filter, info, dq, reasonF, onlySel, sel, sort, seconds = new Map() } = q;
+  const { people, place, filter, info, dq, reasonF, onlySel, sel, sort, seconds = new Map(), lists, note = () => '' } = q;
   const r = onlySel
     ? people.filter((p) => sel.has(p.id))
     : people.filter(
@@ -214,7 +205,7 @@ export function weaponRows(q: WeaponRowsQuery): Person[] {
           personMatch(p, dq) &&
           (!reasonF || (p.active && isOut(info, p.id) && outReasonOf(info, p.id) === reasonF)),
       );
-  const cmp = rowSorter(sort);
+  const cmp = rowSorter(sort, { info, lists, note });
   return r.sort(
     filter === 'dup' ? (a, b) => collator.compare(weaponKey(a.weapon), weaponKey(b.weapon)) || byRoomName(a, b) : cmp,
   );

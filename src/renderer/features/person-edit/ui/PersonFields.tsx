@@ -264,7 +264,7 @@ export function PersonFields({ x, setX, id, isNew }: PersonFieldsProps) {
       <div className="field-row">
         {F('role', 'Ρόλος', { nullable: true })}
         {isNew && !unit && F('essos', 'ΕΣΣΟ', { placeholder: 'π.χ. 2026 Γ΄' })}
-        {F('weapon', 'Αριθμός όπλου (γράφεται μόνο όταν είναι Λ/Υ ή Δ/Υ)')}
+        {F('weapon', 'Αριθμός όπλου')}
       </div>
       {isEpop(x, state.settings.lists) ? monthMaxField({ x, setX, id }) : dutyMaxField({ x, setX, id }, state.rules.dutyMax)}
       {flagRules({ x, setX, id }, isNew)}

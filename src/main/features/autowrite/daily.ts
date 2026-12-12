@@ -46,6 +46,8 @@ export function daily() {
   // strength moves (unit mode) whose day has come
   if (isUnit(store.state.settings) && store.state.people.some((p) => p.moves?.some((m) => !m.done && m.on <= d)))
     runCmd({ t: 'applyMoves' });
+  // the permanent people enter the seats of the new days (no change = no write)
+  if (Object.keys(store.state.settings.fixed || {}).length) runCmd({ t: 'fixedDays' });
   if (dayOf && dayOf !== d) {
     // the Δυναμολόγιο too: the totals under the ΣΥΝΟΛΙΚΟ are of today
     const ks: ListKind[] = [

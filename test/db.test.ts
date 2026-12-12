@@ -28,7 +28,7 @@ describe('βάση δεδομένων', () => {
   it('αναβάθμιση (rev 6 και 7): η δική σου υπηρεσία παίρνει δική της δυνατότητα με ό,τι ίσχυε μέσω του είδους της', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gidb-'));
     let st = new Store(dir, WASM); await st.open();
-    expect(st.state.settings.rev).toBe(9);
+    expect(st.state.settings.rev).toBe(10);
     const rows = fakePeople(5).map(({ id, active, ...p }) => p);
     let s = apply(st.state, { t: 'importPeople', rows, source: 't', deactivateMissing: false }, ctx).state;
     s = apply(s, { t: 'addBlock', phase: 'sven', name: 'Πύλη', kind: 'mg', armed: false, n: 1, hrs: '' }, ctx).state;
@@ -36,7 +36,7 @@ describe('βάση δεδομένων', () => {
     // όπως πριν την αναβάθμιση: «δεν κάνει μαγειρεία» ίσχυε και για την Πύλη
     st.commit({ ...s, caps: { 2: { mg: 'ΠΟΝΟΣ' } }, settings: { ...s.settings, rev: 5 } }); st.close();
     st = new Store(dir, WASM); await st.open();
-    expect(st.state.settings.rev).toBe(9);
+    expect(st.state.settings.rev).toBe(10);
     expect(st.state.caps[2]).toEqual({ mg: 'ΠΟΝΟΣ', [gate]: 'ΠΟΝΟΣ' });
     expect(st.state.settings.blocks.find(b => b.custom)!.kind).toBe('other');   // rev 7: μετρά ως δική της, μετά το rev 6
     st.close();
@@ -51,7 +51,7 @@ describe('βάση δεδομένων', () => {
     const ppl = { file: 'x.xlsx', sheet: 'Δ', header: 0, cols: { last: 0 }, scope: 'all' as const };
     st.commit({ ...st.state, settings: { ...st.state.settings, rev: 7, sources: { medical: med, leave: { ...med, scope: undefined }, people: ppl } } }); st.close();
     st = new Store(dir, WASM); await st.open();
-    expect(st.state.settings.rev).toBe(9);
+    expect(st.state.settings.rev).toBe(10);
     expect(st.state.settings.sources!.medical!.scope).toBe('active'); expect(st.state.settings.sources!.leave!.scope).toBe('active');
     expect(st.state.settings.sources!.people).toEqual(ppl);
     st.close();

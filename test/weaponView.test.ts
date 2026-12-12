@@ -179,13 +179,13 @@ describe('Μένει ΕΚΤΟΣ λόγω υπηρεσίας', () => {
   const S = base({ sk3a: 1 });
   it('η είσοδος μέσα στο νούμερο (με το περιθώριο): λέει θέση και ώρα', () => {
     const r = stayOutByDuty(S, 1, D, '18:30')!;
-    expect(r.text).toBe('Μένει ΕΚΤΟΣ λόγω υπηρεσίας Σκοπός 3ης σκοπιάς (α) ως 20:15');
+    expect(r.text).toBe('Μένει ΕΚΤΟΣ λόγω υπηρεσίας Σκοπός 1ος (α) ως 20:15');
     expect(stayOutByDuty(S, 1, D, '17:45')).not.toBeNull();       // ακριβώς στην έξοδο
     expect(stayOutByDuty(S, 1, D, '20:15')).toBeNull();           // ακριβώς στην είσοδο
   });
   it('εκτός νούμερου ή άλλος άνθρωπος: τίποτα· μετά τα μεσάνυχτα με μέρα', () => {
     expect(stayOutByDuty(S, 1, D, '12:00')).toBeNull(); expect(stayOutByDuty(S, 2, D, '18:30')).toBeNull();
-    expect(stayOutByDuty(S, 1, D1, '02:00')!.text).toBe('Μένει ΕΚΤΟΣ λόγω υπηρεσίας Σκοπός 3ης σκοπιάς (α) ως 04:15');
+    expect(stayOutByDuty(S, 1, D1, '02:00')!.text).toBe('Μένει ΕΚΤΟΣ λόγω υπηρεσίας Σκοπός 1ος (α) ως 04:15');
     const night = { ...S, guards: { [D]: { tae: 2 } } };
     expect(stayOutByDuty(night, 2, D, '23:00')!.text).toBe('Μένει ΕΚΤΟΣ λόγω υπηρεσίας ΤΑΕ ως 18/10 14:15');
     expect(stayOutByDuty(night, 2, D1, '03:00')!.text).toBe('Μένει ΕΚΤΟΣ λόγω υπηρεσίας ΤΑΕ ως 14:15');

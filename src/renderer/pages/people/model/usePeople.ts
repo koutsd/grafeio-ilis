@@ -139,13 +139,14 @@ function useRoster(b: ReturnType<typeof usePeopleBase>) {
   const curView = views.find(
     (v) => v.unit === unit && v.room === room && v.filter === filter && normGreek(v.q) === normGreek(dq.trim()),
   );
+  const stOf = (p: Person) => (withSt ? filterStatus(filter as RosterFilter, ssOf.get(p.id) || []) : undefined);
   const rows = useMemo(
-    () => sortRows(listFor({ unit, room, filter }, dq), sort, !!dq, lists),
+    () => sortRows(listFor({ unit, room, filter }, dq), sort, !!dq, lists, stOf),
     [dq, filter, unit, room, sort, listFor, lists],
   );
   const total = active.length;
   const sub = { essoList, subList, withSub: subList.length > 0, subChips: subList.length <= SUB_CHIPS_MAX };
-  return { all, UNITS, days, active, total, views, lists, withSt, ssOf, counts, rooms, relList, eidList, viewN, curView, rows, ...sub };
+  return { all, UNITS, days, active, total, views, lists, withSt, ssOf, counts, rooms, relList, eidList, viewN, curView, rows, stOf, ...sub };
 }
 
 /** The hooks of the «Δυναμολόγιο» list, in the order the screen always called them. */
@@ -158,7 +159,6 @@ export function usePeople() {
   const narrow = useMedia('(max-width: 1279px)');
   const noPR = useMedia('(max-width: 1599px)');
   const actions = peopleActions({ ...b, ...r });
-  const stOf = (p: Person) => (r.withSt ? filterStatus(b.filter as RosterFilter, r.ssOf.get(p.id) || []) : undefined);
   const pick = usePick();
   const [leaving, setLeaving] = useState(false);
   const [skipping, setSkipping] = useState(false); // «Χωρίς υπηρεσία ως…» (PR 2.4)
@@ -170,7 +170,6 @@ export function usePeople() {
     rowH,
     narrow,
     noPR,
-    stOf,
     ...actions,
     pick,
     leaving,

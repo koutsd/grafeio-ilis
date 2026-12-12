@@ -132,11 +132,11 @@ export interface SiOf {
 const ofIdx = new WeakMap<object, Map<string, SiOf>>();
 const NO_LISTS = {};
 /**
- * Short form for narrow columns: «Ι3 ΧΩΡΙΣ ΟΠΛΟ» → «Ι3 άοπλος», «Ι3 ΜΕ ΟΠΛΟ» → «Ι3 ένοπλος» (the full text goes in
+ * Short form for narrow columns: «Ι3 ΧΩΡΙΣ ΟΠΛΟ» → «Ι3 ΧΟ» (Dimitris 12/12), «Ι3 ΜΕ ΟΠΛΟ» → «Ι3 ένοπλος» (the full text goes in
  * the tooltip).
  */
 export const siShort = (text: string) =>
-  text.replace(/ ΧΩΡΙΣ ΟΠΛΟ(?=$|\s)/, ' άοπλος').replace(/ ΜΕ ΟΠΛΟ(?=$|\s)/, ' ένοπλος');
+  text.replace(/ ΧΩΡΙΣ ΟΠΛΟ(?=$|\s)/, ' ΧΟ').replace(/ ΜΕ ΟΠΛΟ(?=$|\s)/, ' ένοπλος');
 /** The person's Σ.Ι. as table row and category; cached per Λίστες, Σ.Ι. and category. */
 export function siOf(p: { si?: string; siCat?: string }, lists?: UserLists): SiOf {
   let m = ofIdx.get(lists || NO_LISTS);

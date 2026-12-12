@@ -57,12 +57,12 @@ describe('σχήμα υπηρεσίας: νούμερα × άτομα', () => {
     // πίσω σε 1: το β κρύβεται
     expect(vis(blk(edit(s, 'spen', 'th', { per: 1 }), 'spen', 'th')).map(p => p.k)).toEqual(['th1', 'th2', 'th3', 'th4']);
   });
-  it('σκοποί: 3 νούμερα συνεχίζουν στην 5η σκοπιά, 3 άτομα παίρνουν γ· κλειδιά σταθερά', () => {
+  it('σκοποί: 3 νούμερα = 1ος, 2ος, 3ος, 3 άτομα παίρνουν γ· κλειδιά σταθερά', () => {
     const s = edit(spen(), 'spen', 'sk', { nums: 3, per: 3 });
     const b = blk(s, 'spen', 'sk');
     expect(vis(b).map(p => p.k)).toEqual(['sk3a', 'sk3b', 'sk3c', 'sk4a', 'sk4b', 'sk4c', 'sk5a', 'sk5b', 'sk5c']);
-    expect(vis(b)[8]).toMatchObject({ label: 'Σκοπός 5ης σκοπιάς (γ)', short: '5η γ', code: 'Σ5γ', rot: 4 });
-    expect(vis(b)[0].label).toBe('Σκοπός 3ης σκοπιάς (α)');
+    expect(vis(b)[8]).toMatchObject({ label: 'Σκοπός 3ος (γ)', short: '3ος γ', code: 'Σ3γ', rot: 4 });
+    expect(vis(b)[0].label).toBe('Σκοπός 1ος (α)');
     expect(b.shift).toEqual({ every: 120 });
     expect(shiftGroups(b)).toHaveLength(3);
   });
@@ -165,7 +165,7 @@ describe('ΦΡΟΥΡΑ Excel: ο πίνακας μεγαλώνει προς τα
     expect(ws.get('I25')).toBeNull(); expect(ws.get('J25')).toBeNull();
     // ό,τι ήταν από κάτω κατέβηκε 3 γραμμές: οι σκοποί στο J30 (ήταν J27)
     expect(ws.get('J30')!.split('\n')).toHaveLength(2);
-    expect(ws.get('I30')).toBe('3η');
+    expect(ws.get('I30')).toBe('1η');
     expect(g.th_5).toBeTruthy(); expect(r.warnings).toEqual([]);
   });
   it('ΣΒΕΝ: 5ος θαλαμοφύλακας στον α΄ πίνακα, ο β΄ μένει άδειος εκεί', async () => {
@@ -183,7 +183,7 @@ describe('ΦΡΟΥΡΑ Excel: ο πίνακας μεγαλώνει προς τα
     const { r, ws } = await sheet('froura-spen.xlsx', s);
     expect(ws.get('B32')).toBe('6ο'); expect(ws.get('B33')).toBe('7ο');
     expect(ws.get('C32')).toBeTruthy(); expect(ws.get('C33')).toBeTruthy();
-    expect(ws.get('B35')).toBe('ΤΑΕ');   // η ΤΑΕ κατέβηκε 2 γραμμές
+    expect(ws.get('C36')).toBe('ΤΑΕ');   // η ΤΑΕ (δικός της πίνακας, το πρότυπο δεν την έχει πια) κατέβηκε 2 γραμμές
     expect(r.warnings).toEqual([]);
   });
   it('ΣΠΕΝ: ζεύγη θαλαμοφυλάκων στο ίδιο κελί και νέα υπηρεσία σε ζεύγη', async () => {
@@ -193,17 +193,17 @@ describe('ΦΡΟΥΡΑ Excel: ο πίνακας μεγαλώνει προς τα
     const { r, ws } = await sheet('froura-spen.xlsx', s);
     expect(ws.get('C13')!.split('\n')).toHaveLength(2);
     expect(ws.get('C22')!.split('\n')).toHaveLength(2);
-    // «Πύλη» σε δικό της πίνακα: ένα νούμερο, δύο ονόματα
-    const col = [34, 35, 36, 37, 38].map(i => ws.get('C' + i));
+    // «Πύλη» σε δικό της πίνακα (δεξιά, δίπλα στην ΤΑΕ): ένα νούμερο, δύο ονόματα
+    const col = [34, 35, 36, 37, 38].map(i => ws.get('J' + i));
     expect(col).toContain('ΠΥΛΗ');
     expect(col.filter(x => x && x.includes('\n'))).toHaveLength(2);
     expect(r.warnings).toEqual([]);
   });
-  it('ΣΠΕΝ: νέα (5η) σκοπιά στον πίνακα των σκοπών', async () => {
+  it('ΣΠΕΝ: νέος (3ος) σκοπός στον πίνακα των σκοπών', async () => {
     let s = edit(spen(), 'spen', 'sk', { nums: 3 });
     s = run(s, { t: 'autofill', date: D });
     const { ws } = await sheet('froura-spen.xlsx', s);
-    expect(ws.get('I33')).toBe('5η'); expect(ws.get('J33')!.split('\n')).toHaveLength(2);
+    expect(ws.get('I33')).toBe('3η'); expect(ws.get('J33')!.split('\n')).toHaveLength(2);
   });
 });
 

@@ -9,6 +9,7 @@
 // Covering tests: test/shifts.test.ts, test/own-phases.test.ts, test/no-block.test.ts.
 import { DEFAULT_DUTY_START, ROT, hasShift, shiftSlots, toMin } from './shifts';
 import type { BlockDef, Post, PostDef } from './duty';
+import { sentryWords } from './defaultBlocks';
 
 /**
  * Key of the number a post belongs to: posts with the same rot (a pair of sentries) or grp (a pair in the user's own
@@ -79,7 +80,9 @@ export function reshapeBlock(
   const isRot = b.posts.some((p) => p.rot != null);
   const isSk = b.kind === 'sk' && !b.custom;
   let nextRot = Math.max(-1, ...b.posts.map((p) => (p.rot == null ? -1 : p.rot))) + 1;
-  const firstNo = isSk ? +(/\d+/.exec(b.posts[0]?.short || b.posts[0]?.k || '')?.[0] || 3) : 0;
+  const firstNo = isSk ? +(/\d+/.exec(b.posts[0]?.short || '')?.[0] || 1) : 0;
+  // keys of new sentry numbers go on from the key of the first (sk3a… → sk5a), the words from its number (1ος → 3ος)
+  const firstKey = isSk ? +(/\d+/.exec(b.posts[0]?.k || '')?.[0] || 1) : 0;
   // name and ending of the labels: as they are (Θαλαμοφύλακας 1ος (α΄)), unless the name of the form's duty changed
   const lab = /^(.*?)(?: \d+ος)?(?: [α-κ])?( \([^)]*\))?$/.exec(b.posts[0]?.label || '');
   const renamed = !b.custom && name !== b.name;
@@ -90,26 +93,27 @@ export function reshapeBlock(
   for (let i = 0; i < Math.max(nums, groups.length); i++) {
     const g = groups[i];
     const no = firstNo + i;
-    const baseKey = g ? g[0].k : fresh(isSk ? 'sk' + no + 'a' : b.id + '_' + (i + 1));
+    const baseKey = g ? g[0].k : fresh(isSk ? 'sk' + (firstKey + i) + 'a' : b.id + '_' + (i + 1));
     const rot = g ? g[0].rot : isRot ? nextRot++ : undefined;
     const hrs = g ? g[0].hrs : b.posts[0]?.hrs || (isRot ? undefined : 'ημέρα');
     const list = g ? [...g] : [];
     for (let m = list.length; m < (g ? Math.max(per, 0) : per); m++) {
-      const k = !g && m === 0 ? baseKey : isSk ? fresh('sk' + no + LAT[m]) : fresh(baseKey + '_' + (m + 1));
+      const k = !g && m === 0 ? baseKey : isSk ? fresh('sk' + (firstKey + i) + LAT[m]) : fresh(baseKey + '_' + (m + 1));
       list.push({
         k,
         label: '',
         short: '',
         ...(rot != null ? { rot } : {}),
         ...(hrs != null && rot == null ? { hrs } : {}),
-        ...(isSk ? { code: 'Σ' + no + GR[m] } : {}),
+        ...(isSk ? { code: sentryWords(no, m, 2).code } : {}),
       });
     }
     list.forEach((p, m) => {
       const q: PostDef = { ...p };
       if (isSk) {
-        q.label = 'Σκοπός ' + no + 'ης σκοπιάς' + (per > 1 ? ' (' + GR[m] + ')' : '');
-        q.short = no + 'η' + (per > 1 ? ' ' + GR[m] : '');
+        const w = sentryWords(no, m, per);
+        q.label = w.label;
+        q.short = w.short;
       } else {
         q.label = base + (one ? '' : ' ' + (i + 1) + 'ος' + (per > 1 ? ' ' + GR[m] : '')) + suffix;
         q.short = one ? base : i + 1 + 'ος' + (per > 1 ? ' ' + GR[m] : '');
