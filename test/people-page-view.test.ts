@@ -100,6 +100,40 @@ describe('people page view: sort', () => {
   });
 });
 
+describe('people page view: every column sorts (Dimitris 12/12)', () => {
+  const base = people().slice(0, 4);
+  const order = (over: Partial<Person>[], k: string, dir: number, stOf?: (p: Person) => Status | undefined) => {
+    const list = base.map((p, i) => ({ ...p, ...over[i] }));
+    return sortRows(list, { k, dir }, false, undefined, stOf).map((p) => list.indexOf(p));
+  };
+
+  it.each([
+    ['room', [{ room: 10 }, { room: 2 }, { room: undefined }, { room: 9 }]],
+    ['asm', [{ asm: '300' }, { asm: '20' }, { asm: '' }, { asm: '100' }]],
+    ['phone', [{ phone: '693' }, { phone: '690' }, { phone: '' }, { phone: '691' }]],
+    ['father', [{ father: 'ΓΑΜΑ' }, { father: 'ΑΛΦΑ' }, { father: '' }, { father: 'ΒΗΤΑ' }]],
+    ['post', [{ post: 'Γ' }, { post: 'Α' }, { post: '' }, { post: 'Β' }]],
+    ['si', [{ si: 'Ι3' }, { si: 'Ι1' }, { si: '' }, { si: 'Ι2' }]],
+    ['rank', [{ rank: 'ΔΝΕΑΣ' }, { rank: 'ΣΤΡ' }, { rank: '' }, { rank: 'ΥΔΝΕΑΣ' }]],
+  ] as [string, Partial<Person>[]][])('%s: up, down, and the empty one last both times', (k, over) => {
+    expect(order(over, k, 1)).toEqual([1, 3, 0, 2]);
+    expect(order(over, k, -1)).toEqual([0, 3, 1, 2]);
+  });
+
+  it('«Άδεια» / «Ποινή»: the same kind by the day it starts, across the months', () => {
+    const from = ['2027-01-05', '2026-11-20', '', '2026-12-10'];
+    const stOf = (p: Person) => {
+      const d = from[base.findIndex((x) => x.id === p.id)];
+      return d ? ({ id: 's', pid: p.id, type: 'LEAVE', from: d, to: d } as Status) : undefined;
+    };
+    expect(order([], 'st', 1, stOf)).toEqual([1, 3, 0, 2]);
+  });
+
+  it('«Α/Α» goes back to the first order', () => {
+    expect(nextSort({ k: 'room', dir: -1 }, 'aa')).toEqual(DEF_SORT);
+  });
+});
+
 describe('people page view: filters and counts', () => {
   const state = fakeState(12);
   const away: Status = { id: 's1', pid: state.people[0].id, type: 'LEAVE', from: D, to: D };
