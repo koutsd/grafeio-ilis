@@ -9,7 +9,7 @@ import { useEffect, useMemo } from 'react';
 import { useOpenFrom } from '../../../shared/model';
 import { UNIT } from '../../../../shared/unit';
 import { cadreSeats } from '../../../../shared/rules';
-import { listOf } from '../../../../shared/ranks';
+import { listOf, live } from '../../../../shared/ranks';
 import type { Asset } from '../../../../core/model/assets';
 import { platoonShort, platoonsOf, type Person } from '../../../../shared/domain';
 import {
@@ -23,7 +23,7 @@ import {
   type WeaponFilter,
   type WeaponInfo,
 } from '../../../../shared/weapons';
-import { filterCounts, roomCounts, weaponPlace, weaponRows } from './view';
+import { filterCounts, noteText, roomCounts, weaponNotes, weaponPlace, weaponRows } from './view';
 import type { WeaponBase } from './useWeaponBase';
 import type { WeaponSelection } from './useWeaponSelection';
 
@@ -56,9 +56,30 @@ function useSecondLines(
   return { items, secN };
 }
 
+/** The rows the filters let through, in the order of the heading the user pressed. */
+function useSortedRows(
+  base: WeaponBase,
+  sel: Set<number>,
+  onlySel: boolean,
+  place: (p: Person) => boolean,
+  seconds: Map<number, Asset[]>,
+): Person[] {
+  const { state, info, lists, filter, unit, room, sort, reasonF, dq, pm, date } = base;
+  const { people } = state;
+  return useMemo(() => {
+    const statuses = live(state);
+    const note = (p: Person) => noteText(weaponNotes(p, info, lists, pm, statuses, date));
+    return weaponRows({ people, place, filter, info, dq, reasonF, onlySel, sel, sort, seconds, lists, note });
+    // the statuses matter only to the sort by «Παρατήρηση»
+  }, [
+    ...[people, info, filter, dq, unit, room, sort, state.settings.rooms, lists],
+    ...[onlySel, onlySel && sel, reasonF, seconds, sort.k === 'note' && state.statuses],
+  ]);
+}
+
 /** The rows and the numbers around them. */
 export function useWeaponList(base: WeaponBase, selection: WeaponSelection) {
-  const { state, info, lists, filter, unit, room, sort, reasonF, dq } = base;
+  const { state, info, lists, filter, unit, room } = base;
   const { sel, onlySel, setOnlySel, rowsRef } = selection;
   const types = useMemo(() => listOf(lists, 'weaponTypes'), [lists]);
   const UNITS = useMemo(
@@ -81,10 +102,7 @@ export function useWeaponList(base: WeaponBase, selection: WeaponSelection) {
   );
   const rooms = useMemo(() => roomCounts(state.people), [state.people]);
   const onlyS = onlySel && sel.size > 0;
-  const rows = useMemo(
-    () => weaponRows({ people: state.people, place, filter, info, dq, reasonF, onlySel: onlyS, sel, sort, seconds }),
-    [state.people, info, filter, dq, unit, room, sort, state.settings.rooms, onlyS, onlyS && sel, reasonF, seconds],
-  );
+  const rows = useSortedRows(base, sel, onlyS, place, seconds);
   const { items, secN } = useSecondLines(rows, seconds, filter, info, onlyS, state.people);
   rowsRef.current = rows;
   const openP = useOpenFrom(rows);

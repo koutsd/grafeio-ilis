@@ -17,20 +17,26 @@ import type { WeaponsApi } from '../model/useWeapons';
 import { WRow } from './WRow';
 import { XRow } from './XRow';
 
-/** A sortable column header. */
-function sortHead(s: WeaponsApi, k: string, l: string) {
+/** The sort after a press on a heading: again = the other way; «Α/Α» (only the number of the row) = the order the screen opens with. */
+function nextSort(sort: WeaponsApi['sort'], k: string) {
+  if (k === 'aa') return { k: 'room', dir: 1 };
+  return { k, dir: sort.k === k ? -sort.dir : 1 };
+}
+
+/** A sortable column header; a title that does not fit is cut with «…» (`.whead__t`), `tip` = what the column holds. */
+function sortHead(s: WeaponsApi, k: string, l: string, tip?: string) {
   const { sort, nav } = s;
   return (
     // biome-ignore lint/a11y/useAriaPropsSupportedByRole: frozen DOM, aria-sort on a header button as before
     <button
       key={k}
       type="button"
-      data-tip={l}
+      data-tip={tip ? l + ' · ' + tip : l}
       aria-sort={sort.k === k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}
-      onClick={() => nav.set({ wsort: sort.k === k ? { k, dir: -sort.dir } : { k, dir: 1 } })}
+      onClick={() => nav.set({ wsort: nextSort(sort, k) })}
     >
-      {l}
-      {sort.k === k ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}
+      <span className="whead__t">{l}</span>
+      {sort.k === k && <span className="whead__dir">{sort.dir > 0 ? '▲' : '▼'}</span>}
     </button>
   );
 }
@@ -58,21 +64,24 @@ function tableHead(s: WeaponsApi, cw: ColWidths) {
           }
         />
       </span>
-      <span>Α/Α</span>
-      <span>Βαθμός</span>
+      {sortHead(s, 'aa', 'Α/Α', 'πάτα για την αρχική σειρά: θάλαμος και όνομα')}
+      {sortHead(s, 'rank', 'Βαθμός')}
       {sortHead(s, 'last', 'Επώνυμο')}
-      <span>Όνομα</span>
-      <span>ΑΣΜ</span>
+      {sortHead(s, 'first', 'Όνομα')}
+      {sortHead(s, 'asm', 'ΑΣΜ')}
       {sortHead(s, 'room', 'Θάλαμος')}
-      <span>Σ.Ι.</span>
-      <span data-tip="Από τη λίστα «Τύποι όπλων» (Ρυθμίσεις › Λίστες)">Τύπος</span>
+      {sortHead(s, 'si', 'Σ.Ι.')}
+      {sortHead(s, 'type', 'Τύπος', 'από τη λίστα «Τύποι όπλων» (Ρυθμίσεις › Λίστες)')}
       {sortHead(s, 'weapon', 'Αριθμός όπλου')}
-      <span data-tip="ΕΝΤΟΣ ή ΕΚΤΟΣ οπλοβαστού τώρα, και γιατί. Πάτα ΕΚΤΟΣ ή ΕΝΤΟΣ στη γραμμή· η ώρα μπαίνει μόνη της και αλλάζει. Ένοπλη υπηρεσία: εκτός αυτόματα.">
-        Κατάσταση όπλου{date !== today ? ' · υπηρεσίες ' + dm(date) : ''}
-      </span>
+      {sortHead(
+        s,
+        'state',
+        'Κατάσταση όπλου' + (date !== today ? ' · υπηρεσίες ' + dm(date) : ''),
+        'ΕΝΤΟΣ ή ΕΚΤΟΣ οπλοβαστού τώρα, και γιατί. Πάτα ΕΚΤΟΣ ή ΕΝΤΟΣ στη γραμμή· η ώρα μπαίνει μόνη της και αλλάζει. Ένοπλη υπηρεσία: εκτός αυτόματα.',
+      )}
       {sortHead(s, 'rack', 'Οπλοβαστός')}
-      <span data-tip="Η θέση του όπλου, ό,τι θέλεις να γράψεις (γράφεται με κεφαλαία και στο Excel)">Θέση</span>
-      <span>Παρατήρηση</span>
+      {sortHead(s, 'wpos', 'Θέση', 'του όπλου, ό,τι θέλεις να γράψεις (γράφεται με κεφαλαία και στο Excel)')}
+      {sortHead(s, 'note', 'Παρατήρηση')}
       <ColResizer acts={cw.acts} grid={cw.grid} />
     </div>
   );

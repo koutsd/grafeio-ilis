@@ -678,6 +678,10 @@ dl.kv dt.kv__sub::before{content:"└ ";color:var(--border)}
 .ptable--weapons .ptable__head > *,.ptable--weapons .ptable__row > *{padding-left:7px;padding-right:7px}
 /* (review 29/10) οι επικεφαλίδες δεν πέφτουν πάνω στη διπλανή στήλη (έβγαινε «Θάλ. ▲.Ι.»): σπάνε σε δύο γραμμές· το επίθετο κόβεται με «…» (το κουμπί είναι μέσα στο span) */
 .ptable--weapons .ptable__head > *{white-space:normal;line-height:1.2;padding-left:7px;padding-right:4px;overflow-wrap:normal}.ptable--weapons .ptable__head > :is(:nth-child(9),:nth-child(10),:nth-child(12),:nth-child(13)){padding-left:16px;padding-right:0}.ptable--weapons .ptable__head > :nth-child(9){padding-left:14px}   /* the title over a field starts where the text in the field starts (7 cell + 1 border + 8 padding) */.ptable--weapons .ptable__head > :nth-child(-n+3){white-space:nowrap}
+/* a title never leaves its column, however narrow the user makes it (Dimitris 12/12): up to two lines, the rest is cut with «…»; the ▲/▼ stays in view */
+.ptable--weapons .ptable__head > button{display:flex;align-items:center;gap:3px;min-width:0;overflow:hidden}
+.ptable--weapons .ptable__head > button:nth-child(2){padding-right:0;letter-spacing:0}   /* «Α/Α» whole in its 32px */
+.whead__t{min-width:0;max-height:2.4em;overflow:hidden;text-overflow:ellipsis}.whead__dir{flex:none}
 /* Οπλισμός: ο πίνακας κυλά οριζόντια μέσα στο πλαίσιό του· οι πρώτες στήλες (επιλογή, Α/Α, βαθμός, επίθετο) μένουν κολλημένες αριστερά */
 .ptable--weapons .ptable__head,.ptable--moves .ptable__head{height:100%}
 .ptable--weapons .ptable__row,.ptable--moves .ptable__row{background:var(--card)}
