@@ -1,14 +1,15 @@
 // Readers and small writers of Settings: duty start, rooms and platoons, «ΗΚΑΙ» sections, duty forms (phases).
 //
 // Purpose: `dutyStartOf`, `roomCfg`/`platoonsOf`/`unitOf`, `hkOn`, and the phase (duty form) selectors `blocksOf`,
-//   `phaseBase`, `phaseName`, `phaseList`, `lyOff`, `frouraFile`, `phaseBlocks`, `everyBlock`, `withBlocks`.
+//   `phaseBase`, `phaseName`, `phaseList`, `lyOff`, `frouraFile`, `phaseBlocks`, `everyBlock`, `withBlocks`, and the
+//   parts of a service per form `notIn` (made for other forms only) and `ownOf` (its own settings in a form).
 // Does NOT: define Settings (settings.ts), migrate it (migrate.ts) or compute post codes (codes.ts).
 // Owner layer: core/model (no fs, no Electron, no React).
 // Why: every function here takes a Settings, so it must sit above settings.ts; the types they need sit below it.
-// Covering tests: test/own-phases.test.ts, test/units.test.ts, test/shifts.test.ts, test/hkai.test.ts.
+// Covering tests: test/split-services.test.ts, test/own-phases.test.ts, test/units.test.ts, test/shifts.test.ts, test/hkai.test.ts.
 import { DEFAULT_DUTY_START, okT } from './shifts';
 import type { BasePhase, BlockDef, Phase } from './duty';
-import { PHASE_NAME } from './duty';
+import { BLOCK_SHARED, PHASE_NAME } from './duty';
 import type { HkSection } from './hkaiSettings';
 import { HK_DEFAULT_OFF } from './hkaiSettings';
 import type { Person } from './person';
@@ -44,12 +45,29 @@ const ownPhase = (st: Settings, ph: Phase) =>
 export const isShared = (st: Pick<Settings, 'rev'>) => (st.rev || 0) >= 9;
 // The services of each form, cached per list: the same array for the same form (the post caches key on it)
 const formIdx = new WeakMap<BlockDef[], Map<Phase, BlockDef[]>>();
+/** A service made only for other forms (`BlockDef.onlyIn`): it does not exist in `ph`. */
+export const notIn = (b: Pick<BlockDef, 'onlyIn'>, ph: Phase): boolean => !!b.onlyIn && !b.onlyIn.includes(ph);
+/**
+ * The service as the form `ph` sees it: its own settings there (`BlockDef.ownIn`) with the shared fields of the one list;
+ * the same object when it has none.
+ */
+export function ownOf(b: BlockDef, ph: Phase): BlockDef {
+  const own = b.ownIn?.[ph];
+  if (!own) return b;
+  const shared = Object.fromEntries(BLOCK_SHARED.flatMap((k) => (b[k] !== undefined ? [[k, b[k]]] : [])));
+  return { ...own, ...shared } as BlockDef;
+}
+// Does the form see the service other than the one list has it (off, not there, own settings)?
+const changedIn = (b: BlockDef, ph: Phase) => !!b.offIn?.includes(ph) || notIn(b, ph) || !!b.ownIn?.[ph];
 /**
  * The duty blocks of a form (default: the form in force). There is one list for all forms (settings rev 9,
- * `settings.blocks`); a service switched off in this form (`BlockDef.offIn`) comes as inactive (`hidden`), so every
- * reader treats it as before.
+ * `settings.blocks`); a service switched off in this form (`BlockDef.offIn`) or made for other forms only
+ * (`BlockDef.onlyIn`) comes as inactive (`hidden`), so every reader treats it as before; a service with its own
+ * settings in this form (`BlockDef.ownIn`) comes with them.
  * @decision Michael 11/12: the same services in every form, switched on or off per form.
+ * @decision Dimitris 13/12: a service may have its own settings in a form, or be made for one form only.
  * @see test/shared-services.test.ts
+ * @see test/split-services.test.ts
  */
 export function blocksOf(settings: Settings, phase: Phase = settings.phase): BlockDef[] {
   if (!isShared(settings))
@@ -57,12 +75,16 @@ export function blocksOf(settings: Settings, phase: Phase = settings.phase): Blo
   const all = settings.blocks;
   // a form that is not there any more reads as ΣΒΕΝ, as before
   const ph = phase === 'spen' || ownPhase(settings, phase) ? phase : 'sven';
-  if (!all.some((b) => b.offIn?.includes(ph))) return all;
+  if (!all.some((b) => changedIn(b, ph))) return all;
   let m = formIdx.get(all);
   if (!m) formIdx.set(all, (m = new Map()));
   let list = m.get(ph);
   if (!list) {
-    list = all.map((b) => (b.offIn?.includes(ph) && !b.hidden ? { ...b, hidden: true } : b));
+    list = all.map((b) => {
+      if (!changedIn(b, ph)) return b;
+      const v = ownOf(b, ph);
+      return (b.offIn?.includes(ph) || notIn(b, ph)) && !v.hidden ? { ...v, hidden: true } : v;
+    });
     m.set(ph, list);
   }
   return list;
@@ -115,13 +137,24 @@ export const phaseBlocks = (st: Settings): [Phase, BlockDef[]][] => [
   ['spen', blocksOf(st, 'spen')],
   ...(st.phases || []).map((x) => [x.id, blocksOf(st, x.id)] as [Phase, BlockDef[]]),
 ];
+// The one list and, after each service, its own settings in each form (`BlockDef.ownIn`): their posts are posts too
+const ownIdx = new WeakMap<BlockDef[], BlockDef[]>();
+function withOwn(all: BlockDef[]): BlockDef[] {
+  if (!all.some((b) => b.ownIn)) return all;
+  let list = ownIdx.get(all);
+  if (!list) {
+    list = all.flatMap((b) => [b, ...Object.keys(b.ownIn || {}).map((ph) => ownOf(b, ph))]);
+    ownIdx.set(all, list);
+  }
+  return list;
+}
 /**
- * Every block of every form, flat: the one list (rev 9), or every old list one after the other (the old migrations
+ * Every block of every form, flat (a service with its own settings in a form comes once more with them, same id): the one list (rev 9), or every old list one after the other (the old migrations
  * read it so).
  */
 export const everyBlock = (st: Settings): BlockDef[] =>
   isShared(st)
-    ? st.blocks || []
+    ? withOwn(st.blocks || [])
     : [...(st.blocks || []), ...(st.blocksSpen || []), ...(st.phases || []).flatMap((x) => x.blocks || [])];
 /**
  * Is the duty in force on `day`? Without from/to: always.
@@ -165,10 +198,16 @@ function backToShared(st: Settings, ph: Phase, b: BlockDef, was: BlockDef | unde
   else delete out.offIn;
   return out;
 }
+/** A service of a form as its own settings there (`BlockDef.ownIn`): every field but the shared ones (`BLOCK_SHARED`). */
+export const ownPart = (b: BlockDef) =>
+  Object.fromEntries(
+    Object.entries(b).filter(([k]) => !(BLOCK_SHARED as readonly string[]).includes(k)),
+  ) as NonNullable<BlockDef['ownIn']>[string];
 /**
  * The settings with the duties of one form changed: `list` is what `blocksOf(st, ph)` gave, changed. A switch to
  * inactive (`hidden`) switches the service off in `ph` only; a new service is on only in `ph`; a service left out of
- * `list` leaves every form; the order of `list` is the order of every form.
+ * `list` leaves every form; the order of `list` is the order of every form. A service with its own settings in `ph`
+ * (`BlockDef.ownIn`) keeps the change there; a deleted one leaves every form.
  */
 export function withBlocks(st: Settings, ph: Phase, list: BlockDef[]): Settings {
   if (!isShared(st)) {
@@ -177,7 +216,20 @@ export function withBlocks(st: Settings, ph: Phase, list: BlockDef[]): Settings 
     return { ...st, phases: (st.phases || []).map((x) => (x.id === ph ? { ...x, blocks: list } : x)) };
   }
   const old = new Map((st.blocks || []).map((b) => [b.id, b]));
-  return { ...st, blocks: list.map((b) => backToShared(st, ph, b, old.get(b.id))) };
+  return {
+    ...st,
+    blocks: list.map((b) => {
+      const was = old.get(b.id);
+      const out = backToShared(st, ph, b, was);
+      if (!was?.ownIn?.[ph] || b.gone) return out;
+      const res: BlockDef = { ...was, ownIn: { ...was.ownIn, [ph]: ownPart(b) } };
+      if (out.offIn) res.offIn = out.offIn;
+      else delete res.offIn;
+      if (out.hidden) res.hidden = true;
+      else delete res.hidden;
+      return res;
+    }),
+  };
 }
 /** Is a «ΗΚΑΙ» section on? Sections off by default need hkai.on, the others are on unless in hkai.off. */
 export const hkOn = (st: Settings, k: HkSection) =>

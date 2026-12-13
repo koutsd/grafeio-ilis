@@ -12,14 +12,15 @@
 // Covering tests: test/own-phases.test.ts, test/own-kind.test.ts, test/shifts.test.ts, test/golden-outputs.test.ts,
 //   test/rules.test.ts, test/duty-fuzz*.test.ts.
 import { dm, dow } from '../../lib/dates';
-import type { BlockDef } from '../../model/duty';
+import type { BlockDef, Phase } from '../../model/duty';
 import { shortName } from '../../model/person';
 import { codeKey } from '../../model/codes';
-import { blocksOf, everyBlock, isShared, phaseBase, phaseList, phaseName, withBlocks } from '../../model/settingsAccess';
+import { blocksOf, isShared, phaseBase, phaseList, phaseName, withBlocks } from '../../model/settingsAccess';
 import { blockGroups, blockShape, MAX_NUMS, MAX_PER, reshapeBlock, shiftGroups } from '../../model/blocks';
 import { hasShift } from '../../model/shifts';
 import type { AppState } from '../../model/state';
 import { codeErrors } from '../../duty/dutyCodes';
+import { codesInUse } from '../../duty/newCode';
 import { putFixed } from '../../duty/fixedSeats';
 import { namedRange } from '../../duty/stayPut';
 import type { CommandOf, Result, Ctx } from '../types';
@@ -40,6 +41,12 @@ export function handleSetPhase(s: AppState, c: CommandOf<'setPhase'>, ctx: Ctx):
     text: 'Σετ υπηρεσιών: ΦΡΟΥΡΑ ' + phaseName(s.settings, c.phase),
     files: [],
   };
+}
+/** A service of the form `from` as it goes to its copy `to`: the forms it is made for and its own settings. */
+function copyOwn(b: BlockDef, from: Phase, to: Phase): BlockDef {
+  const only = b.onlyIn?.includes(from) ? { onlyIn: [...b.onlyIn, to] } : {};
+  const own = b.ownIn?.[from] ? { ownIn: { ...b.ownIn, [to]: b.ownIn[from] } } : {};
+  return { ...b, ...only, ...own };
 }
 /**
  * Handler of the command `addPhase`. Your own duty forms (Michael, 22/10): they start as a copy of another, with the
@@ -72,8 +79,11 @@ export function handleAddPhase(s: AppState, c: CommandOf<'addPhase'>, ctx: Ctx):
     },
   ];
   const offIds = new Set(blocksOf(s.settings, c.from).filter((b) => b.hidden && !b.gone).map((b) => b.id));
+  // a service made for `from` only, or with its own settings there, is so in the copy too (Dimitris 13/12)
   const blocks = shared
-    ? s.settings.blocks.map((b) => (offIds.has(b.id) ? { ...b, offIn: [...(b.offIn || []), id] } : b))
+    ? s.settings.blocks.map((b) =>
+        copyOwn(offIds.has(b.id) ? { ...b, offIn: [...(b.offIn || []), id] } : b, c.from, id),
+      )
     : s.settings.blocks;
   // the map of the unit's form goes with the copy, in the same command (one undo): the copy keeps the seat keys (P-192)
   const extra = mapsForCopy(s.settings.cellMaps, c.from, id, ctx.newId);
@@ -100,9 +110,9 @@ export function handleRenamePhase(s: AppState, c: CommandOf<'renamePhase'>): Res
   };
 }
 /** P-016: the codes the user saw go to the posts in order, but only the ones no other post has (the rest get the next free). */
-function withNewCodes(s: AppState, b: BlockDef, codes?: string[]): BlockDef {
+function withNewCodes(s: AppState, b: BlockDef, codes?: string[], only?: Phase): BlockDef {
   if (!codes?.length) return b;
-  const used = new Set(everyBlock(s.settings).flatMap((x) => x.posts.flatMap((p) => (p.code ? [codeKey(p.code)] : []))));
+  const used = codesInUse(s.settings, only);
   const fresh = codes.map((x) => x.trim()).filter((x) => x && !used.has(codeKey(x)));
   if (fresh.length !== codes.length) return b;
   return { ...b, posts: b.posts.map((p, i) => (codes[i] ? { ...p, code: codes[i].trim() } : p)) };
@@ -137,6 +147,7 @@ export function handleAddBlock(s: AppState, c: CommandOf<'addBlock'>, ctx: Ctx):
     ...seed,
     ...(c.off ? { hidden: true } : {}),
     ...(c.from && /^\d{4}-\d{2}-\d{2}$/.test(c.from) ? { from: c.from } : {}),
+    ...(c.here && isShared(s.settings) ? { onlyIn: [c.phase] } : {}),
     ...(sh ? { shift: sh } : {}),
     ...(cadreOnlyFor(s, c.who, c.cadreGroup, c.cadreAs) || {}),
     posts: reshapeBlock(seed, n, per, name, usedKeys(s.settings)),
@@ -145,7 +156,10 @@ export function handleAddBlock(s: AppState, c: CommandOf<'addBlock'>, ctx: Ctx):
     state: {
       ...s,
       settings: fillCodes(
-        withBlocks(s.settings, c.phase, [...blocksOf(s.settings, c.phase), withNewCodes(s, b, c.codes)]),
+        withBlocks(s.settings, c.phase, [
+          ...blocksOf(s.settings, c.phase),
+          withNewCodes(s, b, c.codes, b.onlyIn ? c.phase : undefined),
+        ]),
         c.phase,
         id,
       ),

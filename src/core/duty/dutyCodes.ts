@@ -11,7 +11,7 @@
 import { normGreek } from '../lib/text';
 import { KIND_CODE, KIND_NAME, type DutyKind, type Phase } from '../model/duty';
 import { codeKey, defaultCode } from '../model/codes';
-import { blocksOf, everyBlock, phaseBase, phaseBlocks } from '../model/settingsAccess';
+import { blocksOf, everyBlock, isShared, notIn, phaseBase, phaseBlocks } from '../model/settingsAccess';
 import type { Settings } from '../model/settings';
 
 /** A bare letter or word becomes a duty kind (and a post, for Λ/Υ and Δ/Υ, which are always one post). */
@@ -49,7 +49,9 @@ function codeIdx(settings: Settings): CodeIdx {
   let x = idxCache.get(settings);
   if (x) return x;
   x = { map: new Map(), cur: new Map(), other: new Map(), kinds: new Map() };
-  const cur = blocksOf(settings) || settings.blocks || [];
+  // a service made for other forms only (BlockDef.onlyIn) is not one of the form in force: its code may be theirs too
+  const here = settings.phase || 'sven';
+  const cur = (blocksOf(settings) || settings.blocks || []).filter((b) => !notIn(b, here));
   const other = phaseBlocks(settings)
     .filter(([ph]) => ph !== (settings.phase || 'sven'))
     .flatMap(([, b]) => b);
@@ -147,6 +149,8 @@ export function outCode(settings: Settings, k: string | undefined, kind: DutyKin
  * Mistakes in the codes, for Ρυθμίσεις: empty, the same on two posts, a bare kind letter, an absence code.
  * @param only only what concerns one duty (the one being edited): an old mistake in another duty does not block it, it
  *   shows as a warning in Ρυθμίσεις. The code of the form (e.g. «ΤΑΕ») stays valid even with a second duty of the kind.
+ *   With one list of services two posts clash only inside one form (`BlockDef.onlyIn`, Dimitris 13/12).
+ * @see test/split-services.test.ts
  */
 export function codeErrors(settings: Settings, only?: { phase: Phase; id: string }): string[] {
   const out: string[] = [];
@@ -158,8 +162,19 @@ export function codeErrors(settings: Settings, only?: { phase: Phase; id: string
       if (!perKind.has(b.kind)) perKind.set(b.kind, new Set());
       perKind.get(b.kind)!.add(p.k);
     }
+  // one list of services (rev 9): a code is checked inside each form, so a service made for one form only
+  // (`BlockDef.onlyIn`) may have the code of a service of another form (Dimitris 13/12)
+  const perForm = isShared(settings);
+  let form: Phase | undefined;
   for (const [ph, b] of all) {
-    const mine = !only || (only.phase === ph && only.id === b.id);
+    if (perForm && notIn(b, ph)) continue;
+    if (perForm && ph !== form) {
+      form = ph;
+      seen.clear();
+    }
+    // a service with no own settings in either form is the same service in both: an edit of it is checked everywhere
+    const same = perForm && only?.id === b.id && !b.ownIn?.[only.phase] && !b.ownIn?.[ph];
+    const mine = !only || (only.phase === ph && only.id === b.id) || same;
     const err = (t: string) => {
       if (mine) out.push(t);
     };

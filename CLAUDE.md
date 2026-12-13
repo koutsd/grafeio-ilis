@@ -544,6 +544,12 @@ src/renderer/    app/ (Root, Shell, routes, shortcuts, styles/index.css layer or
   (`main/shared/db/revSteps.ts` `REV_STEPS`) and after an undo of an older action (`Store.revert`). Old ΣΒΕΝ codes Θ1α…Θ4β still read (`OLD_SVEN` in `core/duty/dutyCodes.ts`);
   an old ΣΒΕΝ template with two «ΘΑΛΑΜΟΦΥΛΑΚΕΣ» tables puts the Οπλοφύλακες in the 2nd one (`spareRoomTables` in `main/shared/forms/frouraSeats.ts`). `addPhase` / `delPhase`
   only change `offIn` (a form whose own services were used stays `gone`, `delShared` in `handlers/blockDelete.ts`). Test: `test/shared-services.test.ts`.
+  ΣΒΕΝ and ΣΠΕΝ apart (Dimitris 13/12; no paper change by itself): `BlockDef.ownIn` = the own settings of a service in one form (e.g. 6 cooks in ΣΒΕΝ, 5 in ΣΠΕΝ;
+  same id and post keys, so history, fairness and the check column stay one; `BLOCK_SHARED` never goes there), made by the command `splitBlock`
+  («Ξεχωριστή σε αυτή τη φρουρά», `core/commands/handlers/blockSplit.ts`); `blocksOf` gives them (`ownOf`), `withBlocks` writes an edit of that form back
+  into them, `everyBlock` lists them after the service. `BlockDef.onlyIn` = a service made for some forms only (`addBlock` `here`): in the others it comes
+  as `hidden` (`notIn`), and a code is checked only inside each form (`codeErrors`, `codesInUse` / `codeProblem(…, only)` in `core/duty/newCode.ts`); a
+  duty-check code of two forms reads as the post of the form in force (`codeIdx`). `addPhase` copies both (`copyOwn`). Test: `test/split-services.test.ts`.
 - A new service: the right hours, code and words (PR 2.17, Michael 11/12; P-015 P-016 P-018 P-026 P-027 P-028 P-029 P-031 P-143 P-104 a b P-159 a; no paper change): «Ώρες» of «Νέα υπηρεσία» has «24ωρη από την ώρα αλλαγής (13:00–13:00)»
   (`h24Range`, `isH24`, `h24Label` in `duty-blocks/model/steps.ts`; stored as the fixed hours «HH:MM-HH:MM», no new field; `HoursField` `h24`). The code: `core/duty/newCode.ts` (`proposeCode`, `codesFor`, `codeProblem`),
   `AddBlockCmd.codes` (optional; `withNewCodes` in `handlers/phases.ts`), `ui/CodeRow.tsx`. `pages/guard/model/savedText.ts` names the part of the rules that changed. `shownCols` / `colWord` (`pages/guard/model/whoView.ts`): «Ποιος κάνει τι» shows

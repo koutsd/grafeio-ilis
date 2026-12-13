@@ -123,7 +123,17 @@ export interface BlockDef {
   // offIn (Michael 11/12, settings rev 9): the forms (ΣΒΕΝ, ΣΠΕΝ, own) where the service is switched off; missing = on
   // in every form. There is one list of services for all forms (core/model/sharedServices.ts).
   offIn?: Phase[];
+  // onlyIn (Dimitris 13/12): a service made for some forms only; in every other form it does not exist (comes as
+  // inactive, the screen leaves it out) and its codes may be the codes of another service there. Missing = every form.
+  onlyIn?: Phase[];
+  // ownIn (Dimitris 13/12, «Ξεχωριστή σε αυτή τη φρουρά»): the settings of the service in one form (e.g. 6 cooks in ΣΒΕΝ,
+  // 5 in ΣΠΕΝ), in place of the ones here; same id and post keys, so history, fairness and the check column stay one.
+  ownIn?: Record<Phase, BlockOwn>;
 }
+/** The fields of a service that are the same in every form: never in `BlockDef.ownIn`. */
+export const BLOCK_SHARED = ['id', 'kind', 'custom', 'of', 'offIn', 'onlyIn', 'ownIn', 'gone', 'hidden'] as const;
+/** The settings of a service in one form (`BlockDef.ownIn`): everything but the shared fields. */
+export type BlockOwn = Omit<BlockDef, (typeof BLOCK_SHARED)[number]>;
 /**
  * «Ίδια άτομα για X μέρες» of a duty (Michael 1/12, main #435): periods of `days` days counted from the day `from`. On
  * the 1st day of a period the fairness order picks; on the other days each post keeps the same person.

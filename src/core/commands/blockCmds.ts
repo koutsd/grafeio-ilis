@@ -1,6 +1,6 @@
 // The shapes of the commands `addBlock`, `editBlock` (a service of a form) and `setFixed` / `fixedDays`, parts of the `Command` union in types.ts.
 //
-// Purpose: `BlockCmd` = `AddBlockCmd`, `EditBlockCmd` (the two widest command shapes) and `FixedCmd`, kept apart so types.ts stays under 400 lines.
+// Purpose: `BlockCmd` = `AddBlockCmd`, `EditBlockCmd` (the two widest command shapes), `FixedCmd` and `SplitCmd`, kept apart so types.ts stays under 400 lines.
 // Does NOT: contain any logic or runtime code; it is types only. The handlers are in blocks.ts and handlers/.
 // Owner layer: core/commands (pure: no fs, no Electron, no React).
 // Why: moved verbatim out of types.ts (the file-size ratchet, rule 6) when main #526/#527 added fields; the union and
@@ -33,6 +33,8 @@ export type AddBlockCmd = {
   from?: ISODate;
   /** The codes of the posts, in order (P-016, the code the clerk saw in the dialog); missing = the next free ones (Υ1…). */
   codes?: string[];
+  /** Made for the form `phase` only (`BlockDef.onlyIn`, Dimitris 13/12); missing = every form, as before. */
+  here?: boolean;
 };
 
 // nums/per (Michael, 4/11): numbers and people per number; the old n = nums. armed/hidden/armWeapon change from here
@@ -78,4 +80,10 @@ export type FixedCmd =
   | { t: 'fixedDays' };
 
 /** The commands of this file, as one part of the `Command` union. */
-export type BlockCmd = AddBlockCmd | EditBlockCmd | FixedCmd;
+/**
+ * `splitBlock` («Ξεχωριστή σε αυτή τη φρουρά», Dimitris 13/12): the service gets its own settings in the form `phase`
+ * (`BlockDef.ownIn`), a copy of the ones it has now; the other forms keep theirs. @see test/split-services.test.ts
+ */
+export type SplitCmd = { t: 'splitBlock'; phase: Phase; id: string };
+
+export type BlockCmd = AddBlockCmd | EditBlockCmd | FixedCmd | SplitCmd;
