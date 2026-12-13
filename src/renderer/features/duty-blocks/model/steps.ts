@@ -31,11 +31,31 @@ export function stepWhy(step: StepKey, f: BlockF): string {
   return '';
 }
 
-/** The form after «Όπως μια υπηρεσία που έχω ήδη»: the hours and the weapon of `from`; name, seats and who stay. */
+/**
+ * The form after «Όπως μια υπηρεσία που έχω ήδη»: the settings of `from` (seats, people per seat, hours, weapon, who,
+ * ΗΚΑΙ column); its name only when none is typed yet. The code (proposed from the name), the day it starts and
+ * «Ενεργή» stay; the unarmed seats are keys of `from`, so they are not taken.
+ * @decision Dimitris 13/12: the old copy took only the hours and the weapon, which do not show on the first step, so
+ *   it looked as if nothing happened.
+ */
 export function copyFrom(f: BlockF, from: BlockDef, lists?: UserLists): BlockF {
   const o = initialForm(from, lists);
-  const hrs = o.hrs.find(Boolean) ?? '';
-  return { ...f, mode: o.mode, sh: o.sh, hrs: [hrs], armed: o.armed, only: o.only, weapon: o.weapon, hkCol: o.hkCol };
+  return {
+    ...f,
+    name: f.name.trim() ? f.name : o.name,
+    nums: o.nums,
+    per: o.per,
+    mode: o.mode,
+    sh: o.sh,
+    hrs: o.hrs,
+    armed: o.armed,
+    only: o.only,
+    weapon: o.weapon,
+    hkCol: o.hkCol,
+    who: o.who,
+    cadreGroup: o.cadreGroup,
+    cadreAs: o.cadreAs,
+  };
 }
 
 /** The last step as one sentence: what the service is, and where the person will see it. */

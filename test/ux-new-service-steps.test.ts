@@ -18,14 +18,17 @@ describe('νέα υπηρεσία σε 4 βήματα', () => {
     expect(stepWhy('name', { ...f, name: 'Πύλη', who: 'cadre' })).toBe('Λείπει: Ομάδα στελεχών');
     expect(stepWhy('hours', f)).toBe('');
   });
-  it('«Όπως μια υπηρεσία που έχω ήδη» παίρνει ώρες και όπλο, και κρατά όνομα, θέσεις και ποιοι την κάνουν', () => {
+  it('«Όπως μια υπηρεσία που έχω ήδη» παίρνει θέσεις, ώρες, όπλο και ποιοι την κάνουν, και κρατά το όνομα που γράφτηκε (Dimitris 13/12)', () => {
     const s = fakeState(5);
     const from = { ...blocksOf(s.settings)[1], armed: true, armWeapon: 'post' as const };
+    const o = initialForm(from, s.settings.lists);
     const f = { ...initialForm(undefined), name: 'Πύλη', nums: 3, per: 2 };
     const c = copyFrom(f, from, s.settings.lists);
     expect(c.armed).toBe(true); expect(c.weapon).toBe('post');
-    expect(c.name).toBe('Πύλη'); expect(c.nums).toBe(3); expect(c.per).toBe(2); expect(c.who).toBe('soldiers');
-    expect(c.mode).toBe(initialForm(from).mode);
+    expect(c.name).toBe('Πύλη'); expect(c.nums).toBe(o.nums); expect(c.per).toBe(o.per); expect(c.who).toBe(o.who);
+    expect(c.mode).toBe(o.mode); expect(c.hrs).toEqual(o.hrs);
+    // with no name typed yet it takes the name of the service too
+    expect(copyFrom(initialForm(undefined), from, s.settings.lists).name).toBe(from.name);
   });
   it('ο έλεγχος λέει σε μία πρόταση τι είναι η υπηρεσία και πού θα τη δει', () => {
     const f = { ...initialForm(undefined), name: 'Πύλη', nums: 3 };

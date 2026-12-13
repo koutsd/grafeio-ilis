@@ -6,6 +6,7 @@
 // Owner layer: renderer/features/duty-blocks. Why: the five sections of `BlockForm` stay for editing; a new service
 //   has few things to decide, so it goes in 4 steps, in view, with a start from a service that exists.
 // Covering test: test/ux-new-service-steps.test.ts, test/screens-dialogs-forms.test.ts.
+import { useState } from 'react';
 import { HoursField, type HoursMode, type ShiftForm } from '../../../common';
 import { cx } from '../../../shared/lib/cx';
 import { Select, Switch, type ValueEvent } from '../../../shared/ui';
@@ -62,8 +63,17 @@ function stepRow(step: StepKey, onStep: (s: StepKey) => void) {
   );
 }
 
-/** «Όπως μια υπηρεσία που έχω ήδη»: copies the hours and the weapon of the one picked. */
-function copyRow(form: BlockFormState, others: BlockDef[], lists: Parameters<typeof copyFrom>[2]) {
+/** «Όπως μια υπηρεσία που έχω ήδη»: copies the settings of the one picked, and shows which one it was. */
+function CopyRow({
+  form,
+  others,
+  lists,
+}: {
+  form: BlockFormState;
+  others: BlockDef[];
+  lists: Parameters<typeof copyFrom>[2];
+}) {
+  const [picked, setPicked] = useState('');
   if (!others.length) return null;
   return (
     <div className="field" style={{ maxWidth: '360px' }}>
@@ -73,9 +83,10 @@ function copyRow(form: BlockFormState, others: BlockDef[], lists: Parameters<typ
       <Select
         id="nb-copy"
         className="ui-input"
-        value=""
+        value={picked}
         onChange={(e: ValueEvent) => {
           const from = others.find((x) => x.id === e.target.value);
+          setPicked(from ? from.id : '');
           if (from) form.set(copyFrom(form.f, from, lists));
         }}
       >
@@ -87,7 +98,7 @@ function copyRow(form: BlockFormState, others: BlockDef[], lists: Parameters<typ
         ))}
       </Select>
       <span className="field__help">
-        Παίρνει τις ώρες και το όπλο της. Όνομα, θέσεις και ποιοι την κάνουν τα γράφεις εσύ.
+        Παίρνει θέσεις, ώρες, όπλο και ποιοι την κάνουν, και το όνομά της αν δεν έγραψες άλλο. Μετά άλλαξε ό,τι θέλεις.
       </span>
     </div>
   );
@@ -103,7 +114,7 @@ export function BlockSteps({ form, id, step, onStep, others, phaseLabel, when, o
     <div className="block-steps">
       {stepRow(step, onStep)}
       <section hidden={step !== 'name'} className="block-steps__step">
-        {copyRow(form, others, state.settings.lists)}
+        <CopyRow form={form} others={others} lists={state.settings.lists} />
         {nameRow(form, id)}
         <CodeRow form={form} id={id} />
         {shapePreview(form, info)}
