@@ -70,10 +70,10 @@ function siSelects({
           className="ui-input"
           style={{ flex: 1.4 }}
           aria-label="Με όπλο ή άοπλος"
-          value={parts!.sub}
+          // no empty choice (@decision Dimitris 13/12): a plain «Ι3» shows as «ΜΕ ΟΠΛΟ», which is how it counts
+          value={parts!.sub || subs[0]}
           onChange={(e: ValueEvent) => onChange(siLabel(parts!.base, e.target.value), cat || '')}
         >
-          <option value="">—</option>
           {subs.map((s) => (
             <option key={s} value={s}>
               {s}
@@ -121,7 +121,8 @@ export function SiField({ id, value, cat, onChange }: SiFieldProps) {
       return;
     }
     setTyping(false);
-    const keep = parts?.ok && siSubs(b).includes(parts.sub) ? parts.sub : '';
+    // a new Ι3 starts as «ΜΕ ΟΠΛΟ», the first sub-kind (@decision Dimitris 13/12)
+    const keep = parts?.ok && siSubs(b).includes(parts.sub) ? parts.sub : siSubs(b)[0] || '';
     onChange(b ? siLabel(b, keep) : '', SI_CAT_BASES.includes(b) ? cat || '' : '');
   };
   return (
