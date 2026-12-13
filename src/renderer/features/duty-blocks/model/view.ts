@@ -293,7 +293,7 @@ export const NEW_PHASE = '__new';
 /** Tip of the ΦΡΟΥΡΑ built-ins, shown on the phase select. */
 export const PHASE_TIP: Record<string, string> = {
   sven: '2 πίνακες θαλαμοφυλάκων και μαγειρεία',
-  spen: 'Θαλαμοφύλακες, οπλοφύλακες, σκοποί, ΤΑΕ, μαγειρεία',
+  spen: 'Θαλαμοφύλακες, οπλοφύλακες, σκοποί, μαγειρεία',
 };
 
 /** Tip of the phase select: a custom form says which template it uses, a built-in has its own text. */
