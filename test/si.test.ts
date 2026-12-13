@@ -145,3 +145,14 @@ describe('Σ.Ι.: «Ι3 ΧΩΡΙΣ ΟΠΛΟ» (Michael, 17/10)', () => {
     expect(m.rev).toBe(5);
   });
 });
+
+describe('σκέτο Ι3 = Ι3 ΜΕ ΟΠΛΟ (Dimitris 13/12)', () => {
+  it('ακολουθεί τους κανόνες του Ι3 ΜΕ ΟΠΛΟ και γράφεται «Ι3»', () => {
+    const lists: UserLists = { si: { cells: { 'Ι3 ΜΕ ΟΠΛΟ': { sk: false } } } };
+    const x = siOf({ si: 'Ι3' }, lists);
+    expect(x.label).toBe('Ι3 ΜΕ ΟΠΛΟ');
+    expect(x.text).toBe('Ι3');
+    expect(siAllows({ si: 'Ι3' }, { id: 'sk', armed: true }, lists)).toBe(false);
+    expect(siOf({ si: 'Ι3 ένοπλος' }, lists).label).toBe('Ι3 ΜΕ ΟΠΛΟ');
+  });
+});

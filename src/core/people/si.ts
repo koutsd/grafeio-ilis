@@ -155,9 +155,11 @@ export function siOf(p: { si?: string; siCat?: string }, lists?: UserLists): SiO
 function siOfRaw(p: { si?: string; siCat?: string }, lists?: UserLists): SiOf {
   const x = parseSi(p.si, lists?.si);
   if (!x || !x.ok) return { label: p.si || '', cat: '', known: false, text: p.si || '' };
-  const label = siLabel(x.base, x.sub);
+  // a plain «Ι3» follows the rules of «Ι3 ΜΕ ΟΠΛΟ», the first sub-kind (@decision Dimitris 13/12); its text stays
+  // «Ι3», so the stored value, a roster import and every Excel read and write as before
+  const label = siLabel(x.base, x.sub || siSubs(x.base)[0] || '');
   const cat = SI_CAT_BASES.includes(x.base) && p.siCat ? siName(p.siCat) : '';
-  return { label, cat, known: true, text: label + (cat ? ' ' + cat : '') };
+  return { label, cat, known: true, text: siLabel(x.base, x.sub) + (cat ? ' ' + cat : '') };
 }
 /**
  * A duty column of the Σ.Ι. table. `others` is only set for the «Λ/Υ – Δ/Υ» column (`SI_LY`): the duties of the other
