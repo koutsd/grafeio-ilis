@@ -100,7 +100,12 @@ function trainingEnd(state: AppState, cfg: EndDays, today: ISODate, last: ISODat
 
 /** The kinds of the candidates are grouped by day, kind and words; a penalty group mixes its kinds in one row. */
 const groupKey = (c: EndCand): string =>
-  c.day + '|' + c.kind + '|' + (c.kind === 'pun' ? '' : c.kind === 'esso' ? c.item : c.what) + (c.late ? '|late' : '') +
+  c.day +
+  '|' +
+  c.kind +
+  '|' +
+  (c.kind === 'pun' ? '' : c.kind === 'esso' ? c.item : c.what) +
+  (c.late ? '|late' : '') +
   // one row for each member: «2, η πρώτη ως…» is about him only; a limit of the law is about one man too
   (c.ref.t === 'apal' ? '|' + c.ref.cid : c.ref.t === 'away' || c.ref.t === 'absence' ? '|' + c.ref.pid : '');
 

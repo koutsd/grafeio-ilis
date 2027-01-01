@@ -255,7 +255,10 @@ export function checkQuery(q: Query): string | null {
   const parts = checkParts(q, (key) => {
     if (typeof key !== 'string') return undefined;
     const def = fieldIn(src, key, own);
-    return def || (q.source === 'hkai' && CELL_KEY.test(key) ? { key, label: key, type: 'num' as const } : looseOwnDef(q, key));
+    return (
+      def ||
+      (q.source === 'hkai' && CELL_KEY.test(key) ? { key, label: key, type: 'num' as const } : looseOwnDef(q, key))
+    );
   });
   return typeof parts === 'string' ? parts : null;
 }

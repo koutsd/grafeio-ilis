@@ -4,15 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import {
-  colTexts,
-  runTable,
-  sayOf,
-  whoList,
-  type Cond,
-  type TableAnswer,
-  type TableDef,
-} from '../src/core/tableview';
+import { colTexts, runTable, sayOf, whoList, type Cond, type TableAnswer, type TableDef } from '../src/core/tableview';
 import { runTableJob, runWhoJob } from '../src/main/shared/db/tableRun';
 import { writeSumsFile } from '../src/main/shared/facts/sums';
 import { Store } from '../src/main/db';

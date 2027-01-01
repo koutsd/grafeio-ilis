@@ -638,65 +638,61 @@ try {
   });
 
   // ---------------------------------------------------------------- w
-  await scenario(
-    'w',
-    'Own field on UD: shows on UM and US (read only on US), a value',
-    async (ok) => {
-      await UD.nav('Στρατιώτες');
-      await UD.page.locator('.page-header .more__btn, .more__btn').first().click();
-      await wait(300);
-      await UD.page
-        .getByRole('menuitem', { name: /Δικά μου πεδία/ })
-        .first()
-        .click();
-      await wait(700);
-      const dlg = UD.page.locator('.ui-dialog').last();
-      await dlg.getByRole('button', { name: '+ Νέο πεδίο' }).click();
-      await wait(300);
-      await dlg.locator('#ownf-name').fill('Σημείωση υπηρεσιών');
-      await dlg.getByRole('button', { name: 'Αποθήκευση' }).click();
-      await wait(800);
-      await UD.page.keyboard.press('Escape');
-      await UD.page.keyboard.press('Escape');
-      const fid = (await own(UD)).ownFields[0];
-      ok(!!fid && fid.desk === UD.org().desk, 'UD has the field, desk = ' + fid?.desk);
-      const pers = (await own(UD)).people[2];
-      await UD.page.locator('.ptable__row', { hasText: pers.asm }).first().click();
+  await scenario('w', 'Own field on UD: shows on UM and US (read only on US), a value', async (ok) => {
+    await UD.nav('Στρατιώτες');
+    await UD.page.locator('.page-header .more__btn, .more__btn').first().click();
+    await wait(300);
+    await UD.page
+      .getByRole('menuitem', { name: /Δικά μου πεδία/ })
+      .first()
+      .click();
+    await wait(700);
+    const dlg = UD.page.locator('.ui-dialog').last();
+    await dlg.getByRole('button', { name: '+ Νέο πεδίο' }).click();
+    await wait(300);
+    await dlg.locator('#ownf-name').fill('Σημείωση υπηρεσιών');
+    await dlg.getByRole('button', { name: 'Αποθήκευση' }).click();
+    await wait(800);
+    await UD.page.keyboard.press('Escape');
+    await UD.page.keyboard.press('Escape');
+    const fid = (await own(UD)).ownFields[0];
+    ok(!!fid && fid.desk === UD.org().desk, 'UD has the field, desk = ' + fid?.desk);
+    const pers = (await own(UD)).people[2];
+    await UD.page.locator('.ptable__row', { hasText: pers.asm }).first().click();
+    await wait(1000);
+    const sheet = UD.page.locator('.ui-sheet').last();
+    await sheet.getByRole('button', { name: 'Άλλαξε…' }).last().click();
+    await wait(600);
+    const vd = UD.page.locator('.ui-dialog').last();
+    await vd.getByLabel('Σημείωση υπηρεσιών').fill('ΤΙΜΗ ΑΠΟ ΤΟ UD');
+    await vd.getByRole('button', { name: 'Αποθήκευση' }).click();
+    await wait(1000);
+    await shot(UD, 'w1-UD-card-own-field');
+    await UD.page.keyboard.press('Escape');
+    await settle();
+    for (const o of [UM, US]) {
+      const f = (await own(o)).ownFields[0];
+      ok(f?.vals && Object.values(f.vals).includes('ΤΙΜΗ ΑΠΟ ΤΟ UD'), o.name + ' holds the value');
+      await o.nav('Στρατιώτες');
+      await o.page.locator('.ptable__row', { hasText: pers.asm }).first().click();
       await wait(1000);
-      const sheet = UD.page.locator('.ui-sheet').last();
-      await sheet.getByRole('button', { name: 'Άλλαξε…' }).last().click();
-      await wait(600);
-      const vd = UD.page.locator('.ui-dialog').last();
-      await vd.getByLabel('Σημείωση υπηρεσιών').fill('ΤΙΜΗ ΑΠΟ ΤΟ UD');
-      await vd.getByRole('button', { name: 'Αποθήκευση' }).click();
-      await wait(1000);
-      await shot(UD, 'w1-UD-card-own-field');
-      await UD.page.keyboard.press('Escape');
-      await settle();
-      for (const o of [UM, US]) {
-        const f = (await own(o)).ownFields[0];
-        ok(f?.vals && Object.values(f.vals).includes('ΤΙΜΗ ΑΠΟ ΤΟ UD'), o.name + ' holds the value');
-        await o.nav('Στρατιώτες');
-        await o.page.locator('.ptable__row', { hasText: pers.asm }).first().click();
-        await wait(1000);
-        // biome-ignore lint/performance/useDomNodeTextContent: innerText = the visible text, as the user reads it
-        const t = flat(await o.page.locator('.ui-sheet').last().innerText());
+      // biome-ignore lint/performance/useDomNodeTextContent: innerText = the visible text, as the user reads it
+      const t = flat(await o.page.locator('.ui-sheet').last().innerText());
+      ok(
+        /Σημείωση υπηρεσιών/.test(t) && /ΤΙΜΗ ΑΠΟ ΤΟ UD/.test(t),
+        o.name + ' card shows the field: ' + (t.match(/Σημείωση υπηρεσιών[\s\S]{0,80}/)?.[0] ?? ''),
+      );
+      if (o === US) {
+        await shot(US, 'w2-US-card-read-only');
+        const refused = await api(US, 'run', { t: 'saveOwnField', field: { ...fid, name: 'Άλλο όνομα' } });
         ok(
-          /Σημείωση υπηρεσιών/.test(t) && /ΤΙΜΗ ΑΠΟ ΤΟ UD/.test(t),
-          o.name + ' card shows the field: ' + (t.match(/Σημείωση υπηρεσιών[\s\S]{0,80}/)?.[0] ?? ''),
+          refused?.ok === false || /αλλάζει/.test(JSON.stringify(refused)),
+          'US may not change the field: ' + JSON.stringify(refused).slice(0, 140),
         );
-        if (o === US) {
-          await shot(US, 'w2-US-card-read-only');
-          const refused = await api(US, 'run', { t: 'saveOwnField', field: { ...fid, name: 'Άλλο όνομα' } });
-          ok(
-            refused?.ok === false || /αλλάζει/.test(JSON.stringify(refused)),
-            'US may not change the field: ' + JSON.stringify(refused).slice(0, 140),
-          );
-        }
-        await o.page.keyboard.press('Escape');
       }
-    },
-  );
+      await o.page.keyboard.press('Escape');
+    }
+  });
 
   // ---------------------------------------------------------------- y
   await scenario(

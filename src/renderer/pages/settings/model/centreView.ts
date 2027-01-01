@@ -45,7 +45,8 @@ export const centreCmd = (on: boolean): Command => ({
 /** The switch «Χωριστή ΗΚΑΙ για την ΕΣΣΟ» (PD.2c2): the word of the report follows the unit kind, so these are functions. */
 export const apartTitle = (): string => 'Χωριστή ' + HK() + ' για την ΕΣΣΟ';
 /** The line under that switch. */
-export const apartHelp = (): string => 'Η ' + HK() + ' βγαίνει σε δύο χαρτιά στο ίδιο αρχείο: της μονάδας και της ΕΣΣΟ.';
+export const apartHelp = (): string =>
+  'Η ' + HK() + ' βγαίνει σε δύο χαρτιά στο ίδιο αρχείο: της μονάδας και της ΕΣΣΟ.';
 /** The command of that switch: `essoApart` on or off (ONE `setSettings`, one undo). */
 export const apartCmd = (on: boolean): Command => ({
   t: 'setSettings',

@@ -93,10 +93,7 @@ export function BorderCard() {
               <FekLink id="serve" />
             </div>
             <ServeSelect id="bd-serve" value={newServe(s)} onChange={(m) => run(newServeCmd(s, m), false)} />
-            <FekBack
-              text={newServeFek(s)}
-              onBack={() => run(newServeCmd(s, newServe({ border: s.border })), false)}
-            />
+            <FekBack text={newServeFek(s)} onBack={() => run(newServeCmd(s, newServe({ border: s.border })), false)} />
             {eight > 0 && (
               <span className="field__help">
                 {eightNote(eight)}{' '}

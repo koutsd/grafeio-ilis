@@ -59,10 +59,7 @@ const grouped = (): ColDef[] =>
 
 /** The soldier himself: the filter «Στρατιώτης». No row kind takes it as a column (the first column has the name). */
 const man = (): ColDef => ({
-  ...factCol(
-    fact(MAN_COL, 'Στρατιώτης', 'Οι στρατιώτες που διάλεξες', 'Με το όνομά τους'),
-    (_c, p) => String(p.id),
-  ),
+  ...factCol(fact(MAN_COL, 'Στρατιώτης', 'Οι στρατιώτες που διάλεξες', 'Με το όνομά τους'), (_c, p) => String(p.id)),
   rows: [],
   group: 'man',
   local: true,
@@ -117,7 +114,13 @@ const more = (): ColDef[] => [
     (c, p) => leaveDayOf(c, p)?.on ?? null,
   ),
   factCol(
-    fact('f.serve', 'Μήνες θητείας', 'Πόσους μήνες θητεία κάνει (ο ΕΠΟΠ και ο ΟΒΑ δεν κάνουν)', 'Από την καρτέλα του, στα «Διοικητικά»', PAGE.admin),
+    fact(
+      'f.serve',
+      'Μήνες θητείας',
+      'Πόσους μήνες θητεία κάνει (ο ΕΠΟΠ και ο ΟΒΑ δεν κάνουν)',
+      'Από την καρτέλα του, στα «Διοικητικά»',
+      PAGE.admin,
+    ),
     (c, p) => (leaveSetOf(p, c.s.settings.lists) === 'con' ? serveMonths(p) : null),
     { val: 'num' },
   ),

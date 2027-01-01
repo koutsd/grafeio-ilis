@@ -43,7 +43,11 @@ export const SHORTCUT_ROWS: ShortcutRow[] = [
     says: 'Η Βοήθεια, στις δουλειές της οθόνης που βλέπεις (και το κουμπί «Βοήθεια» πάνω δεξιά)',
   },
   { keys: 'Shift+F1', global: 'legend', says: '[[legend|Υπόμνημα κωδικών]] (ΕΥ, ΕΑ, ΣΤΕΠ…)' },
-  { keys: '↑ ↓', mark: 'people,cadre', says: 'Στην καρτέλα στρατιώτη ή στελέχους: ο προηγούμενος ή ο επόμενος της λίστας' },
+  {
+    keys: '↑ ↓',
+    mark: 'people,cadre',
+    says: 'Στην καρτέλα στρατιώτη ή στελέχους: ο προηγούμενος ή ο επόμενος της λίστας',
+  },
   { keys: 'PageUp PageDown', mark: 'people,cadre', says: 'Στην καρτέλα στρατιώτη ή στελέχους: το ίδιο με τα βελάκια' },
   { keys: 'Ν', mark: 'guard', says: 'Στις Υπηρεσίες › Θέσεις: πάει στην επόμενη κενή θέση' },
   { keys: '1 … 9', mark: 'weapons', says: 'Στις κινήσεις οπλισμού: διαλέγει τον λόγο κίνησης με τον αριθμό του' },
@@ -55,4 +59,7 @@ export const SHORTCUT_ROWS: ShortcutRow[] = [
 
 /** @returns the table in the markup of guide.ts: the heading line, then one line for each key */
 export const shortcutTable = (): string =>
-  ['| Πλήκτρα | Τι κάνει', ...SHORTCUT_ROWS.map((r) => (r.mark ? '@' + r.mark + ' ' : '') + '| `' + r.keys + '` | ' + r.says)].join('\n');
+  [
+    '| Πλήκτρα | Τι κάνει',
+    ...SHORTCUT_ROWS.map((r) => (r.mark ? '@' + r.mark + ' ' : '') + '| `' + r.keys + '` | ' + r.says),
+  ].join('\n');

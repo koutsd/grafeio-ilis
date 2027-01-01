@@ -59,9 +59,7 @@ export function shownSections(cols: ColDef[], order: string[]): ColSection[] {
  * holds them come first («αποσπασμένοι» gives «Αποσπασμένοι» before «Ήρθαν από άλλη μονάδα»).
  */
 export const findCols = (cols: ColDef[], query: string): ColDef[] => {
-  const found = cols.filter(
-    (c) => matches(c.name, query) || matches(c.section, query) || matches(c.means, query),
-  );
+  const found = cols.filter((c) => matches(c.name, query) || matches(c.section, query) || matches(c.means, query));
   return [...found].sort((a, b) => Number(!matches(a.name, query)) - Number(!matches(b.name, query)));
 };
 

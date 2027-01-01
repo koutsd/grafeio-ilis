@@ -64,7 +64,10 @@ export interface AnswerEnv {
   heldViews?: (office: string) => readonly SavedView[];
   /** L4.4: puts the unit's seats for this office into its duty log (main: the command `takeExt`); `NO_NEW_EXT` is quiet. */
   /** `text` = the history line when the seats changed something (L5.7: the take line says it, also on an old position). */
-  ext?: (from: { id: string; name: string }, ext: ExtPayload) => { ok: true; text?: string } | { ok: false; error: string };
+  ext?: (
+    from: { id: string; name: string },
+    ext: ExtPayload,
+  ) => { ok: true; text?: string } | { ok: false; error: string };
   /** L5.3: the office above confirmed the position `seq` of the office `id` below this one: its queue files up to it go (relayUp.ts `queuePrune`). */
   pruneQueue?: (id: string, seq: Seq) => void;
   orders?: (
@@ -198,7 +201,9 @@ export const viewsWaiting = (org: OrgFile, list: readonly SavedView[]): string[]
  * unit holds for them now), so a fill that moves a company soldier reaches the company with the next round.
  */
 export const extWaiting = (org: OrgFile, ext: ExtOf): string[] =>
-  org.children.filter((c) => !c.noApp && c.answered && (c.answered.ext ?? '') !== extSig(ext(c.id)?.rows ?? [])).map((c) => c.id);
+  org.children
+    .filter((c) => !c.noApp && c.answered && (c.answered.ext ?? '') !== extSig(ext(c.id)?.rows ?? []))
+    .map((c) => c.id);
 
 /** The children that need an answer only for their orders (see `ordersDue`): they sent no package this round. */
 export const ordersWaiting = (org: OrgFile, ordersOut: readonly Order[]): string[] =>

@@ -59,8 +59,18 @@ function answerNow(org: OrgFile, childId: string): void {
     const at = stamp();
     const views = viewsDown();
     const extOf = extFor(org);
-    const w = answerEach(org.folder, org, [childId], at, app.getVersion(), store.state.ordersOut ?? [], { views }, extOf);
-    if (w.length) saveOrg(DATA, markAnswered(org, childId, 'folder', at, extSig(extOf(childId)?.rows ?? []), sharedSig(views)));
+    const w = answerEach(
+      org.folder,
+      org,
+      [childId],
+      at,
+      app.getVersion(),
+      store.state.ordersOut ?? [],
+      { views },
+      extOf,
+    );
+    if (w.length)
+      saveOrg(DATA, markAnswered(org, childId, 'folder', at, extSig(extOf(childId)?.rows ?? []), sharedSig(views)));
   } catch (e) {
     console.error('org: απάντηση με εντολή', e);
   }

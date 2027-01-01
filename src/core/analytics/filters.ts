@@ -74,7 +74,10 @@ export interface Test {
  * Checks a list of filters against the fields found by `find` and compiles them; the Greek error of the first bad one.
  * Used for the filters of a formula question and the `only` of a leaf.
  */
-export function compileList(filters: Filter[] | undefined, find: (key: string) => FieldDef | undefined): Test[] | string {
+export function compileList(
+  filters: Filter[] | undefined,
+  find: (key: string) => FieldDef | undefined,
+): Test[] | string {
   const tests: Test[] = [];
   for (const f of filters || []) {
     const def = find(f.field);

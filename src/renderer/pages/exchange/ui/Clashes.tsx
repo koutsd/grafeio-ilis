@@ -10,7 +10,18 @@ import type { AsmClash, ClashRow } from '../../../../core/org';
 import { pendingOf } from '../../../../core/org';
 import { useNav, useOrg, useScope, useStore, Writable } from '../../../shared/model';
 import { Button, Card, Dialog, useToast } from '../../../shared/ui';
-import { CLASHES_TITLE, OUT_NOTE, clashRows, fixNote, isDirect, outButton, outWhy, rowKey, seeId, sendOut } from '../model/clashes';
+import {
+  CLASHES_TITLE,
+  OUT_NOTE,
+  clashRows,
+  fixNote,
+  isDirect,
+  outButton,
+  outWhy,
+  rowKey,
+  seeId,
+  sendOut,
+} from '../model/clashes';
 
 interface Ask {
   clash: AsmClash;
@@ -80,7 +91,9 @@ export function Clashes({ clashes, today }: { clashes: readonly AsmClash[]; toda
                     )}
                     {!r.noApp && (
                       <Button variant="ghost" onClick={() => see(r)}>
-                        {r.own ? 'Δες τον στους Στρατιώτες' : 'Δες τον στο «' + ((isDirect(r) ? r.officeName : r.viaName) || 'χωρίς όνομα') + '»'}
+                        {r.own
+                          ? 'Δες τον στους Στρατιώτες'
+                          : 'Δες τον στο «' + ((isDirect(r) ? r.officeName : r.viaName) || 'χωρίς όνομα') + '»'}
                       </Button>
                     )}
                   </span>

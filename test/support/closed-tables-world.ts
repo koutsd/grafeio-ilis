@@ -36,7 +36,11 @@ export const world = (hide: string[]): AppState => {
     settings: { ...s.settings, hide },
     // the sample views stand first, as the views of a user who made them
     // their names are words of the user, like the others here: the app may show them
-    tableViews: [...savedSamples().map((v) => ({ ...v, name: 'Δική ' + v.id })), ...(Object.keys(THINGS) as ThingKey[]).map(thingView), view('v-mixed', MIXED)],
+    tableViews: [
+      ...savedSamples().map((v) => ({ ...v, name: 'Δική ' + v.id })),
+      ...(Object.keys(THINGS) as ThingKey[]).map(thingView),
+      view('v-mixed', MIXED),
+    ],
   };
 };
 

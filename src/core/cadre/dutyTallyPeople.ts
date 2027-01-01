@@ -66,7 +66,16 @@ export function cadreTally(s: AppState): Tally {
     if (!c.active && !days.length) return [];
     const name = c.last + ' ' + c.first;
     return [
-      { key: c.id, rank: rankTxt(c), name, ...(c.sub && { sub: c.sub }), active: !!c.active, days, hand: [], before: false },
+      {
+        key: c.id,
+        rank: rankTxt(c),
+        name,
+        ...(c.sub && { sub: c.sub }),
+        active: !!c.active,
+        days,
+        hand: [],
+        before: false,
+      },
     ];
   });
   const cols: TallyCol[] = [];
@@ -144,7 +153,16 @@ export function soldierTally(s: AppState): Tally {
     const days = x ? soldierLog(x, (d) => (per.get(p.id)?.get(d) || []).map((c) => c.code), colsOf) : [];
     const before = !!base && (baseTotal(base) > 0 || !!base.hol);
     return [
-      { key: String(p.id), rank: rankTxt(p), name: p.last + ' ' + p.first, ...(p.sub && { sub: p.sub }), active: p.active, days, hand, before },
+      {
+        key: String(p.id),
+        rank: rankTxt(p),
+        name: p.last + ' ' + p.first,
+        ...(p.sub && { sub: p.sub }),
+        active: p.active,
+        days,
+        hand,
+        before,
+      },
     ];
   });
   return { people, cols };

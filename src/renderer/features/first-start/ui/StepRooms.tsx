@@ -75,10 +75,7 @@ function RoomList({ m }: { m: WizardModel }) {
         <Button size="sm" variant="outline" onClick={() => setNames(addRoom(m.d.names))}>
           + Θάλαμος
         </Button>
-        <span className="fs-help">
-          {' '}
-          Το όνομα φαίνεται {roomPlaces(m.d)}. Στο Excel γράφεται με κεφαλαία.
-        </span>
+        <span className="fs-help"> Το όνομα φαίνεται {roomPlaces(m.d)}. Στο Excel γράφεται με κεφαλαία.</span>
       </div>
       {m.problem && (
         <p className="fs-bad" role="alert">
@@ -86,8 +83,8 @@ function RoomList({ m }: { m: WizardModel }) {
         </p>
       )}
       <p className="fs-help">
-        {fnShown(shownOf(m.d), 'outs') ? 'Οι ουλαμοί και οι θάλαμοι εξόδου το Σαββατοκύριακο' : 'Οι ουλαμοί'} ρυθμίζονται
-        μετά, στις Ρυθμίσεις › Θάλαμοι και ουλαμοί.
+        {fnShown(shownOf(m.d), 'outs') ? 'Οι ουλαμοί και οι θάλαμοι εξόδου το Σαββατοκύριακο' : 'Οι ουλαμοί'}{' '}
+        ρυθμίζονται μετά, στις Ρυθμίσεις › Θάλαμοι και ουλαμοί.
       </p>
     </div>
   );

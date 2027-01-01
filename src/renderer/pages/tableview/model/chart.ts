@@ -187,9 +187,7 @@ function rowSlices(g: Gathered): ChartSlice[] {
 function pieChart(base: Base, grid: Grid, g: Gathered): Chart {
   const byColumn = g.chosen.length > 1 || (!!g.split && g.rows.length === 1);
   const made = byColumn ? columnSlices(grid, g) : null;
-  const slices = (made?.slices ?? rowSlices(g))
-    .filter((s) => (s.value ?? 0) > 0)
-    .sort((x, y) => y.value! - x.value!);
+  const slices = (made?.slices ?? rowSlices(g)).filter((s) => (s.value ?? 0) > 0).sort((x, y) => y.value! - x.value!);
   return { ...base, ...(made ? { name: made.about, means: made.about } : {}), kind: 'pie', slices };
 }
 
@@ -215,13 +213,7 @@ const shownAsPct = (grid: Grid, cols: ColDef[]): ColDef[] =>
 const isCut = (t: ChartType): boolean => t === 'pie' || t === 'stack';
 
 /** The chart of the table `grid`. */
-export function chartOf(
-  def: TableDef,
-  a: TableAnswer,
-  grid: Grid,
-  cols: ColDef[],
-  look: ChartLook,
-): Chart {
+export function chartOf(def: TableDef, a: TableAnswer, grid: Grid, cols: ColDef[], look: ChartLook): Chart {
   cols = shownAsPct(grid, cols);
   const whole = gather(def, a, grid, cols, look);
   if (!whole) return { kind: 'none', why: 'Ο πίνακας δεν έχει στήλη με αριθμούς.' };

@@ -95,6 +95,7 @@ export function nextLinks(d: FirstDraft): NextLink[] {
   // only places that are open; with the «Στελέχη» set-up the cadre come first
   const st = shownOf(d);
   const open = rest.filter((x) => NEEDS[x.key]?.(st) ?? true);
-  const ordered = d.job === 'cadre' ? [...open].sort((a, b) => Number(b.key === 'cadre') - Number(a.key === 'cadre')) : open;
+  const ordered =
+    d.job === 'cadre' ? [...open].sort((a, b) => Number(b.key === 'cadre') - Number(a.key === 'cadre')) : open;
   return [...own, ...ordered].map((x, i) => (i === 0 ? { ...x, first: true as const } : x));
 }

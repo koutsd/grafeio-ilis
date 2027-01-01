@@ -97,7 +97,9 @@ function cadreItems(state: AppState, page: WhoPage, today: ISODate): ActiveItem[
     if (!active.has(a.cid)) return [];
     const st = cadreStatusOf(a, lists);
     if (cadrePageOf(st.col, lists) !== page) return [];
-    return [{ who: 'c' as const, cid: a.cid, kind: st.label, from: a.from, to: a.to, now: a.from <= today && today <= a.to }];
+    return [
+      { who: 'c' as const, cid: a.cid, kind: st.label, from: a.from, to: a.to, now: a.from <= today && today <= a.to },
+    ];
   });
 }
 

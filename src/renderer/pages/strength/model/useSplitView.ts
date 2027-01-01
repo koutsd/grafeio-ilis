@@ -32,7 +32,10 @@ export function useSplitView(date: string, at: number, who: StrengthWho, now: nu
     return plainDay(s, strengthView(s, date, at, atOf), date, at); // no words of a closed function
   };
   const cut = on && E.val !== 'all';
-  const v = useMemo(() => dayOf(cut ? state.people.filter(E.keep) : state.people), [state, date, at, tick, cut, E.keep]);
+  const v = useMemo(
+    () => dayOf(cut ? state.people.filter(E.keep) : state.people),
+    [state, date, at, tick, cut, E.keep],
+  );
   const both = on && E.val === 'all';
   const parts = useMemo(() => {
     if (!both || !E.split) return null;

@@ -77,7 +77,10 @@ const ORDINALS: [RegExp, Gender][] = [
  * in it, else from its ordinal («1ος», «2η»), else it is the gender of the level of the office.
  */
 export function allOf(office: ChildOffice | BelowOffice): string {
-  const plain = office.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const plain = office.name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
   const hit = NOUNS.find(([re]) => re.test(plain)) ?? ORDINALS.find(([re]) => re.test(plain));
   return ALL_OF[hit ? hit[1] : tierRow(office).gender] + office.name;
 }

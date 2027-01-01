@@ -82,8 +82,7 @@ export async function takeForm(
   if (!h.wb.hasSheet(XL_FORM_SHEET))
     return { ok: false, error: 'Το έντυπο δεν έχει το φύλλο «' + XL_FORM_SHEET + '».' };
   // L6.6: the list sheet is read only when the meta says the form has it
-  const list =
-    m.meta.list && h.wb.hasSheet(LIST_SHEET) ? readListRows(await listRowsOf(h), today) : undefined;
+  const list = m.meta.list && h.wb.hasSheet(LIST_SHEET) ? readListRows(await listRowsOf(h), today) : undefined;
   const plan = planFormTake(org, m.meta, readFormRows(m.meta, await rowsOf(h), today), file, at, list);
   if (!plan.ok) return plan;
   const id = plan.child.id;

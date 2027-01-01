@@ -10,7 +10,14 @@ import type { ChangeRow } from '../../../core/org';
 import { deskOrg } from '../../app/deskGuard';
 import { store, win } from '../../app/state';
 import { eventChannel } from '../../ipc/handle';
-import { applyRemote, replayOwn, type DeskChangeRow, type Origin, type RemoteOpts, type RemoteResult } from '../../shared/db/remoteApply';
+import {
+  applyRemote,
+  replayOwn,
+  type DeskChangeRow,
+  type Origin,
+  type RemoteOpts,
+  type RemoteResult,
+} from '../../shared/db/remoteApply';
 
 const NONE: RemoteResult = { applied: 0, skipped: 0 };
 

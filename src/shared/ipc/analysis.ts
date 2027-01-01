@@ -35,5 +35,10 @@ export interface AnalysisApi {
    * and opened when written. Writes no data of any office, so the read-only guard lets it pass.
    * With `print`, the file goes to a temp folder, opens in the print window of the app and is removed when it closes.
    */
-  exportAnalysis(title: string, parts: AnalysisSheet[], date: ISODate, print?: boolean): Promise<{ ok: true; file: string; warnings: string[] } | (Fail & { locked?: boolean })>;
+  exportAnalysis(
+    title: string,
+    parts: AnalysisSheet[],
+    date: ISODate,
+    print?: boolean,
+  ): Promise<{ ok: true; file: string; warnings: string[] } | (Fail & { locked?: boolean })>;
 }

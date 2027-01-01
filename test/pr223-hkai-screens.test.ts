@@ -61,7 +61,7 @@ describe('η αναζήτηση ρυθμίσεων βρίσκει τους δι�
       const w = searchSettings(q).find((e) => e.where === ROUTES.hkai)?.where;
       expect(w, q).toBe(ROUTES.hkai);
     }
-    expect(ROUTES.hkai.params).toEqual({ hkset: 'back' });   // PC.6a: `hkset` is the tab of the page «ΗΚΑΙ › Στήσιμο»; «Ενότητες» is «Πίσω σελίδα»
+    expect(ROUTES.hkai.params).toEqual({ hkset: 'back' }); // PC.6a: `hkset` is the tab of the page «ΗΚΑΙ › Στήσιμο»; «Ενότητες» is «Πίσω σελίδα»
   });
   it('«Υπογραφές στη σελίδα 2 των Εξοδούχων» ανοίγει τις υπογραφές των Εξοδούχων (P-045)', () => {
     const w = searchSettings('σελίδα 2 των Εξοδούχων')[0]?.where;

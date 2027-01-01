@@ -98,9 +98,7 @@ export function planFormTake(
       : list.problems.length
         ? ' Η λίστα δεν μπήκε.' + problemsWords(list.problems)
         : '';
-  const people: PeopleFile | undefined = kept
-    ? { v: 1, day: meta.until, at, file, rows: list.rows }
-    : undefined;
+  const people: PeopleFile | undefined = kept ? { v: 1, day: meta.until, at, file, rows: list.rows } : undefined;
   const listN = people ? people.rows.length : child.last?.list;
   const last = { at, file, form: true as const, ...(listN !== undefined && { list: listN }) };
   if (!n && !people)

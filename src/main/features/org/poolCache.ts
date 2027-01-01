@@ -10,7 +10,17 @@
 // Covering test: test/levels-pool-main.test.ts.
 import path from 'path';
 import { today } from '../../../shared/dates';
-import { belowTargets, desksOf, hasDesks, isMainDesk, selfDesk, withSlots, type DeskPool, type OrgFile, type PoolOffice } from '../../../core/org';
+import {
+  belowTargets,
+  desksOf,
+  hasDesks,
+  isMainDesk,
+  selfDesk,
+  withSlots,
+  type DeskPool,
+  type OrgFile,
+  type PoolOffice,
+} from '../../../core/org';
 import { DATA } from '../../app/paths';
 import { poolsOf } from '../../shared/db/pool';
 import { off } from '../../shared/worker';
@@ -91,7 +101,8 @@ async function round(): Promise<void> {
 }
 
 /** L5.6: did a take change the offices further below (a new tree or a new copy)? Then the pools are loaded again, even when no package of a child was new. */
-export const belowChanged = (before: OrgFile, after: OrgFile): boolean => JSON.stringify(before.below) !== JSON.stringify(after.below);
+export const belowChanged = (before: OrgFile, after: OrgFile): boolean =>
+  JSON.stringify(before.below) !== JSON.stringify(after.below);
 
 /** Loads the pools again. One run at a time (a call during a run asks for one more). Never throws. */
 export function reloadPools(): Promise<void> {

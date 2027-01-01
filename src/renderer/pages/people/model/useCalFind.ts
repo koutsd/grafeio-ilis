@@ -57,7 +57,20 @@ export function useCalFind(model: CalModel) {
   const ranks = useMemo(() => rankChoices(src), [src]);
   const set = (patch: Partial<CalFind>) =>
     nav.set(Object.fromEntries(Object.entries(patch).map(([k, v]) => ['cal' + k, v || undefined])));
-  return { E, D, words, find, rows, counts, rooms, ranks, refDate, set, settings: state.settings, clear: () => set({ q: '', room: '', rank: '', st: '' }) };
+  return {
+    E,
+    D,
+    words,
+    find,
+    rows,
+    counts,
+    rooms,
+    ranks,
+    refDate,
+    set,
+    settings: state.settings,
+    clear: () => set({ q: '', room: '', rank: '', st: '' }),
+  };
 }
 
 /** What {@link useCalFind} returns. */

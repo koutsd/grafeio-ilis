@@ -53,7 +53,7 @@ export function makeLine(): Line {
       /* the one who asked gets the error */
     }
   };
-  return <T,>(job: () => Promise<T>): Promise<T> => {
+  return <T>(job: () => Promise<T>): Promise<T> => {
     const before = tail;
     const run = (async () => {
       await before;
@@ -122,9 +122,7 @@ export function useTable(
     const ask = async () => {
       const r = await line(async () =>
         mine === seq.current
-          ? window.api
-              .tableRun(scope, def, moment)
-              .catch((e: unknown) => ({ ok: false, error: String(e) }) as const)
+          ? window.api.tableRun(scope, def, moment).catch((e: unknown) => ({ ok: false, error: String(e) }) as const)
           : null,
       );
       clearTimeout(late);

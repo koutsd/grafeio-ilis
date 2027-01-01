@@ -5,7 +5,15 @@
 // Does NOT: send or take back an order (the commands do), or know about versions of the app below (it is not known: see the PR note).
 // Owner layer: renderer/pages/exchange. Covering test: test/levels-orders-ui.test.ts.
 import { dm } from '../../../../core/lib/dates';
-import { articleOf, officeWords, pendingFor, type ChildOffice, type Order, type OrgFile, type Tiered } from '../../../../core/org';
+import {
+  articleOf,
+  officeWords,
+  pendingFor,
+  type ChildOffice,
+  type Order,
+  type OrgFile,
+  type Tiered,
+} from '../../../../core/org';
 import type { UnitKind } from '../../../../core/model/settings';
 import type { ExCell } from './cells';
 

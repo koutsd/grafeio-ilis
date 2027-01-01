@@ -125,7 +125,8 @@ export const ownKindKey = (s: Pick<Settings, 'lists'>, key: string): boolean =>
   READY_KEYS.has(key) && !!s.lists?.leaveKinds?.add?.some((x) => !x.ready && kindKey(x.name) === key);
 
 /** A row of one of the nine ready kinds (not the unit's own kind of that name). */
-export const isReadyRow = (s: Pick<Settings, 'lists'>, key: string): boolean => READY_KEYS.has(key) && !ownKindKey(s, key);
+export const isReadyRow = (s: Pick<Settings, 'lists'>, key: string): boolean =>
+  READY_KEYS.has(key) && !ownKindKey(s, key);
 
 /** The default rule of a key in this unit: `defaultRule`, or no rule when the name is the unit's own kind. */
 export const defaultFor = (s: Pick<Settings, 'lists'>, key: string, name: string, set: LeaveSet = 'con'): FullRule =>

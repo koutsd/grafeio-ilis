@@ -84,7 +84,12 @@ const PROPOSAL_CMDS = ['propose', 'answerProposal', 'seenProposal', 'cancelPropo
  * over `MAX_CMD_BYTES`, or when the areas it left out (`dropped`; missing = all the changed areas this desk does not own, for a
  * refused command) have more than ONE owner. Else the one owner desk.
  */
-export function proposeTo(prev: AppState, next: AppState, cmd: Command, dropped?: readonly DeskArea[]): ProposeTo | null {
+export function proposeTo(
+  prev: AppState,
+  next: AppState,
+  cmd: Command,
+  dropped?: readonly DeskArea[],
+): ProposeTo | null {
   if (!org) return null;
   if (PROPOSAL_CMDS.includes(cmd.t)) return null;
   const left = dropped ?? [...areasChanged(prev, next)].filter((a) => !ownsArea(org as OrgFile, a));

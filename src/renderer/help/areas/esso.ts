@@ -10,7 +10,10 @@ export const essoArea: HelpArea = {
   title: 'ΕΣΣΟ και Κέντρο',
   groups: [
     { title: 'Νέα σειρά', tasks: ['new-esso', 'esso-fast-rows', 'restore-esso', 'esso-name'] },
-    { title: 'Μονάδα και φιλοξενία', tasks: ['unit-mode', 'centre-on', 'centre-own', 'centre-share', 'centre-hkai', 'centre-end'] },
+    {
+      title: 'Μονάδα και φιλοξενία',
+      tasks: ['unit-mode', 'centre-on', 'centre-own', 'centre-share', 'centre-hkai', 'centre-end'],
+    },
   ],
   refs: ['set-esso', 'set-mode', 'set-centre'],
 };

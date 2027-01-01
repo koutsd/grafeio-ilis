@@ -76,7 +76,20 @@ export const DEFAULT_END_DAYS: {
   kinds: Record<EndKind, number | false>;
   items: Partial<Record<EndKind, Record<string, number | false>>>;
 } = {
-  kinds: { leave: 3, med: 3, pun: 2, move: 14, cadre: 7, apal: 2, measure: 7, esso: 14, skip: false, tap: 14, discharge: 30, absence: 2 },
+  kinds: {
+    leave: 3,
+    med: 3,
+    pun: 2,
+    move: 14,
+    cadre: 7,
+    apal: 2,
+    measure: 7,
+    esso: 14,
+    skip: false,
+    tap: 14,
+    discharge: 30,
+    absence: 2,
+  },
   items: {
     leave: { [itemKey('Τιμητική άδεια')]: 1 },
     move: { [itemKey('ΣΧΟΛΕΙΟ')]: 7, [itemKey('Εκτός δύναμης')]: 7 },

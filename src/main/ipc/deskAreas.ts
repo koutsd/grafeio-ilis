@@ -26,16 +26,16 @@ export const IPC_DESK: Record<string, IpcDesk> = Object.fromEntries([
     'cmd',
     'run undo exportFile exportLists exportHd pickHdTpl exportImer exportRoster exportWeapons exportCadre',
   ),
-  ...list('cmd', 'exportCadreLeave exportCadrePlan exportCadreDuty exportDutyTotals exportMonthCal exportAssets exportVehicles'),
+  ...list(
+    'cmd',
+    'exportCadreLeave exportCadrePlan exportCadreDuty exportDutyTotals exportMonthCal exportAssets exportVehicles',
+  ),
   ...list(
     'cmd',
     'dirChoose dirReset srcSave srcImport srcApply srcNewFile formSave tplSave tplRestore mapSave mapCopy',
   ),
   ...list('cmd', 'repUpload repBuild repRun'),
-  ...list(
-    'none',
-    'boot pickImage pickRoster backup restorePlan diag usbCopy orgSet orgPickFolder orgInvite',
-  ),
+  ...list('none', 'boot pickImage pickRoster backup restorePlan diag usbCopy orgSet orgPickFolder orgInvite'),
   ...list(
     'none',
     'orgDeskInvite orgDeskOpen orgDeskSet orgDeskSync orgDeskState orgDeskFullOpen orgAddNoApp orgFormMake orgOpenInvite orgSend orgAnswer orgNext orgTake srcPick srcRead',

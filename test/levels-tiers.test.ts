@@ -218,7 +218,9 @@ describe('the three old levels keep their words', () => {
     const co = mk('company', '1ος Λόχος');
     const un = mk('unit', '2η Μονάδα');
     expect(lateNote([co])?.title).toBe('Ο 1ος Λόχος δεν έστειλε πακέτο από 05/12. Τα νούμερά του είναι της 05/12.');
-    expect(lateNote([un])?.title).toBe('Το γραφείο «2η Μονάδα» δεν έστειλε πακέτο από 05/12. Τα νούμερά του είναι της 05/12.');
+    expect(lateNote([un])?.title).toBe(
+      'Το γραφείο «2η Μονάδα» δεν έστειλε πακέτο από 05/12. Τα νούμερά του είναι της 05/12.',
+    );
     expect(seeWord(co)).toBe('Δες τον');
     expect(seeWord(un)).toBe('Δες το');
     expect(officeWords([co.office]).one).toBe('λόχος');

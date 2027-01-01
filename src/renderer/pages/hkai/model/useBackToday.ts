@@ -12,7 +12,12 @@ import { type PoolOffice, withBelowNames } from '../../../../core/org';
 import { NO_POOLS } from '../../../shared/model/pool';
 
 /** @returns the parts of the picture for `date`, or null before they are made */
-export function useBackToday(state: AppState, date: ISODate, enabled = true, pools: readonly PoolOffice[] = NO_POOLS): PicPart[] | null {
+export function useBackToday(
+  state: AppState,
+  date: ISODate,
+  enabled = true,
+  pools: readonly PoolOffice[] = NO_POOLS,
+): PicPart[] | null {
   const [now, setNow] = useState<PicPart[] | null>(null);
   useEffect(() => {
     if (!enabled) return undefined;

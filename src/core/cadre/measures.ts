@@ -221,8 +221,7 @@ export function measureBlocks(
     const stops = serviceOnly ? { ...m.stops, dows: undefined, holidays: undefined } : m.stops;
     // the partner of the record gets only the pair rule
     const plain = !a.other && stopsOn(s.settings, stops, svc, d);
-    if (plain || nightStops(s.settings, m, a, cid, svc, d, nights))
-      hits.push(hitOf(m, a.mm, end, !!a.other));
+    if (plain || nightStops(s.settings, m, a, cid, svc, d, nights)) hits.push(hitOf(m, a.mm, end, !!a.other));
   }
   return hits.length ? hits : NO_HITS;
 }

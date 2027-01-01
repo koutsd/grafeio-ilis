@@ -6,7 +6,15 @@
 // Why: the soldiers are a filter «Στρατιώτης» on their ids, so the period can change and an app that does not know the
 //   column stops the table instead of showing everybody.
 // Covering test: test/tableview-open-as-table.test.ts.
-import { isRowId, MAN_COL, MAX_COLS, periodWho, type TableDef, type When, type WhoAnswer } from '../../../../core/tableview';
+import {
+  isRowId,
+  MAN_COL,
+  MAX_COLS,
+  periodWho,
+  type TableDef,
+  type When,
+  type WhoAnswer,
+} from '../../../../core/tableview';
 import { roomsOn } from '../../../../core/model/roomNames';
 import type { AppState } from '../../../../shared/domain';
 import { fitsCol } from './edit';

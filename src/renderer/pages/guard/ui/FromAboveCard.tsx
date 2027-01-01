@@ -29,8 +29,13 @@ export function FromAboveCard({ above, pm }: FromAboveCardProps) {
   const who = far ? 'βάζουν γραφεία πάνω από εσένα (κάθε γραμμή λέει ποιο)' : 'βάζει ' + row.the;
   return (
     <section className="ui-card fromabove" aria-label={'Από ' + from}>
-      <h2 className="minihd">{'Από ' + from + ' · '}{above.length}</h2>
-      <p className="fromabove__note">{'Τις θέσεις αυτές τις ' + who + '. Μετρούν στα σύνολα, στην ανάπαυση και στις αργίες.'}</p>
+      <h2 className="minihd">
+        {'Από ' + from + ' · '}
+        {above.length}
+      </h2>
+      <p className="fromabove__note">
+        {'Τις θέσεις αυτές τις ' + who + '. Μετρούν στα σύνολα, στην ανάπαυση και στις αργίες.'}
+      </p>
       <ul className="hist">
         {above.map((e) => (
           <li key={e.pid + e.kind + (e.l ?? '') + (e.h ?? '')} className="fromabove__row">

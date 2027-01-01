@@ -87,7 +87,21 @@ export function useSeatPick(G: Guard, k: string) {
   );
   const officeOf = (p: Person) => officeLabelOf(pools, p.id);
   const metaOf = (p: Person) => seatMeta(state, date, p);
-  return { holder, q, setQ, room, setRoom, rooms, pools, sources, officeOf, rows, orderLine, metaOf, exitCount: exitMen.size };
+  return {
+    holder,
+    q,
+    setQ,
+    room,
+    setRoom,
+    rooms,
+    pools,
+    sources,
+    officeOf,
+    rows,
+    orderLine,
+    metaOf,
+    exitCount: exitMen.size,
+  };
 }
 
 /** What {@link useSeatPick} returns. */

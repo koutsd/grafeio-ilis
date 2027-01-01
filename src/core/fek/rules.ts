@@ -59,7 +59,10 @@ const CADRE_LEAVE_GO = { view: 'templates', params: { tab: 'unit', card: 'st-cad
 const CADRE_CFG_GO = { view: 'templates', params: { tab: 'unit', card: 'lq-n-ka' } };
 /** Where the numbers of the penalties change. */
 const PUN_GO = { view: 'records', params: { stTab: 'pun', punTab: 'lists', list: 'punKinds', card: 'st-pun-levels' } };
-const LEAVE_GO = { view: 'records', params: { stTab: 'leave', leaveTab: 'lists', list: 'leaveKinds', card: 'st-leave-rules' } };
+const LEAVE_GO = {
+  view: 'records',
+  params: { stTab: 'leave', leaveTab: 'lists', list: 'leaveKinds', card: 'st-leave-rules' },
+};
 const leaveRow = (id: string, topic: string, art: string, takes: string, set = ''): FekRule => ({
   id,
   topic,
@@ -130,18 +133,18 @@ const CADRE_RULES: readonly FekRule[] = [
     'Μητέρα παιδιού ως 2 ετών',
     `Όχι νυχτερινές (${NIGHT}) ως τη μέρα που το παιδί γίνεται 2. Οι ασκήσεις δεν είναι στην εφαρμογή`,
   ),
-  measureRow('custody', 'Αποκλειστική επιμέλεια τέκνου', `Όχι νυχτερινές (${NIGHT}). Οι ασκήσεις δεν είναι στην εφαρμογή`),
+  measureRow(
+    'custody',
+    'Αποκλειστική επιμέλεια τέκνου',
+    `Όχι νυχτερινές (${NIGHT}). Οι ασκήσεις δεν είναι στην εφαρμογή`,
+  ),
   measureRow(
     'spouse',
     'Σύζυγος με αναπηρία ή σε νοσοκομείο',
     `Όχι νυχτερινές (${NIGHT}). Οι ασκήσεις δεν είναι στην εφαρμογή`,
   ),
   measureRow('preg', 'Εγκυμοσύνη', 'Καμία υπηρεσία ως τη μέρα που λες. Οι ασκήσεις δεν είναι στην εφαρμογή'),
-  measureRow(
-    'ivf',
-    'Εξωσωματική',
-    `Καμία υπηρεσία, ως ${IVF_MAX_DAYS} μέρες. Οι ασκήσεις δεν είναι στην εφαρμογή`,
-  ),
+  measureRow('ivf', 'Εξωσωματική', `Καμία υπηρεσία, ως ${IVF_MAX_DAYS} μέρες. Οι ασκήσεις δεν είναι στην εφαρμογή`),
   measureRow('parent', 'Γονέας με παιδί', `Ως ${PARENT_NIGHTS} νυχτερινές τον μήνα`),
   measureRow('couple', 'Ζευγάρι γονέων που υπηρετούν', 'Όχι νυχτερινή υπηρεσία και των δύο την ίδια νύχτα'),
 ];
@@ -317,7 +320,8 @@ export const FEK_RULES: readonly FekRule[] = [
     topic: 'Ποινές: μέρες ανά διοικητή',
     src: ['pd48'],
     art: 'άρθρα 42 και 43',
-    takes: 'Πόσες μέρες περιορισμό, στέρηση εξόδου, κράτηση και φυλάκιση δίνει κάθε διοικητής (ο διμοιρίας και ο ανεξάρτητης υπομονάδας δεν διαβάζονται στο επίσημο αρχείο)',
+    takes:
+      'Πόσες μέρες περιορισμό, στέρηση εξόδου, κράτηση και φυλάκιση δίνει κάθε διοικητής (ο διμοιρίας και ο ανεξάρτητης υπομονάδας δεν διαβάζονται στο επίσημο αρχείο)',
     where: 'Καταστάσεις › Ποινές › Λίστες',
     needs: ['p', 'records.pun'],
     go: PUN_GO,

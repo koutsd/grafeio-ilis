@@ -63,7 +63,9 @@ function Row({ view, on, first, onPick, onAct }: RowProps) {
         {view.note && <span className="tv__item-note">{view.note}</span>}
         {first && <span className="tv__item-first">ανοίγει πρώτη</span>}
         <span className="tv__item-shape">
-          {view.readable ? viewShape(view.def, view.every, wordsFor(view.def, office, org?.self.id)) : 'Θέλει νεότερη έκδοση'}
+          {view.readable
+            ? viewShape(view.def, view.every, wordsFor(view.def, office, org?.self.id))
+            : 'Θέλει νεότερη έκδοση'}
         </span>
       </button>
       <span className="tv__acts">

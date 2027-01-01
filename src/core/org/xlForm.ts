@@ -83,7 +83,10 @@ export function readFormMeta(cells: unknown): { ok: true; meta: FormMeta } | { o
   if (!to || !office || !validIso(from) || !validIso(until) || until < from) return { ok: false, error: BAD_META };
   const tail = rows[META_KEYS.length + 1];
   const list = Array.isArray(tail) && text(tail[0]).trim() === 'list' && text(tail[1]).trim() === '1';
-  return { ok: true, meta: { v: 1, kind: 'form', to, office, name, from, until, made, ...(list && { list: true as const }) } };
+  return {
+    ok: true,
+    meta: { v: 1, kind: 'form', to, office, name, from, until, made, ...(list && { list: true as const }) },
+  };
 }
 
 const two = (n: number): string => String(n).padStart(2, '0');

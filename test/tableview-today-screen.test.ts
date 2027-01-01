@@ -239,7 +239,9 @@ describe('«⋯» of the page', () => {
   const row = (label: string) => $$('.tv__look [role^="menuitem"]').find((b) => b.textContent?.startsWith(label));
 
   it('keeps «Γράφημα» of a view from above on this PC, without a command', async () => {
-    const views = [{ ...sampleView('month-duty-rooms'), at: TODAY, share: 'mine' as const, from: { office: 'u', name: 'U' } }];
+    const views = [
+      { ...sampleView('month-duty-rooms'), at: TODAY, share: 'mine' as const, from: { office: 'u', name: 'U' } },
+    ];
     await show({ page: 'analyses', params: { tvw: 'month-duty-rooms' }, views });
     await wait(() => $('.tv__t'));
     await dots();

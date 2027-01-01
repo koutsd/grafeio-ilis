@@ -175,7 +175,14 @@ function filterSentence(def: TableDef, a: TableAnswer): Sentence[] {
   if (!a.shown || !(byRows ? def.rows?.length : def.who?.length || def.rows?.length)) return [];
   const n = a.shown.n + a.shown.hidden;
   const verb = n === 1 ? ' περνά τα φίλτρα' : ' περνούν τα φίλτρα';
-  return [[bold(fmtNum(n)), text(' από '), bold(fmtNum(a.shown.of)), text(' ' + PASS_WORDS[def.row.by as keyof typeof PASS_WORDS] + verb)]];
+  return [
+    [
+      bold(fmtNum(n)),
+      text(' από '),
+      bold(fmtNum(a.shown.of)),
+      text(' ' + PASS_WORDS[def.row.by as keyof typeof PASS_WORDS] + verb),
+    ],
+  ];
 }
 
 /** At most three sentences about the table; none when no fixed form applies. */

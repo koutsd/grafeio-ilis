@@ -19,7 +19,11 @@ export function StepBack() {
   return (
     <div className="hkwiz__step">
       <BackTab compact />
-      <Switch checked={hkOn(state.settings, 'prov')} onChange={(on) => sec.toggle('prov', on)} label="Προβλέπονται από τη σύνθεση">
+      <Switch
+        checked={hkOn(state.settings, 'prov')}
+        onChange={(on) => sec.toggle('prov', on)}
+        label="Προβλέπονται από τη σύνθεση"
+      >
         Προβλέπονται από τη σύνθεση (αριθμός ανά βαθμό)
       </Switch>
       {hkOn(state.settings, 'prov') && <ProvPanel sec={sec} />}

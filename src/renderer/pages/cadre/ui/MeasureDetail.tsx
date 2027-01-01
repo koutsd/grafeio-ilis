@@ -40,7 +40,10 @@ function MemberRow({
   names,
   onEdit,
   onTake,
-}: { m: MeasureMember; p?: Cadre; partner?: Cadre; today: ISODate; names: SvcNames } & Pick<MeasureDetailProps, 'onEdit' | 'onTake'>) {
+}: { m: MeasureMember; p?: Cadre; partner?: Cadre; today: ISODate; names: SvcNames } & Pick<
+  MeasureDetailProps,
+  'onEdit' | 'onTake'
+>) {
   const t = memberText(m, today, names);
   return (
     <tr className={'meas__row meas__row--' + m.state}>

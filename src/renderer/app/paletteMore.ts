@@ -124,12 +124,10 @@ function settingsActions<A>(to: To<A>, writes: (a: A) => A): A[] {
       ),
     ),
     writes(
-      to(
-        'Παραμεθόριος (ΤΑΠ)',
-        'ΠΑΡΑΜΕΘΟΡΙΟΣ ΤΑΠ ΤΙΜΗΤΙΚΗ ΑΔΕΙΑ ΠΑΡΑΜΕΘΟΡΙΟΥ ΘΗΤΕΙΑ 8 ΜΗΝΕΣ ΜΟΝΑΔΑ',
-        'templates',
-        { tab: 'unit', card: 'st-border' },
-      ),
+      to('Παραμεθόριος (ΤΑΠ)', 'ΠΑΡΑΜΕΘΟΡΙΟΣ ΤΑΠ ΤΙΜΗΤΙΚΗ ΑΔΕΙΑ ΠΑΡΑΜΕΘΟΡΙΟΥ ΘΗΤΕΙΑ 8 ΜΗΝΕΣ ΜΟΝΑΔΑ', 'templates', {
+        tab: 'unit',
+        card: 'st-border',
+      }),
     ),
     writes(
       to(

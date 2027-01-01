@@ -73,10 +73,7 @@ function SetField(p: { auto: string; value: LeaveDraft['set']; onChange: (v: Lea
 export function LeaveFieldsDialog({ p, onClose }: { p: Person; onClose: () => void }) {
   const { state, run } = useStore();
   const [d, setD] = useState<LeaveDraft>(() =>
-    leaveDraft(
-      p,
-      [...Object.keys(rulesOf(state.settings)), ...Object.values(AWAY_BEFORE)],
-    ),
+    leaveDraft(p, [...Object.keys(rulesOf(state.settings)), ...Object.values(AWAY_BEFORE)]),
   );
   const set = d.set || autoLeaveSet(p, state.settings.lists);
   // a ready kind of the ΚΥΑ has no box until he has a number for it: ten empty boxes help nobody

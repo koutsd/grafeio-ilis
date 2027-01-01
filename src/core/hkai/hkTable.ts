@@ -122,8 +122,12 @@ function planOf(
   return { cols: parts.map((p) => p.col), heads: [label, ...parts.map((p) => p.head)], bands, gone };
 }
 
-const leafOf = (label: string, people: HkWho[], names: string[] = [], optional = false): Leaf =>
-  ({ label, people, names, ...(optional ? { optional: true as const } : {}) });
+const leafOf = (label: string, people: HkWho[], names: string[] = [], optional = false): Leaf => ({
+  label,
+  people,
+  names,
+  ...(optional ? { optional: true as const } : {}),
+});
 const hostedOf = (s: AppState, who: HkWho[]): string[] => {
   const used = new Set(who.flatMap((w) => (w.g ? [w.g] : [])));
   return (guestsOn(s.settings) || []).map(guestRowKey).filter((k) => used.has(k));
@@ -283,12 +287,7 @@ interface Item {
   from?: Leaf[];
 }
 /** The rows in paper order: with rank rows the three sums after the officers, the NCOs and the other ranks; then the grand total. */
-function itemsOf(
-  def: HkTableDef,
-  rowsOf: HkRows,
-  leaves: Leaf[],
-  size: (l: Leaf) => number,
-): Item[] {
+function itemsOf(def: HkTableDef, rowsOf: HkRows, leaves: Leaf[], size: (l: Leaf) => number): Item[] {
   const shown = (ls: Leaf[]): Leaf[] =>
     ls.filter((l) => (l.optional ? l.people.length > 0 : !(def.rows.hideEmpty && size(l) === 0)));
   const items: Item[] = [];

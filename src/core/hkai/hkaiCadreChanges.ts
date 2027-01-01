@@ -108,4 +108,8 @@ export const hkaiCadrePunLines = (s: AppState, d: ISODate, keep: (c: Cadre) => b
  * @see test/cadre-pun.test.ts
  */
 export const hkPunLines = (s: AppState, d: ISODate): Line[] =>
-  hkaiPunLines(s, d, cadrePunBare(s, d, () => true, true));
+  hkaiPunLines(
+    s,
+    d,
+    cadrePunBare(s, d, () => true, true),
+  );

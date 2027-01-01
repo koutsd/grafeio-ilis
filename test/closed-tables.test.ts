@@ -2,14 +2,7 @@
 // «Αναλύσεις» with closed functions («Ρυθμίσεις › Λειτουργίες», step 4, part B): their views, columns and words do not
 // show, and a saved view keeps what is closed. Every panel of the page: closed-tables-walk.test.ts.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-  catalogueOf,
-  runTable,
-  THINGS,
-  thingCols,
-  type TableDef,
-  type ThingKey,
-} from '../src/core/tableview';
+import { catalogueOf, runTable, THINGS, thingCols, type TableDef, type ThingKey } from '../src/core/tableview';
 import { colFn, defShown, viewShown, withClosed } from '../src/renderer/pages/tableview';
 import { skipKinds } from '../src/renderer/pages/tableview/model/shownCols';
 import { colWords } from '../src/renderer/pages/tableview/model/shownWords';

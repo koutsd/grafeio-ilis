@@ -40,7 +40,15 @@ interface Part {
  * The leave cut by leave year: one part (`year` null) for a rule over his whole service; a leave over New Year gives two. A year that
  * does not hold `today` is judged with its whole right.
  */
-function partsOf(s: Core, p: Person, key: string, days: [ISODate, ISODate], today: ISODate, skipId?: string, free = 0): Part[] {
+function partsOf(
+  s: Core,
+  p: Person,
+  key: string,
+  days: [ISODate, ISODate],
+  today: ISODate,
+  skipId?: string,
+  free = 0,
+): Part[] {
   const [from, to] = days;
   const out: Part[] = [];
   for (let day = from; ; ) {
@@ -99,7 +107,9 @@ function eachLines(s: Core, p: Person, rule: FullRule, days: [ISODate, ISODate],
   if (least !== null && n < least) out.push(head + ', τουλάχιστον ' + least + ' μέρες κάθε φορά. Εδώ είναι ' + n + '.');
   const nth = times === null ? 0 : taken();
   if (times !== null && nth > times)
-    out.push(head + ', ως ' + (times === 1 ? '1 φορά' : times + ' φορές') + ' στη θητεία. Με αυτή γίνονται ' + nth + '.');
+    out.push(
+      head + ', ως ' + (times === 1 ? '1 φορά' : times + ' φορές') + ' στη θητεία. Με αυτή γίνονται ' + nth + '.',
+    );
   return out;
 }
 
@@ -145,7 +155,9 @@ export function leaveCheck(
   const limits: { text: string; over: number }[] = [];
   const group = groupOf(s.settings, key, leaveSetOf(p, s.settings.lists));
   // the days he took of the other kinds of the group: with none, «Το πολύ» of the kind says the same in fewer words
-  const others = group ? group.keys.filter((k) => k !== key).reduce((sum, k) => sum + usedDays(s, p, k, today, skipId), 0) : 0;
+  const others = group
+    ? group.keys.filter((k) => k !== key).reduce((sum, k) => sum + usedDays(s, p, k, today, skipId), 0)
+    : 0;
   const plain = !others && group?.max === rule.max;
   const groupOver = group && !plain ? others + usedDays(s, p, key, today, skipId) + n - group.max : 0;
   const top = group && groupOver > 0 && group.max === rule.max ? null : rule.max;

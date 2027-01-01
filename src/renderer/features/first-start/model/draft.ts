@@ -105,7 +105,11 @@ export function draftOf(settings: Settings, level: OrgLevel, tier?: number): Fir
 }
 
 /** The kind and the three lines and title that come with it («4η ΙΛΗ» → «4ος ΛΟΧΟΣ»), as the card «Μονάδα και έντυπα» shows them. */
-export const withKind = (d: FirstDraft, kind: UnitKind): FirstDraft => ({ ...d, kind, ...unitSettingsFor(d, kind, d.kind) });
+export const withKind = (d: FirstDraft, kind: UnitKind): FirstDraft => ({
+  ...d,
+  kind,
+  ...unitSettingsFor(d, kind, d.kind),
+});
 
 /**
  * Why «Επόμενο» is closed on a step, or `null`.

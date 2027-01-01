@@ -47,7 +47,9 @@ export function markerOf(cells: readonly (string | null)[][]): 'carrier' | 'form
 }
 
 /** The bytes of the package in the rows of the hidden sheet, or the Greek reason. */
-export function carrierBytes(cells: readonly (string | null)[][]): { ok: true; bytes: Buffer } | { ok: false; error: string } {
+export function carrierBytes(
+  cells: readonly (string | null)[][],
+): { ok: true; bytes: Buffer } | { ok: false; error: string } {
   const c = readCarrier(cells);
   if (!c.ok) return c;
   const raw = Buffer.from(c.b64, 'base64');

@@ -41,9 +41,7 @@ export const headForms = (d: FirstDraft): SigForm[] =>
 
 /** The part `head` of the command `firstSetup`, or `undefined` when no own header was made. */
 export const headCmd = (d: FirstDraft): FirstHeadCmd | undefined =>
-  headMade(d)
-    ? { name: OWN_HEAD_NAME, z: cloneZones(d.headZ), forms: headForms(d) }
-    : undefined;
+  headMade(d) ? { name: OWN_HEAD_NAME, z: cloneZones(d.headZ), forms: headForms(d) } : undefined;
 
 /** The draft as a header the designer parts can draw (`id` is never saved: the command makes the real one). */
 export const designHead = (d: FirstDraft): DocHead => ({ id: 'draft', name: OWN_HEAD_NAME, z: d.headZ });

@@ -178,7 +178,8 @@ export function goneText(s: AppState, def: TableDef, names?: Record<string, stri
     names,
   );
   const shares = lostPct(s, def).map(
-    ([id, base]) => 'Το ποσοστό της «' + (colOf(s, def, id)?.name ?? id) + '» δεν βγαίνει: λείπει η ' + quoted(names, [base]),
+    ([id, base]) =>
+      'Το ποσοστό της «' + (colOf(s, def, id)?.name ?? id) + '» δεν βγαίνει: λείπει η ' + quoted(names, [base]),
   );
   return [plain, ...own.map((id) => ownGone(s, def, id, names)), ...shares].filter(Boolean).join('. ');
 }

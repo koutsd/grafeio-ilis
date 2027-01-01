@@ -31,10 +31,7 @@ export function useViews() {
   const deskNames = useMemo(() => Object.fromEntries((org ? desksOf(org) : []).map((d) => [d.id, d.name])), [org]);
   const mine = (own ? (fresh ?? own.state.tableViews) : state.tableViews) ?? NONE;
   const copy = (office && state.tableViews) || NONE;
-  const every = useMemo(
-    () => listViews({ own: mine, copy, desk, deskNames }),
-    [mine, copy, desk, deskNames],
-  );
+  const every = useMemo(() => listViews({ own: mine, copy, desk, deskNames }), [mine, copy, desk, deskNames]);
   const list = useMemo(() => shownViews(every, state), [every, state]);
   /** The own views after the command, or null when it was refused (a toast says why). */
   const send = async (cmd: ViewCmd): Promise<SavedView[] | null> => {

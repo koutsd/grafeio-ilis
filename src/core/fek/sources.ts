@@ -8,7 +8,17 @@
 // Covering test: test/fek-registry.test.ts.
 
 /** The keys of the sources. */
-export type FekSourceId = 'law5265' | 'kya2016' | 'ranksPerm' | 'ranksEpop' | 'pd130' | 'law5195' | 'kya3267' | 'ya6388' | 'pd48' | 'law2287';
+export type FekSourceId =
+  | 'law5265'
+  | 'kya2016'
+  | 'ranksPerm'
+  | 'ranksEpop'
+  | 'pd130'
+  | 'law5195'
+  | 'kya3267'
+  | 'ya6388'
+  | 'pd48'
+  | 'law2287';
 
 /** One gazette: `name` = the issue («Β΄ 2808/2016»), `law` = what it publishes, `what` = one short Greek line. */
 export interface FekSource {

@@ -32,7 +32,11 @@ export function PoolLine({ parts }: { parts: readonly PoolLinePart[] }) {
           {i > 0 && ' · '}
           <span
             className={cx('pool__src', x.late && 'is-late')}
-            data-tip={x.late ? 'παλιά στοιχεία: ' + articleOf(kind.gender) + ' ' + kind.one + ' δεν έστειλε πρόσφατα' : undefined}
+            data-tip={
+              x.late
+                ? 'παλιά στοιχεία: ' + articleOf(kind.gender) + ' ' + kind.one + ' δεν έστειλε πρόσφατα'
+                : undefined
+            }
           >
             {x.late && <span aria-hidden="true">⚠ </span>}
             {x.text}

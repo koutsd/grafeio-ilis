@@ -166,7 +166,9 @@ async function makeForm(name, n = 7) {
 }
 async function allRows(o) {
   await wait(600);
-  return o.page.$$eval('.officetable__table tr', (rs) => rs.map((r) => [...r.children].map((x) => x.textContent.trim())));
+  return o.page.$$eval('.officetable__table tr', (rs) =>
+    rs.map((r) => [...r.children].map((x) => x.textContent.trim())),
+  );
 }
 const heads = (o) => o.page.$$eval('.officetable__table thead th', (e) => e.map((x) => x.textContent.trim()));
 const numsOf = (hs, r) =>

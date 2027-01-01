@@ -82,7 +82,12 @@ export function readListRows(rows: unknown, _today: ISODate): ListRead {
     const nm = [upper(last), upper(first)].filter(Boolean);
     if (state === 'u')
       all.push(
-        'Γραμμή ' + (i + LIST_FIRST_ROW) + (nm.length ? ' (' + nm.join(' ') + ')' : '') + ': η κατάσταση «' + text(c[4]) + '» δεν είναι γνωστή. Μπήκε χωρίς κατάσταση.',
+        'Γραμμή ' +
+          (i + LIST_FIRST_ROW) +
+          (nm.length ? ' (' + nm.join(' ') + ')' : '') +
+          ': η κατάσταση «' +
+          text(c[4]) +
+          '» δεν είναι γνωστή. Μπήκε χωρίς κατάσταση.',
       );
     const key = asmKey(asm);
     if (found.has(key)) all.push(label + 'το ΑΣΜ ' + asm + ' υπάρχει δύο φορές, μένει η τελευταία γραμμή.');
@@ -104,14 +109,16 @@ export function listCheck(list: readonly ListRow[], row: OfficeRow | null | unde
   const d = dmy(day);
   const day2 = (m: number) => 'ενώ στις ' + d + ' είναι ' + m + '.';
   const pairs: [string, number, string][] = [
-    [plural(list.length, 'στρατιώτη', 'στρατιώτες'), list.length, 'ενώ η δύναμη στις ' + d + ' είναι ' + row.total + '.'],
+    [
+      plural(list.length, 'στρατιώτη', 'στρατιώτες'),
+      list.length,
+      'ενώ η δύναμη στις ' + d + ' είναι ' + row.total + '.',
+    ],
     [plural(count(list, 'a'), 'απόντα', 'απόντες'), count(list, 'a'), day2(row.apo)],
     [plural(count(list, 'k'), 'κωλυόμενο', 'κωλυόμενους'), count(list, 'k'), day2(row.kol)],
   ];
   const wanted = [row.total, row.apo, row.kol];
-  return pairs
-    .filter(([, n], i) => n !== wanted[i])
-    .map(([w, n, tail]) => 'Η λίστα έχει ' + n + ' ' + w + ', ' + tail);
+  return pairs.filter(([, n], i) => n !== wanted[i]).map(([w, n, tail]) => 'Η λίστα έχει ' + n + ' ' + w + ', ' + tail);
 }
 
 // Accusative: 1 takes the singular, any other number (also 0) the plural.

@@ -1,14 +1,7 @@
 // «Αναλύσεις», the filters of a table: a definition without them, `readDef`, the ops, «ή»/«και», `day`, `then`, the
 // facts that are also groups and their choices.
 import { beforeAll, describe, expect, it } from 'vitest';
-import {
-  optionsOf,
-  readDef,
-  runTable,
-  type Cond,
-  type TableAnswer,
-  type TableDef,
-} from '../src/core/tableview';
+import { optionsOf, readDef, runTable, type Cond, type TableAnswer, type TableDef } from '../src/core/tableview';
 import { roomName } from '../src/core/model/roomNames';
 import type { AppState } from '../src/shared/domain';
 import { TODAY, WHEN, world } from './support/tableview-world';

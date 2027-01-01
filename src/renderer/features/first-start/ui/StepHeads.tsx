@@ -19,12 +19,7 @@ export function StepHeads({ m }: { m: WizardModel }) {
   return (
     <div className="fs-step">
       <div className="fs-tiles fs-tiles--2">
-        <Tile
-          title="Όπως σήμερα"
-          help="3 γραμμές πάνω αριστερά"
-          on={!own}
-          onPick={() => m.set({ heads: 'today' })}
-        />
+        <Tile title="Όπως σήμερα" help="3 γραμμές πάνω αριστερά" on={!own} onPick={() => m.set({ heads: 'today' })} />
         <Tile
           title="Δική μου επικεφαλίδα"
           help="Κείμενο, εικόνα, τόπος"
@@ -32,9 +27,7 @@ export function StepHeads({ m }: { m: WizardModel }) {
           onPick={() => m.set({ heads: 'own' })}
         />
       </div>
-      {!own && (
-        <p className="fs-note">Τα χαρτιά βγαίνουν με τις 3 γραμμές της μονάδας πάνω αριστερά, όπως πάντα.</p>
-      )}
+      {!own && <p className="fs-note">Τα χαρτιά βγαίνουν με τις 3 γραμμές της μονάδας πάνω αριστερά, όπως πάντα.</p>}
       <div className={own ? 'fs-heads' : undefined}>
         {own && <HeadOwn m={m} edit={edit} />}
         <HeadLive d={m.d} mark={own ? edit.pick : null} />

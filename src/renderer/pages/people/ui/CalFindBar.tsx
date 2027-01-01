@@ -34,7 +34,11 @@ export function CalFindBar({ F, units, unit, onUnit }: CalFindBarProps) {
   const unitShown = useShownUnit();
   const stateWord = (st: string) => STATE_WORDS.find((x) => x[0] === st)?.[1] ?? '';
   const chips: FindChip[] = [
-    find.room && { key: 'room', text: 'Θάλαμος: ' + roomName(F.settings, Number(find.room)), onClear: () => set({ room: '' }) },
+    find.room && {
+      key: 'room',
+      text: 'Θάλαμος: ' + roomName(F.settings, Number(find.room)),
+      onClear: () => set({ room: '' }),
+    },
     find.rank && { key: 'rank', text: 'Βαθμός: ' + find.rank, onClear: () => set({ rank: '' }) },
     find.st && { key: 'st', text: 'Κατάσταση: ' + stateWord(find.st), onClear: () => set({ st: '' }) },
   ].filter((c): c is FindChip => !!c);
@@ -52,7 +56,10 @@ export function CalFindBar({ F, units, unit, onUnit }: CalFindBarProps) {
                 id: 'unit',
                 label: 'Ουλαμός',
                 value: unit,
-                options: [...units.map((u) => ({ value: u.id, label: u.label })), { value: 'all', label: unitShown.all }],
+                options: [
+                  ...units.map((u) => ({ value: u.id, label: u.label })),
+                  { value: 'all', label: unitShown.all },
+                ],
                 onChange: onUnit,
               },
             ]
@@ -79,7 +86,10 @@ export function CalFindBar({ F, units, unit, onUnit }: CalFindBarProps) {
           id: 'st',
           label: 'Κατάσταση στις ' + dm(refDate),
           value: find.st,
-          options: (words ?? STATE_WORDS).map(([value, label]) => ({ value, label: label + ' (' + (counts[value] ?? 0) + ')' })),
+          options: (words ?? STATE_WORDS).map(([value, label]) => ({
+            value,
+            label: label + ' (' + (counts[value] ?? 0) + ')',
+          })),
           onChange: (st: string) => set({ st: st as CalFind['st'] }),
         },
       ]}

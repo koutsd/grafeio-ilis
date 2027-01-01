@@ -100,7 +100,8 @@ function yearRight(e: { days: number; grow?: 'first' | 'every' }, p: Person, yea
   const inYear = !!start && start >= year.from && start <= year.to;
   if (!e.grow || !start || (e.grow === 'first' && !inYear)) return { total: e.days, now: e.days };
   const from = inYear ? start : year.from;
-  const earned = (until: ISODate) => Math.min(e.days, Math.floor((e.days / 6) * Math.floor(fullMonths(from, until) / 2)));
+  const earned = (until: ISODate) =>
+    Math.min(e.days, Math.floor((e.days / 6) * Math.floor(fullMonths(from, until) / 2)));
   return { total: earned(year.to), now: earned(today < year.to ? today : year.to) };
 }
 
@@ -131,7 +132,12 @@ export const commonLimit = (s: Core, p: Pick<Person, 'serve'> & Who): number | n
   leaveSetOf(p, s.settings.lists) === 'con' ? commonPerMonth(s.settings) * serveMonths(p) : null;
 
 /** Days taken of every kind that counts in the common limit (`leaveBefore` included; `skipId` as in `usedDays`). */
-export function commonUsed(s: Core, p: Pick<Person, 'id' | 'leaveBefore'> & Who, today?: ISODate, skipId?: string): number {
+export function commonUsed(
+  s: Core,
+  p: Pick<Person, 'id' | 'leaveBefore'> & Who,
+  today?: ISODate,
+  skipId?: string,
+): number {
   return Object.values(rulesOf(s.settings, leaveSetOf(p, s.settings.lists)))
     .filter((r) => r.inLimit)
     .reduce((n, r) => n + usedDays(s, p, r.key, today, skipId), 0);

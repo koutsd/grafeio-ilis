@@ -39,8 +39,7 @@ function moveRow(x: MoveItem, p: Person, open: (b: Back) => void, openPerson: (p
         <button type="button" className="linkish who" onClick={() => openPerson(x.pid)}>
           <RkName p={p} />
         </button>
-        <OfficeTag sub={p.sub} />{' '}
-        <b>{x.word}</b>
+        <OfficeTag sub={p.sub} /> <b>{x.word}</b>
         {x.detail ? ' · ' + x.detail : ''} <small>{span(x)}</small>
       </div>
       {(x.back || (x.fix && st)) && (

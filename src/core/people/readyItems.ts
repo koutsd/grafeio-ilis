@@ -65,15 +65,7 @@ export const READY_LEAVES: readonly ReadyLeave[] = [
 ];
 
 /** The rule a ready cadre leave kind follows (core/cadre/leaveRules.ts). */
-export type ReadyCadreRule =
-  | 'move'
-  | 'marriage'
-  | 'birth'
-  | 'death'
-  | 'blood'
-  | 'study'
-  | 'school'
-  | 'sick';
+export type ReadyCadreRule = 'move' | 'marriage' | 'birth' | 'death' | 'blood' | 'study' | 'school' | 'sick';
 
 /** A ready cadre leave kind: the list item (ΗΚΑΙ column «Ειδικές»), its code of the leave plan and its rule. */
 export interface ReadyCadreLeave {

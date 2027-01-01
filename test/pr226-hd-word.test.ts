@@ -14,14 +14,7 @@ import {
   type HdDoc,
 } from '../src/shared/hd';
 import { hdBook } from '../src/main/excel';
-import {
-  builtinTemplate,
-  checkTemplate,
-  fillDocx,
-  noWordsText,
-  splitWords,
-  templateWords,
-} from '../src/main/hdDocx';
+import { builtinTemplate, checkTemplate, fillDocx, noWordsText, splitWords, templateWords } from '../src/main/hdDocx';
 import { makeHdDocx } from '../src/main/hdDocxHead';
 import { hdActions } from '../src/renderer/widgets/hd/model/hdActions';
 import { focusFirstMissing, folderTail, fromWords, missingWord } from '../src/renderer/widgets/hd/model/view';

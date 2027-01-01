@@ -336,7 +336,16 @@ describe('the own office in the total', () => {
       ['u', n],
       ['a', alone(0, byOffice).rows[0].cells[0]],
     ]);
-    const periods: TableDef = { ...days, cmp: { by: 'period', list: [{ k: 'back', n: 0 }, { k: 'back', n: 1 }] } };
+    const periods: TableDef = {
+      ...days,
+      cmp: {
+        by: 'period',
+        list: [
+          { k: 'back', n: 0 },
+          { k: 'back', n: 1 },
+        ],
+      },
+    };
     const [p, q] = [await ask(periods), await ask(periods, env)];
     expect(p.rows[0].cells[0]).not.toEqual(q.rows[0].cells[0]);
   });

@@ -99,7 +99,8 @@ export function readExt(json: unknown): ExtPayload | undefined {
   return { from, to, rows };
 }
 
-const keyOf = (r: ExtSeat): string => [r.d, r.pid, r.kind, r.l, r.h ?? '', r.a ? 'a' : '', r.dy ? 'dy' : '', r.u ?? ''].join('|');
+const keyOf = (r: ExtSeat): string =>
+  [r.d, r.pid, r.kind, r.l, r.h ?? '', r.a ? 'a' : '', r.dy ? 'dy' : '', r.u ?? ''].join('|');
 const asRow = (d: ISODate, e: SeatlessDuty): ExtSeat => ({
   d,
   pid: e.pid,

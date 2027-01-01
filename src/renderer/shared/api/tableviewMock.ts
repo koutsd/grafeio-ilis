@@ -75,7 +75,9 @@ async function copies(state: AppState, scope: Scope): Promise<Copy[]> {
   const list = 'org' in read ? scopeList(read.org, scope) : [];
   const self = 'org' in read && scope === 'ALL' ? selfOffice(read.org, state) : null;
   // in the total the own office is one more, first, read from the page state
-  const mine: Copy[] = self ? [{ id: self.id, name: self.name, plain: self.name, office: self, state, self: true }] : [];
+  const mine: Copy[] = self
+    ? [{ id: self.id, name: self.name, plain: self.name, office: self, state, self: true }]
+    : [];
   const below = list.flatMap((c) => {
     const r = mockMirror(state, c.id);
     if (!r.ok) return [];

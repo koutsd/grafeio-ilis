@@ -101,7 +101,9 @@ export const endWhen = (on: ISODate, at: string): string => dow(on) + ' ' + dmy(
 const seatsLine = (n: number, from: ISODate): EndLine => ({
   key: 'seats',
   label: 'Θέσεις',
-  value: n ? 'Αδειάζουν ' + n + ' θέσεις από ' + dm(from) + '. «Συμπλήρωσε τον μήνα…» μετά.' : 'Δεν αδειάζει καμία θέση',
+  value: n
+    ? 'Αδειάζουν ' + n + ' θέσεις από ' + dm(from) + '. «Συμπλήρωσε τον μήνα…» μετά.'
+    : 'Δεν αδειάζει καμία θέση',
   step: 2,
 });
 

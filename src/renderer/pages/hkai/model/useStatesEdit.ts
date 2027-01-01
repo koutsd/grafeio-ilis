@@ -46,8 +46,7 @@ export function useStatesEdit(): StatesEdit {
       if (!plan) return false;
       return !!(await run({ t: 'setSettings', settings: { lists: plan.lists }, text: plan.text }, false));
     },
-    reset: async (plan) =>
-      !!(await run({ t: 'setSettings', settings: { lists: plan.lists }, text: plan.text }, false)),
+    reset: async (plan) => !!(await run({ t: 'setSettings', settings: { lists: plan.lists }, text: plan.text }, false)),
     rename: (key, name, short) =>
       saveCols(
         own().map((x) => (x.key === key ? { ...x, name: name.trim(), short: short.trim() } : x)),

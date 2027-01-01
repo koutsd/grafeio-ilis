@@ -48,7 +48,11 @@ describe('bars', () => {
     const values = barsOf(c).map((b) => b.value!);
     expect(values).toEqual([...values].sort((x, y) => y - x));
     const at = grid.cols.findIndex((x) => x.id === 'pd.per');
-    expect(barsOf(c).map((b) => b.text).sort()).toEqual(grid.rows.map((r) => r.cells[at].text).sort());
+    expect(
+      barsOf(c)
+        .map((b) => b.text)
+        .sort(),
+    ).toEqual(grid.rows.map((r) => r.cells[at].text).sort());
   });
   it('the mean of a ratio column is the «Σύνολο» of the table, of a count the mean of the rows', () => {
     const def = view('month-duty-rooms').def;

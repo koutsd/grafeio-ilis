@@ -48,7 +48,10 @@ if (!REAL) {
     logLevel: 'warning',
   });
   const { benchState, savedSamples } = require(path.resolve('dist/bench-state.cjs'));
-  fs.writeFileSync('dist/bench-ui/state.json', JSON.stringify({ ...benchState({ n: 180, days: 120, end: END, full: true }), tableViews: savedSamples() })); // case «πλήρη δεδομένα»
+  fs.writeFileSync(
+    'dist/bench-ui/state.json',
+    JSON.stringify({ ...benchState({ n: 180, days: 120, end: END, full: true }), tableViews: savedSamples() }),
+  ); // case «πλήρη δεδομένα»
   srv = await preview(cfg);
   url = srv.resolvedUrls.local[0];
 }

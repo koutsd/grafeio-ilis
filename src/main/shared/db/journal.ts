@@ -124,7 +124,12 @@ export class Changes {
     for (const key of settingsKeysChanged(before, after)) {
       if (SETTINGS_DESK[key] === 'local') continue;
       const v = was[key];
-      this.rows.push({ area: 'settings', tbl: 'kv', key: `settings|${key}`, data: v === undefined ? null : JSON.stringify(v) });
+      this.rows.push({
+        area: 'settings',
+        tbl: 'kv',
+        key: `settings|${key}`,
+        data: v === undefined ? null : JSON.stringify(v),
+      });
     }
   }
 }
@@ -260,7 +265,10 @@ export function journalSet(db: Database, was: JournalCtx, ctx: JournalCtx, info:
  * What a sender needs to choose and make a package (L2.6): the head, and the rows above `ack.n` when `ack` is of this
  * base (else null: only a full package can be sent).
  */
-export function journalRead(db: Database, ack?: { base: string; n: number }): { head: JournalHead; rows: JournalRow[] | null } {
+export function journalRead(
+  db: Database,
+  ack?: { base: string; n: number },
+): { head: JournalHead; rows: JournalRow[] | null } {
   const head = journalHead(db);
   return { head, rows: ack && ack.base === head.base ? journalSince(db, ack.n) : null };
 }

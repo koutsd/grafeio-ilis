@@ -114,15 +114,7 @@ export function MemberMeasureDialog(props: MemberMeasureDialogProps) {
         </div>
       )}
       {f.from && <DateRow id="mm-from" label="Από" value={d.from} on={(v) => set('from', v)} />}
-      {f.to && (
-        <DateRow
-          id="mm-to"
-          label="Έως"
-          value={d.to}
-          on={(v) => set('to', v)}
-          help={endHelp}
-        />
-      )}
+      {f.to && <DateRow id="mm-to" label="Έως" value={d.to} on={(v) => set('to', v)} help={endHelp} />}
       {f.services && (
         <div className="field">
           <span className="field__label">Μόνο στις υπηρεσίες</span>

@@ -105,28 +105,29 @@ const ofStatus = (c: DayCtx, type: 'LEAVE' | 'APS', test: (kind: string | undefi
   );
 
 const leaveFamily = (st: Settings): ColDef[] =>
-  once(listOf(st.lists, 'leaveKinds', { border: !!st.border }), (name) => leaveKeyOf({ type: 'LEAVE', kind: name })!).map(
-    (name) => {
-      const key = leaveKeyOf({ type: 'LEAVE', kind: name })!;
-      return {
-        ...daySet(
-          {
-            id: 'lk:' + key,
-            name,
-            pctName: 'Ποσοστό σε άδεια «' + name + '»',
-            section: 'Άδειες',
-            means: 'Όσοι είναι τη μέρα σε άδεια «' + name + '»',
-            how: 'Η άδεια αυτού του είδους που καλύπτει τη μέρα',
-            page: PAGE.leave,
-            clock: true,
-            family: fam('leave', 'Μία στήλη για κάθε είδος άδειας'),
-          },
-          (c) => ofStatus(c, 'LEAVE', (kind) => leaveKeyOf({ type: 'LEAVE', kind }) === key),
-        ),
-        reason: statusReason((x) => x.type === 'LEAVE'),
-      };
-    },
-  );
+  once(
+    listOf(st.lists, 'leaveKinds', { border: !!st.border }),
+    (name) => leaveKeyOf({ type: 'LEAVE', kind: name })!,
+  ).map((name) => {
+    const key = leaveKeyOf({ type: 'LEAVE', kind: name })!;
+    return {
+      ...daySet(
+        {
+          id: 'lk:' + key,
+          name,
+          pctName: 'Ποσοστό σε άδεια «' + name + '»',
+          section: 'Άδειες',
+          means: 'Όσοι είναι τη μέρα σε άδεια «' + name + '»',
+          how: 'Η άδεια αυτού του είδους που καλύπτει τη μέρα',
+          page: PAGE.leave,
+          clock: true,
+          family: fam('leave', 'Μία στήλη για κάθε είδος άδειας'),
+        },
+        (c) => ofStatus(c, 'LEAVE', (kind) => leaveKeyOf({ type: 'LEAVE', kind }) === key),
+      ),
+      reason: statusReason((x) => x.type === 'LEAVE'),
+    };
+  });
 
 const moveFamily = (st: Settings): ColDef[] =>
   once(

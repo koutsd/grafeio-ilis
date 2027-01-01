@@ -210,4 +210,3 @@ export function measureEnds(state: AppState, today: ISODate, last: ISODate): End
     }),
   );
 }
-

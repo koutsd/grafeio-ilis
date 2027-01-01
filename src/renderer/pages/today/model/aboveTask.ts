@@ -14,7 +14,11 @@ import type { TodayTask } from './view';
 
 /** The words of the job for `n` men. */
 export const aboveTitle = (n: number, parent?: Tiered, far = false): string =>
-  'Αύριο ' + n + (n === 1 ? ' άτομο' : ' άτομα') + ' σε υπηρεσίες ' + (far ? 'γραφείων πάνω από εσένα' : tierRow(parent ?? 40).gen);
+  'Αύριο ' +
+  n +
+  (n === 1 ? ' άτομο' : ' άτομα') +
+  ' σε υπηρεσίες ' +
+  (far ? 'γραφείων πάνω από εσένα' : tierRow(parent ?? 40).gen);
 
 /** The job, or none when tomorrow has no such man or the screen Υπηρεσίες is hidden. */
 export function aboveTask(state: AppState, tomorrow: ISODate, nav: Nav, parent?: Tiered): TodayTask[] {
