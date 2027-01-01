@@ -5,14 +5,21 @@
 //   list with nothing of the own office to do, and no jobs on «<office> · όλο».
 // Does NOT: test the job makers (screens-main, levels-screens) or the package (levels-relay).
 // Covering: pages/today/ui/OwnJobs.tsx, app/OwnToday.tsx, app/ScreenSlot.tsx.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OrgFile } from '../src/core/org';
 import { type Opened, openApp } from './support/higher-office';
 
 let app: Opened | null = null;
+// An ordinary Wednesday: on a Friday or a holiday «Σήμερα» also asks for the exit papers, so the list would follow the
+// day the test runs.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 16, 10, 0));
+});
 afterEach(() => {
   app?.close();
   app = null;
+  vi.useRealTimers();
 });
 
 const withParent = (o: OrgFile): OrgFile => ({
