@@ -570,6 +570,7 @@ src/renderer/    app/ (Root, Shell, routes, shortcuts, styles/index.css layer or
   duty rules, ΗΚΑΙ, ΦΡΟΥΡΑ, Έλεγχος, ΗΔ, Δυναμολόγιο. The command parts («Μένει» in `outs` with `auto`, `calMark` kind `STAY`, the saved exit
   before a `setBackFix`) are `core/commands/autoOutCmd.ts`; `deletePerson` drops his «Μένει» (`core/people/personDelete.ts`). The setting
   card is `renderer/pages/settings/ui/sections/AutoOutCard.tsx` (Ρυθμίσεις › Έξοδοι και ΗΚΑΙ, found by the search «αυτόματοι εξοδούχοι»).
+- «Οχήματα»: the user can widen the columns (`useColWidths`, id `vehicleLines`; `TypeSplit` prop `cols` = the grid on the box of the rows, a wider table scrolls sideways; «Αρχικά πλάτη στηλών» in «Περισσότερα» of `VehicleTop`). Test: `test/col-widths.test.ts`.
 - «Οχήματα» «Ανά τύπο» (PR 2.34, Michael Q13 = A, M-17; screen only, no paper change): the same frame `widgets/registry-kit` `TypeSplit` as the weapons (`SplitType.muted` = a kind with no vehicle).
   Kinds = the vehicle categories; groups of the shown kind, urgent first: «Προς επισκευή», «Ακινησία», «Συντήρηση σε ≤N μέρες» (`warnDays`, same rule as the strip), «Λοιπά οχήματα». Pure: `pages/vehicles/model/typeVehicles.ts`
   (`vehicleKinds`, `vehicleGroups`, `activeKind`, `drawnVehicles`), state `useTypeVehicles.ts` (`useVehicles().tv`; `cat` = the kind shown; first 25 rows of an open group). UI: `ui/VehicleRegister.tsx` + `VehicleLine.tsx`

@@ -67,6 +67,13 @@
   background: var(--card);
   overflow: hidden;
 }
+/* columns the user can widen: the rows scroll sideways when they need more than the pane */
+.tsplit__main--cols {
+  overflow-x: auto;
+}
+.tsplit__main--cols > * {
+  min-width: var(--tsplit-min);
+}
 .tsplit__ghead {
   display: flex;
   align-items: center;

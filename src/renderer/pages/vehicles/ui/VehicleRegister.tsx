@@ -7,12 +7,13 @@
 // Covering test: test/pr234-type-vehicles.test.ts, test/oximata-redesign.test.ts, test/screens-assets.test.ts.
 import { useCallback, useEffect, useMemo } from 'react';
 import type { AssetRow } from '../../../../core/assets/assets';
-import { Button } from '../../../shared/ui';
+import { colsStyle } from '../../../shared/lib/colWidths';
+import { Button, useColWidths } from '../../../shared/ui';
 import { TypeSplit, type SplitGroup, type SplitType } from '../../../widgets/registry-kit';
 import type { VehiclesModel } from '../model/useVehicles';
 import { groupNote, kindNote, type VehicleGroup } from '../model/typeVehicles';
 import { VehicleCard } from './VehicleCard';
-import { LINE_HEAD, VehicleLine } from './VehicleLine';
+import { LINE_GRID, LINE_KEYS, LINE_MIN_W, LineHead, VEHICLE_COLS, VehicleLine } from './VehicleLine';
 
 /** The text under an empty list. */
 function Empty({ m }: { m: VehiclesModel }) {
@@ -46,6 +47,7 @@ function KindHead({ m }: { m: VehiclesModel }) {
 /** The list. */
 export function VehicleRegister({ m }: { m: VehiclesModel }) {
   const { tv, state, today, cfg, sel, cur, setSel } = m;
+  const cw = useColWidths(VEHICLE_COLS, LINE_GRID, LINE_MIN_W, LINE_KEYS);
   const types: SplitType[] = useMemo(
     () => tv.kinds.map((k) => ({ key: k.key, title: k.title, note: kindNote(k), muted: k.total === 0 })),
     [tv.kinds],
@@ -72,7 +74,8 @@ export function VehicleRegister({ m }: { m: VehiclesModel }) {
       typeKey={tv.kind}
       onType={m.setCat}
       head={<KindHead m={m} />}
-      columns={LINE_HEAD}
+      columns={<LineHead cw={cw} />}
+      cols={{ style: colsStyle(cw.grid), min: cw.min }}
       groups={groups}
       rowKey={(r) => r.key}
       renderRow={(r) => (

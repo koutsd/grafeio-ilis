@@ -7,7 +7,7 @@
 // Owner layer: renderer/widgets/registry-kit. Why: PR 2.33 (Michael Q13 = A) gave «Μητρώο όπλων» this look; PR 2.34 gives
 //   «Οχήματα» the same one, so the frame is not tied to weapons.
 // Covering test: test/pr233-type-split.test.ts.
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { cx } from '../../../shared/lib/cx';
 
 /** One entry of the list at the left. */
@@ -46,6 +46,11 @@ export interface TypeSplitProps<R> {
   head?: ReactNode;
   /** The column titles, above the first group. */
   columns?: ReactNode;
+  /**
+   * The grid of the rows when the user can widen the columns: `style` goes on the box of the rows (`colsStyle`), `min` = the
+   * least width in px of a row; a wider table scrolls sideways. Missing = the rows keep their own grid.
+   */
+  cols?: { style: CSSProperties; min: number };
   groups: SplitGroup<R>[];
   rowKey: (r: R) => string;
   renderRow: (r: R, i: number) => ReactNode;
@@ -117,7 +122,10 @@ export function TypeSplit<R>(p: TypeSplitProps<R>) {
   return (
     <div className={cx('tsplit', p.panel && 'tsplit--panel')}>
       <TypeList types={p.types} typeKey={p.typeKey} onType={p.onType} label={p.typesLabel} />
-      <div className="tsplit__main">
+      <div
+        className={cx('tsplit__main', p.cols && 'tsplit__main--cols')}
+        style={p.cols && ({ ...p.cols.style, '--tsplit-min': `${p.cols.min}px` } as CSSProperties)}
+      >
         {p.head}
         {p.columns}
         {p.groups.map((g) => (

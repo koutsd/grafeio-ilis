@@ -5,13 +5,14 @@
 // Owner layer: renderer/pages/vehicles. Why: ported from main (screens/vehicles.ts VehiclesScreen, #383, Michael 24/11).
 // Covering test: test/oximata-redesign.test.ts.
 import { cx } from '../../../shared/lib/cx';
-import { Button, Icon } from '../../../shared/ui';
+import { Button, Icon, useColsReset } from '../../../shared/ui';
 import { HelpPop, MenuBtn, type MenuItem } from '../../../widgets/registry-kit';
 import { HK } from '../../../../shared/unit';
 import type { VehiclesModel } from '../model/useVehicles';
 import type { VehicleFilter } from '../model/view';
 import { useStore } from '../../../shared/model';
 import { fnShown } from '../../../shared/lib/functions';
+import { VEHICLE_COLS } from './VehicleLine';
 
 /** The explanation behind the «?». */
 function Help() {
@@ -47,6 +48,7 @@ const summary = (m: VehiclesModel): string =>
 /** The one-line head. */
 export function VehicleTop({ m }: { m: VehiclesModel }) {
   const { xl, exportXl } = m;
+  const [widths] = useColsReset(VEHICLE_COLS).rows;
   const printItems: MenuItem[] = [
     {
       label: 'Εκτύπωση (προεπισκόπηση)',
@@ -69,6 +71,12 @@ export function VehicleTop({ m }: { m: VehiclesModel }) {
       tip: 'Ρυθμίσεις › Μητρώο οπλισμού και υλικού',
     },
     { label: 'Καθάρισε αναζήτηση και φίλτρα', fn: m.clear },
+    {
+      label: widths.label,
+      fn: widths.onClick,
+      disabled: widths.disabled,
+      tip: widths.disabled ? widths.why : widths.tip,
+    },
   ];
   return (
     <div className="op__top">
