@@ -43,11 +43,24 @@ function lock(folder: string, pid: number) {
   fs.symlinkSync(`pc-${pid}`, file);
 }
 
+/**
+ * Waits until Linux shows the arguments of a new process: 'spawn' can come while `/proc/<pid>/cmdline` is still empty,
+ * and then `isOpen` rightly says «not open».
+ */
+async function argsShown(pid: number, arg: string) {
+  const end = Date.now() + 10000;
+  while (!fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes(arg)) {
+    if (Date.now() > end) throw new Error(`process ${pid} never showed ${arg}`);
+    await new Promise((done) => setTimeout(done, 5));
+  }
+}
+
 /** A live process that looks like the app of this office, with its lock. */
 async function open(folder: string) {
   const p = spawn(process.execPath, ['-e', 'setTimeout(()=>{}, 30000)', '--', `--office=${folder}`]);
   running.push(p);
   await new Promise((done) => p.once('spawn', done));
+  await argsShown(p.pid!, `--office=${folder}`);
   lock(folder, p.pid!);
 }
 
