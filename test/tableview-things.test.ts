@@ -68,9 +68,12 @@ describe('the numbers of the other screens', () => {
   });
 
   it('weapons out now equal weaponsOut', () => {
-    const a = run(thingDef('weapon', ['wpn.out']));
-    const info = weaponInfo(s, TODAY, '09:41');
-    const out = weaponsOut([...s.people, ...cadreSeats(s)], info).length;
+    // the Οπλοφύλακες are unarmed since the one list of services (rev 9): here the unit made them armed
+    const blocks = s.settings.blocks.map((b) => (b.id === 'op' ? { ...b, armed: true } : b));
+    const armed: AppState = { ...s, settings: { ...s.settings, blocks } };
+    const a = run(thingDef('weapon', ['wpn.out']), armed);
+    const info = weaponInfo(armed, TODAY, '09:41');
+    const out = weaponsOut([...armed.people, ...cadreSeats(armed)], info).length;
     expect(totalOf(a, 0)).toBe(out);
     expect(out).toBeGreaterThan(0);
     // another day has no «now»

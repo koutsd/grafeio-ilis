@@ -8,13 +8,13 @@
 import { memo, type ChangeEvent, type CSSProperties } from 'react';
 import { WeaponState } from '../../../features/weapon-move';
 import { rkShort } from '../../../entities/person';
+import { COLS } from '../../../shared/lib/colWidths';
 import { cx } from '../../../shared/lib/cx';
 import { Button } from '../../../shared/ui';
 import { fullName, type Person, type Settings, type Status } from '../../../../shared/domain';
 import { rankTxt } from '../../../../shared/ranks';
 import { siOf, siShort } from '../../../../shared/si';
 import { weaponKey, type WeaponInfo } from '../../../../shared/weapons';
-import { GRID } from '../model/layout';
 import type { SaveWeapons } from '../model/useWeaponSave';
 import type { WeaponField } from '../model/view';
 import { weaponNoteBadges } from './weaponNoteBadges';
@@ -66,7 +66,7 @@ export const WRow = memo(function WRow({
     // biome-ignore lint/a11y/useFocusableInteractive: frozen DOM, a div with role="row" as before
     <div
       className={cx('ptable__row', i % 2 === 1 && 'is-odd', info.moves.has(p.id) && 'is-wout')}
-      style={{ ...style, gridTemplateColumns: GRID, cursor: 'default' }}
+      style={{ ...style, gridTemplateColumns: COLS, cursor: 'default' }}
       role="row"
     >
       <span>

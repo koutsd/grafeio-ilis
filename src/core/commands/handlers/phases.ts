@@ -15,11 +15,12 @@ import { dm, dow } from '../../lib/dates';
 import type { BlockDef, PostDef } from '../../model/duty';
 import { shortName } from '../../model/person';
 import { codeKey } from '../../model/codes';
-import { blocksOf, everyBlock, phaseBase, phaseList, phaseName, withBlocks } from '../../model/settingsAccess';
+import { blocksOf, everyBlock, isShared, phaseBase, phaseList, phaseName, withBlocks } from '../../model/settingsAccess';
 import { blockGroups, blockShape, MAX_NUMS, MAX_PER, reshapeBlock, shiftGroups } from '../../model/blocks';
 import { hasShift } from '../../model/shifts';
 import type { AppState } from '../../model/state';
 import { codeErrors } from '../../duty/dutyCodes';
+import { putFixed } from '../../duty/fixedSeats';
 import { namedRange } from '../../duty/stayPut';
 import type { CommandOf, Result, Ctx } from '../types';
 import { phaseNameOk } from '../phases';
@@ -39,12 +40,14 @@ import { mapsForCopy } from '../phaseMaps';
 import { svcFromForCopy } from '../../forms/svcSource';
 
 /** Handler of the command `setPhase`. */
-export function handleSetPhase(s: AppState, c: CommandOf<'setPhase'>): Result {
+export function handleSetPhase(s: AppState, c: CommandOf<'setPhase'>, ctx: Ctx): Result {
   if (c.phase === s.settings.phase) return { state: s, text: '', files: [] };
   if (!phaseList(s.settings).some((x) => x.id === c.phase)) throw new Error('Δεν βρέθηκε το σετ υπηρεσιών');
+  // a form chosen by hand is the user's: `unitSpen` goes, so the way back to centre mode does not change it
+  const settings = (({ unitSpen: _unitSpen, ...rest }) => ({ ...rest, phase: c.phase }))(s.settings);
   return {
-    // a form chosen by hand is the user's: `unitSpen` goes, so the way back to centre mode does not change it
-    state: { ...s, settings: (({ unitSpen: _unitSpen, ...rest }) => ({ ...rest, phase: c.phase }))(s.settings) },
+    // the services that only this form has get their permanent people now
+    state: putFixed({ ...s, settings }, ctx.today).state,
     text: 'Σετ υπηρεσιών: ΦΡΟΥΡΑ ' + phaseName(s.settings, c.phase),
     files: [],
   };
@@ -64,15 +67,19 @@ export function handleAddPhase(s: AppState, c: CommandOf<'addPhase'>, ctx: Ctx):
       .newId()
       .replace(/[^a-z0-9]/gi, '')
       .slice(0, 8);
+  // one list of services (rev 9): the new form has no list of its own, its services are on where they are on in `from`
+  const shared = isShared(s.settings);
   const phases = [
     ...(s.settings.phases || []),
     {
       id,
       name,
       base: phaseBase(s.settings, c.from),
-      blocks: blocksOf(s.settings, c.from)
-        .filter((b) => !b.gone)
-        .map((b) => ({ ...b, posts: b.posts.map((p) => ({ ...p })) })),
+      blocks: shared
+        ? []
+        : blocksOf(s.settings, c.from)
+            .filter((b) => !b.gone)
+            .map((b) => ({ ...b, posts: b.posts.map((p) => ({ ...p })) })),
     },
   ];
   // the map of the unit's form goes with the copy, in the same command (one undo): the copy keeps the seat keys (P-192)
@@ -80,10 +87,14 @@ export function handleAddPhase(s: AppState, c: CommandOf<'addPhase'>, ctx: Ctx):
   const cellMaps = extra.length ? [...(s.settings.cellMaps || []), ...extra] : s.settings.cellMaps;
   // PC.5a (Q18): the copy comes out from the same file as the set it was copied from (its maps are on that file already)
   const svcFrom = svcFromForCopy(s.settings, c.from, id);
+  const offIds = new Set(blocksOf(s.settings, c.from).filter((b) => b.hidden && !b.gone).map((b) => b.id));
+  const blocks = shared
+    ? s.settings.blocks.map((b) => (offIds.has(b.id) ? { ...b, offIn: [...(b.offIn || []), id] } : b))
+    : s.settings.blocks;
   return {
     state: {
       ...s,
-      settings: { ...s.settings, phases, ...(cellMaps ? { cellMaps } : {}), ...(svcFrom ? { svcFrom } : {}) },
+      settings: { ...s.settings, phases, blocks, ...(cellMaps ? { cellMaps } : {}), ...(svcFrom ? { svcFrom } : {}) },
     },
     text: 'Νέο σετ υπηρεσιών: ΦΡΟΥΡΑ ' + name + ' (αντίγραφο της ΦΡΟΥΡΑ ' + phaseName(s.settings, c.from) + ')',
     files: [],

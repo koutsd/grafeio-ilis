@@ -96,7 +96,7 @@ describe('P-014: η λίστα Στελεχών κατά βαθμό, τα χαρ
 
 describe('P-007 / P-008', () => {
   it('μία λέξη στις οθόνες: «Άοπλος» (το Excel κρατά τη λέξη του πίνακα)', () => {
-    expect(siShort('Ι3 ΧΩΡΙΣ ΟΠΛΟ')).toBe('Ι3 Άοπλος');
+    expect(siShort('Ι3 ΧΩΡΙΣ ΟΠΛΟ')).toBe('Ι3 ΧΟ'); // Dimitris 13/12: short «ΧΟ»; the list of the form keeps «Άοπλος»
     expect(siSubShown('ΧΩΡΙΣ ΟΠΛΟ')).toBe('Άοπλος');
     expect(siSubShown('ΜΕ ΟΠΛΟ')).toBe('Ένοπλος');
   });

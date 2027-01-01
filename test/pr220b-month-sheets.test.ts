@@ -139,7 +139,7 @@ describe('PR 2.20b: one reading takes every month sheet', () => {
     const b = bindOf(nov);
     expect(planDutiesWrite(nov, b, s2, TODAY).sets).toEqual([]);
     const m = otherMonthSheets([nov, dec], b, TODAY, '2026-11').use[0];
-    expect(planDutiesWrite(dec, m.b, s2, TODAY).sets).toEqual([{ r: 2, c: C1 + 1, v: 'Θ1α' }]);
+    expect(planDutiesWrite(dec, m.b, s2, TODAY).sets).toEqual([{ r: 2, c: C1 + 1, v: 'Θ1' }]);
   });
 });
 
@@ -166,9 +166,9 @@ describe('PR 2.20b: a write goes to the sheet of its month', () => {
     const book = await readBook(file);
     const at = (name: string, row: number, day: number) =>
       book.sheets.find((x) => x.name === name)!.rows[row][C1 + day - 1];
-    expect(at('ΔΕΚΕΜΒΡΙΟΣ', 3, 2)).toBe('Θ1α'); // person 2 is the second row of the people (row 3 from 0)
+    expect(at('ΔΕΚΕΜΒΡΙΟΣ', 3, 2)).toBe('Θ1'); // person 2 is the second row of the people (row 3 from 0)
     expect(at('ΝΟΕΜΒΡΙΟΣ', 3, 2) ?? null).toBeNull();
-    expect(at('ΝΟΕΜΒΡΙΟΣ', 2, 3)).toBe('Θ1α');
+    expect(at('ΝΟΕΜΒΡΙΟΣ', 2, 3)).toBe('Θ1');
     expect(at('ΔΕΚΕΜΒΡΙΟΣ', 2, 3) ?? null).toBeNull();
   }, 20_000);
 
@@ -192,7 +192,7 @@ describe('PR 2.20b: a write goes to the sheet of its month', () => {
     const book = await readBook(file);
     const at = (name: string, row: number, day: number) =>
       book.sheets.find((x) => x.name === name)!.rows[row][C1 + day - 1];
-    expect(at('ΔΕΚΕΜΒΡΙΟΣ', 3, 2)).toBe('Θ1α');
+    expect(at('ΔΕΚΕΜΒΡΙΟΣ', 3, 2)).toBe('Θ1');
     expect(at('ΝΟΕΜΒΡΙΟΣ', 2, 3) ?? null).toBeNull();
   }, 20_000);
 });

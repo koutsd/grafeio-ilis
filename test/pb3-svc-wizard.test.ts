@@ -16,6 +16,8 @@ let seq = 0;
 const ctx: Ctx = { today: '2026-12-15', newId: () => 'n' + ++seq };
 const gate: ServiceIn = { name: 'Πύλη', kind: 'other', armed: true, n: 2, hrs: '', from: '2026-12-16' };
 const tower: ServiceIn = { name: 'Σκοπιά Πυρομαχικών', kind: 'other', armed: false, n: 3, hrs: '' };
+/** The services that are on in a set: one list for every set since rev 9, the others come as `hidden`. */
+const onIn = (s: AppState, ph: string) => blocksOf(s.settings, ph).filter((b) => !b.hidden);
 const copyOf = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 
 describe('PB.3a: η εντολή addServices', () => {
@@ -34,7 +36,7 @@ describe('PB.3a: η εντολή addServices', () => {
     expect(s).toEqual(before);
     const id = r.state.settings.phases!.at(-1)!.id;
     expect(phaseName(r.state.settings, id)).toBe('ΑΣΚΗΣΗ ΔΕΚ');
-    expect(blocksOf(r.state.settings, id).filter((b) => b.kind !== 'ly').map((b) => b.name)).toEqual(['Πύλη', 'Σκοπιά Πυρομαχικών']);
+    expect(onIn(r.state, id).filter((b) => b.kind !== 'ly').map((b) => b.name)).toEqual(['Πύλη', 'Σκοπιά Πυρομαχικών']);
     expect(blocksOf(r.state.settings, id).filter((b) => b.kind === 'ly')).toHaveLength(blocksOf(s.settings, 'sven').filter((b) => b.kind === 'ly').length);
     expect(blocksOf(r.state.settings, id).find((b) => b.name === 'Πύλη')!.from).toBe('2026-12-16');
     expect(codeErrors(r.state.settings)).toEqual([]);
@@ -48,9 +50,9 @@ describe('PB.3a: η εντολή addServices', () => {
     const s: AppState = { ...s0, settings: { ...s0.settings, cellMaps: [{ id: 'm1', kind: 'services', phase: 'sven', hash: 'ab', slots: [] } as never] } };
     const r = apply(s, { t: 'addServices', set: { kind: 'new', name: 'Κενό', from: 'sven', empty: true }, services: [gate] }, ctx);
     const id = r.state.settings.phases!.at(-1)!.id;
-    expect(blocksOf(r.state.settings, id).some((b) => b.id === sven.id)).toBe(false);
+    expect(onIn(r.state, id).some((b) => b.id === sven.id)).toBe(false);
     expect(r.state.settings.cellMaps).toEqual(s.settings.cellMaps);
-    expect(blocksOf(r.state.settings, 'sven')).toEqual(blocksOf(s.settings, 'sven'));
+    expect(onIn(r.state, 'sven').map((b) => [b.id, b.name, b.posts])).toEqual(onIn(s, 'sven').map((b) => [b.id, b.name, b.posts]));
   });
   it('αντίγραφο σετ κρατά υπηρεσίες και χάρτες (όπως το addPhase) και προσθέτει τις νέες μόνο στο νέο σετ', () => {
     const s0 = fakeState(20);
@@ -60,7 +62,7 @@ describe('PB.3a: η εντολή addServices', () => {
     const base = blocksOf(s.settings, 'sven').filter((b) => !b.gone).map((b) => b.id);
     expect(blocksOf(r.state.settings, id).map((b) => b.id).slice(0, base.length)).toEqual(base);
     expect(blocksOf(r.state.settings, id).at(-1)!.name).toBe('Σκοπιά Πυρομαχικών');
-    expect(blocksOf(r.state.settings, 'sven').some((b) => b.name === 'Σκοπιά Πυρομαχικών')).toBe(false);
+    expect(onIn(r.state, 'sven').some((b) => b.name === 'Σκοπιά Πυρομαχικών')).toBe(false);
     expect((r.state.settings.cellMaps || []).filter((m: any) => m.phase === id)).toHaveLength(1);
     expect((r.state.settings.cellMaps || []).filter((m: any) => m.phase === 'sven')).toHaveLength(1);
   });

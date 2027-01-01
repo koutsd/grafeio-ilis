@@ -40,9 +40,10 @@ export const SI_CATS = [
   'ΑΙΜΑΤΟΛΟΓΙΚΟ',
   'ΕΝΔΟΚΡΙΝΟΛΟΓΙΚΟ',
 ];
-// Other spellings found in the Δυναμολόγιο: «ΑΟΠΛΟ», «ΑΟΠΛΟΣ», «ΕΝΟΠΛΟΣ» (without spaces and dots).
+// Other spellings found in the Δυναμολόγιο: «ΑΟΠΛΟ», «ΑΟΠΛΟΣ», «ΕΝΟΠΛΟΣ» (without spaces and dots), and the short
+// «ΧΟ» / «Χ.Ο.» for «ΧΩΡΙΣ ΟΠΛΟ» (@decision Michael 11/12: «Ι3 ΧΟ» is «Ι3 ΧΩΡΙΣ ΟΠΛΟ»).
 const SYN: [RegExp, string][] = [
-  [/^(ΑΟΠΛ|ΧΩΡΙΣΟΠΛ)/, 'ΧΩΡΙΣ ΟΠΛΟ'],
+  [/^(ΑΟΠΛ|ΧΩΡΙΣΟΠΛ|ΧΟ$)/, 'ΧΩΡΙΣ ΟΠΛΟ'],
   [/^(ΜΕΟΠΛ|ΕΝΟΠΛ)/, 'ΜΕ ΟΠΛΟ'],
 ];
 // Without spaces, dots and slashes: «Ι/3», «Ι 3» and «I3» (Latin) are the same.
@@ -131,12 +132,11 @@ export interface SiOf {
 const ofIdx = new WeakMap<object, Map<string, SiOf>>();
 const NO_LISTS = {};
 /**
- * The Σ.Ι. as the SCREENS say it (PR 2.28, P-007: one word for an unarmed soldier): «Ι3 ΧΩΡΙΣ ΟΠΛΟ» → «Ι3 Άοπλος»,
- * «Ι3 ΜΕ ΟΠΛΟ» → «Ι3 Ένοπλος». Screens only: the stored value and every Excel and Word keep the table words.
- * @see test/pr228-names-texts.test.ts
+ * Short form for the screen lists: «Ι3 ΧΩΡΙΣ ΟΠΛΟ» → «Ι3 ΧΟ» (Dimitris 12/12), «Ι3 ΜΕ ΟΠΛΟ» → plain «Ι3» (Dimitris 13/12;
+ * the full text goes in the tooltip).
  */
 export const siShort = (text: string) =>
-  text.replace(/ ΧΩΡΙΣ ΟΠΛΟ(?=$|\s)/, ' Άοπλος').replace(/ ΜΕ ΟΠΛΟ(?=$|\s)/, ' Ένοπλος');
+  text.replace(/ ΧΩΡΙΣ ΟΠΛΟ(?=$|\s)/, ' ΧΟ').replace(/ ΜΕ ΟΠΛΟ(?=$|\s)/, '');
 /** One sub-kind of the Σ.Ι. as a screen option: «ΧΩΡΙΣ ΟΠΛΟ» → «Άοπλος», «ΜΕ ΟΠΛΟ» → «Ένοπλος»; others as they are. */
 export const siSubShown = (sub: string): string => (sub === 'ΧΩΡΙΣ ΟΠΛΟ' ? 'Άοπλος' : sub === 'ΜΕ ΟΠΛΟ' ? 'Ένοπλος' : sub);
 /** The person's Σ.Ι. as table row and category; cached per Λίστες, Σ.Ι. and category. */
@@ -157,9 +157,11 @@ export function siOf(p: { si?: string; siCat?: string }, lists?: UserLists): SiO
 function siOfRaw(p: { si?: string; siCat?: string }, lists?: UserLists): SiOf {
   const x = parseSi(p.si, lists?.si);
   if (!x || !x.ok) return { label: p.si || '', cat: '', known: false, text: p.si || '' };
-  const label = siLabel(x.base, x.sub);
+  // a plain «Ι3» follows the rules of «Ι3 ΜΕ ΟΠΛΟ», the first sub-kind (@decision Dimitris 13/12); its text stays
+  // «Ι3», so the stored value, a roster import and every Excel read and write as before
+  const label = siLabel(x.base, x.sub || siSubs(x.base)[0] || '');
   const cat = SI_CAT_BASES.includes(x.base) && p.siCat ? siName(p.siCat) : '';
-  return { label, cat, known: true, text: label + (cat ? ' ' + cat : '') };
+  return { label, cat, known: true, text: siLabel(x.base, x.sub) + (cat ? ' ' + cat : '') };
 }
 /**
  * A duty column of the Σ.Ι. table. `others` is only set for the «Λ/Υ – Δ/Υ» column (`SI_LY`): the duties of the other

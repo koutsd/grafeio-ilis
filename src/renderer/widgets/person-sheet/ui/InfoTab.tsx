@@ -126,7 +126,7 @@ export function infoTab(m: PersonSheetModel, view: PersonSheetView) {
       <dd>{p.origin || '—'}</dd>
       <dt>Ο/Σ</dt>
       <dd>{p.spec || '—'}</dd>
-      <dt>Επίθετο</dt>
+      <dt>Επώνυμο</dt>
       <dd>{p.last || '—'}</dd>
       <dt>Όνομα</dt>
       <dd>{p.first || '—'}</dd>
@@ -145,6 +145,12 @@ export function infoTab(m: PersonSheetModel, view: PersonSheetView) {
       <dd>{p.post || '—'}</dd>
       <dt>Ρόλος</dt>
       <dd>{p.role || '—'}</dd>
+      {fnShown(state.settings, 'weapons') && (
+        <>
+          <dt>Αριθμός όπλου</dt>
+          <dd className="num">{p.weapon || '—'}</dd>
+        </>
+      )}
       <dt className="kv__full">
         <abbr data-tip="Σωματική ικανότητα (από το Δυναμολόγιο)">Σ.Ι.</abbr>
       </dt>

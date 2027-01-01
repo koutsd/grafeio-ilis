@@ -56,6 +56,14 @@
       <button type="button" class="ui-btn ui-btn--ghost" data-tip="Υπογραφές: καμία. Βάλε, βγάλε ή άλλαξε σειρά, για αυτή τη φορά ή για πάντα, ή σύρε κεφαλίδα και υπογραφές αλλού πάνω στο χαρτί.">
         Υπογραφές στο χαρτί…
       </button>
+      <div class="more">
+        <button type="button" class="ui-btn ui-btn--outline more__btn" aria-haspopup="menu" aria-expanded="false">
+          Περισσότερα
+          <span class="more__caret" aria-hidden="true">
+            ▾
+          </span>
+        </button>
+      </div>
     </div>
   </div>
   <div style="margin-bottom:12px">
@@ -181,56 +189,85 @@
       12 άτομα
     </span>
   </div>
-  <div class="ptable ptable--weapons" role="table" aria-rowcount="12">
+  <div class="ptable ptable--weapons" role="table" aria-rowcount="12" style="--cols:42px 32px 74px minmax(120px,1fr) minmax(70px,.8fr) 66px 92px 80px 80px 92px minmax(236px,2fr) 114px 64px minmax(160px,1fr);--sticky-2:42px;--sticky-3:74px;--sticky-4:148px">
     <div class="vlist weapons__body" data-rows="12" style="height:592px">
-      <div class="vlist__head" style="min-width:1186px;height:52px">
-        <div class="ptable__head" role="row" style="grid-template-columns:26px 30px 58px minmax(120px,1fr) minmax(70px,.8fr) 66px 40px 80px 80px 92px minmax(236px,2fr) 64px 64px minmax(160px,1fr)">
+      <div class="vlist__head" style="min-width:1322px;height:52px">
+        <div class="ptable__head" role="row" style="grid-template-columns:var(--cols)">
           <span>
-            <input type="checkbox" class="ui-check" aria-label="Επιλογή όλων" data-tip="Όλοι όσοι φαίνονται ΚΑΙ μπορούν να βγουν: έχουν αριθμό και δεν είναι ήδη εκτός (π.χ. ένας ουλαμός για ΕΚΠ). Αν δεν υπάρχει κανείς, όσοι είναι εκτός, για ΕΝΤΟΣ. Shift-κλικ σε δύο γραμμές τσεκάρει ό,τι είναι ανάμεσα."/>
+            <input type="checkbox" class="ui-check" aria-label="Επιλογή όλων" data-tip="Όλοι όσοι φαίνονται (π.χ. ένας ουλαμός για ΕΚΠ). Το ΕΚΤΟΣ και το ΕΝΤΟΣ πιάνουν μόνο όσους μπορούν. Shift-κλικ σε δύο γραμμές τσεκάρει ό,τι είναι ανάμεσα."/>
           </span>
-          <span>
-            Α/Α
-          </span>
-          <span>
-            Βαθμός
-          </span>
-          <button type="button" data-tip="Επίθετο" aria-sort="none">
-            Επίθετο
+          <button type="button" data-tip="Α/Α · πάτα για την αρχική σειρά: θάλαμος και όνομα" aria-sort="none">
+            <span class="whead__t">
+              Α/Α
+            </span>
           </button>
-          <span>
-            Όνομα
-          </span>
-          <span>
-            ΑΣΜ
-          </span>
-          <button type="button" data-tip="Θάλ." aria-sort="ascending">
-            Θάλ. ▲
+          <button type="button" data-tip="Βαθμός" aria-sort="none">
+            <span class="whead__t">
+              Βαθμός
+            </span>
           </button>
-          <span>
-            Σ.Ι.
-          </span>
-          <span data-tip="Από τη λίστα «Τύποι όπλων» (Ρυθμίσεις › Λίστες)">
-            Τύπος
-          </span>
+          <button type="button" data-tip="Επώνυμο" aria-sort="none">
+            <span class="whead__t">
+              Επώνυμο
+            </span>
+          </button>
+          <button type="button" data-tip="Όνομα" aria-sort="none">
+            <span class="whead__t">
+              Όνομα
+            </span>
+          </button>
+          <button type="button" data-tip="ΑΣΜ" aria-sort="none">
+            <span class="whead__t">
+              ΑΣΜ
+            </span>
+          </button>
+          <button type="button" data-tip="Θάλαμος" aria-sort="ascending">
+            <span class="whead__t">
+              Θάλαμος
+            </span>
+            <span class="whead__dir">
+              ▲
+            </span>
+          </button>
+          <button type="button" data-tip="Σ.Ι." aria-sort="none">
+            <span class="whead__t">
+              Σ.Ι.
+            </span>
+          </button>
+          <button type="button" data-tip="Τύπος · από τη λίστα «Τύποι όπλων» (Ρυθμίσεις › Λίστες)" aria-sort="none">
+            <span class="whead__t">
+              Τύπος
+            </span>
+          </button>
           <button type="button" data-tip="Αριθμός όπλου" aria-sort="none">
-            Αριθμός όπλου
+            <span class="whead__t">
+              Αριθμός όπλου
+            </span>
           </button>
-          <span data-tip="ΕΝΤΟΣ ή ΕΚΤΟΣ οπλοβαστού τώρα, και γιατί. Πάτα ΕΚΤΟΣ ή ΕΝΤΟΣ στη γραμμή· η ώρα μπαίνει μόνη της και αλλάζει. Ένοπλη υπηρεσία: εκτός αυτόματα.">
-            Κατάσταση όπλου
-          </span>
-          <button type="button" data-tip="Οπλοβ." aria-sort="none">
-            Οπλοβ.
+          <button type="button" data-tip="Κατάσταση όπλου · ΕΝΤΟΣ ή ΕΚΤΟΣ οπλοβαστού τώρα, και γιατί. Πάτα ΕΚΤΟΣ ή ΕΝΤΟΣ στη γραμμή· η ώρα μπαίνει μόνη της και αλλάζει. Ένοπλη υπηρεσία: εκτός αυτόματα." aria-sort="none">
+            <span class="whead__t">
+              Κατάσταση όπλου
+            </span>
           </button>
-          <span data-tip="Η θέση του όπλου, ό,τι θέλεις να γράψεις (γράφεται με κεφαλαία και στο Excel)">
-            Θέση
-          </span>
-          <span>
-            Παρατήρηση
-          </span>
+          <button type="button" data-tip="Οπλοβαστός" aria-sort="none">
+            <span class="whead__t">
+              Οπλοβαστός
+            </span>
+          </button>
+          <button type="button" data-tip="Θέση · του όπλου, ό,τι θέλεις να γράψεις (γράφεται με κεφαλαία και στο Excel)" aria-sort="none">
+            <span class="whead__t">
+              Θέση
+            </span>
+          </button>
+          <button type="button" data-tip="Παρατήρηση" aria-sort="none">
+            <span class="whead__t">
+              Παρατήρηση
+            </span>
+          </button>
         </div>
       </div>
-      <div class="vlist__inner" style="height:552px;min-width:1186px">
-        <div class="ptable__row" style="position:absolute;top:0;left:0;right:0;height:46px;grid-template-columns:26px 30px 58px minmax(120px,1fr) minmax(70px,.8fr) 66px 40px 80px 80px 92px minmax(236px,2fr) 64px 64px minmax(160px,1fr);cursor:default" role="row">
+      <div class="vlist__inner" style="height:552px;min-width:1322px">
+        <div class="ptable__row" style="position:absolute;top:0;left:0;right:0;height:46px;grid-template-columns:var(--cols);cursor:default" role="row">
           <span>
             <input type="checkbox" class="ui-check" aria-label="Επιλογή ΔΟΚΙΜΙΟΣ ΑΛΦΑΣ"/>
           </span>
@@ -301,7 +338,7 @@
             </span>
           </span>
         </div>
-        <div class="ptable__row is-odd" style="position:absolute;top:46px;left:0;right:0;height:46px;grid-template-columns:26px 30px 58px minmax(120px,1fr) minmax(70px,.8fr) 66px 40px 80px 80px 92px minmax(236px,2fr) 64px 64px minmax(160px,1fr);cursor:default" role="row">
+        <div class="ptable__row is-odd" style="position:absolute;top:46px;left:0;right:0;height:46px;grid-template-columns:var(--cols);cursor:default" role="row">
           <span>
             <input type="checkbox" class="ui-check" aria-label="Επιλογή ΘΕΩΡΗΤΙΚΟΣ ΖΗΤΑΣ"/>
           </span>
@@ -372,7 +409,7 @@
             </span>
           </span>
         </div>
-        <div class="ptable__row is-wout" style="position:absolute;top:92px;left:0;right:0;height:46px;grid-template-columns:26px 30px 58px minmax(120px,1fr) minmax(70px,.8fr) 66px 40px 80px 80px 92px minmax(236px,2fr) 64px 64px minmax(160px,1fr);cursor:default" role="row">
+        <div class="ptable__row is-wout" style="position:absolute;top:92px;left:0;right:0;height:46px;grid-template-columns:var(--cols);cursor:default" role="row">
           <span>
             <input type="checkbox" class="ui-check" aria-label="Επιλογή ΠΑΡΑΔΕΙΓΜΑΤΑΚΗΣ ΖΗΤΑΣ"/>
           </span>
@@ -425,16 +462,16 @@
                     ΕΚΤΟΣ
                   </button>
                 </div>
-              </div>
-              <span class="wstate__why" data-tip="Βγήκε: ΕΚΠ από 09/11 09:30 · μπαίνει με ΛΗΞ ΕΚΠ">
-                <b>
-                  ΕΚΠ
-                </b>
-                 
-                <span>
-                  09:30
+                <span class="wstate__why" data-tip="Βγήκε: ΕΚΠ από 09/11 09:30 · μπαίνει με ΛΗΞ ΕΚΠ">
+                  <b>
+                    ΕΚΠ
+                  </b>
+                   
+                  <span>
+                    09:30
+                  </span>
                 </span>
-              </span>
+              </div>
             </div>
           </span>
           <span class="weapon-cell">
@@ -452,7 +489,7 @@
             </span>
           </span>
         </div>
-        <div class="ptable__row is-odd" style="position:absolute;top:138px;left:0;right:0;height:46px;grid-template-columns:26px 30px 58px minmax(120px,1fr) minmax(70px,.8fr) 66px 40px 80px 80px 92px minmax(236px,2fr) 64px 64px minmax(160px,1fr);cursor:default" role="row">
+        <div class="ptable__row is-odd" style="position:absolute;top:138px;left:0;right:0;height:46px;grid-template-columns:var(--cols);cursor:default" role="row">
           <span>
             <input type="checkbox" class="ui-check" aria-label="Επιλογή ΠΙΘΑΝΟΣ ΒΗΤΑΣ"/>
           </span>
@@ -520,7 +557,7 @@
             </span>
           </span>
         </div>
-        <div class="ptable__row is-wout" style="position:absolute;top:184px;left:0;right:0;height:46px;grid-template-columns:26px 30px 58px minmax(120px,1fr) minmax(70px,.8fr) 66px 40px 80px 80px 92px minmax(236px,2fr) 64px 64px minmax(160px,1fr);cursor:default" role="row">
+        <div class="ptable__row is-wout" style="position:absolute;top:184px;left:0;right:0;height:46px;grid-template-columns:var(--cols);cursor:default" role="row">
           <span>
             <input type="checkbox" class="ui-check" aria-label="Επιλογή ΥΠΟΘΕΤΙΔΗΣ ΒΗΤΑΣ"/>
           </span>
@@ -573,16 +610,16 @@
                     ΕΚΤΟΣ
                   </button>
                 </div>
-              </div>
-              <span class="wstate__why" data-tip="Βγήκε: ΕΚΠ από 09/11 09:30 · μπαίνει με ΛΗΞ ΕΚΠ">
-                <b>
-                  ΕΚΠ
-                </b>
-                 
-                <span>
-                  09:30
+                <span class="wstate__why" data-tip="Βγήκε: ΕΚΠ από 09/11 09:30 · μπαίνει με ΛΗΞ ΕΚΠ">
+                  <b>
+                    ΕΚΠ
+                  </b>
+                   
+                  <span>
+                    09:30
+                  </span>
                 </span>
-              </span>
+              </div>
             </div>
           </span>
           <span class="weapon-cell">
@@ -597,7 +634,7 @@
             </span>
           </span>
         </div>
-        <div class="ptable__row is-odd" style="position:absolute;top:230px;left:0;right:0;height:46px;grid-template-columns:26px 30px 58px minmax(120px,1fr) minmax(70px,.8fr) 66px 40px 80px 80px 92px minmax(236px,2fr) 64px 64px minmax(160px,1fr);cursor:default" role="row">
+        <div class="ptable__row is-odd" style="position:absolute;top:230px;left:0;right:0;height:46px;grid-template-columns:var(--cols);cursor:default" role="row">
           <span>
             <input type="checkbox" class="ui-check" aria-label="Επιλογή ΦΑΝΤΑΣΙΟΣ ΘΗΤΑΣ"/>
           </span>
@@ -624,7 +661,7 @@
             4
           </span>
           <span data-tip="Ι3 ΧΩΡΙΣ ΟΠΛΟ">
-            Ι3 Άοπλος
+            Ι3 ΧΟ
           </span>
           <span class="weapon-cell">
             <button aria-label="Τύπος όπλου ΦΑΝΤΑΣΙΟΣ ΘΗΤΑΣ" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" class="ui-dd ui-select weapon-type">
@@ -668,7 +705,7 @@
             </span>
           </span>
         </div>
-        <div class="ptable__row" style="position:absolute;top:276px;left:0;right:0;height:46px;grid-template-columns:26px 30px 58px minmax(120px,1fr) minmax(70px,.8fr) 66px 40px 80px 80px 92px minmax(236px,2fr) 64px 64px minmax(160px,1fr);cursor:default" role="row">
+        <div class="ptable__row" style="position:absolute;top:276px;left:0;right:0;height:46px;grid-template-columns:var(--cols);cursor:default" role="row">
           <span>
             <input type="checkbox" class="ui-check" aria-label="Επιλογή ΠΛΑΣΜΑΤΙΚΟΣ ΓΑΜΜΑΣ"/>
           </span>
@@ -739,7 +776,7 @@
             </span>
           </span>
         </div>
-        <div class="ptable__row is-odd" style="position:absolute;top:322px;left:0;right:0;height:46px;grid-template-columns:26px 30px 58px minmax(120px,1fr) minmax(70px,.8fr) 66px 40px 80px 80px 92px minmax(236px,2fr) 64px 64px minmax(160px,1fr);cursor:default" role="row">
+        <div class="ptable__row is-odd" style="position:absolute;top:322px;left:0;right:0;height:46px;grid-template-columns:var(--cols);cursor:default" role="row">
           <span>
             <input type="checkbox" class="ui-check" aria-label="Επιλογή ΤΥΧΑΙΟΣ ΚΑΠΠΑΣ"/>
           </span>
@@ -810,7 +847,7 @@
             </span>
           </span>
         </div>
-        <div class="ptable__row" style="position:absolute;top:368px;left:0;right:0;height:46px;grid-template-columns:26px 30px 58px minmax(120px,1fr) minmax(70px,.8fr) 66px 40px 80px 80px 92px minmax(236px,2fr) 64px 64px minmax(160px,1fr);cursor:default" role="row">
+        <div class="ptable__row" style="position:absolute;top:368px;left:0;right:0;height:46px;grid-template-columns:var(--cols);cursor:default" role="row">
           <span>
             <input type="checkbox" class="ui-check" aria-label="Επιλογή ΑΓΝΩΣΤΟΠΟΥΛΟΣ ΔΕΛΤΑΣ"/>
           </span>
@@ -866,7 +903,7 @@
           <span class="badges weapon-notes">
           </span>
         </div>
-        <div class="ptable__row is-odd" style="position:absolute;top:414px;left:0;right:0;height:46px;grid-template-columns:26px 30px 58px minmax(120px,1fr) minmax(70px,.8fr) 66px 40px 80px 80px 92px minmax(236px,2fr) 64px 64px minmax(160px,1fr);cursor:default" role="row">
+        <div class="ptable__row is-odd" style="position:absolute;top:414px;left:0;right:0;height:46px;grid-template-columns:var(--cols);cursor:default" role="row">
           <span>
             <input type="checkbox" class="ui-check" aria-label="Επιλογή ΔΕΙΓΜΑΤΑΣ ΛΑΜΔΑΣ"/>
           </span>
@@ -937,7 +974,7 @@
             </span>
           </span>
         </div>
-        <div class="ptable__row" style="position:absolute;top:460px;left:0;right:0;height:46px;grid-template-columns:26px 30px 58px minmax(120px,1fr) minmax(70px,.8fr) 66px 40px 80px 80px 92px minmax(236px,2fr) 64px 64px minmax(160px,1fr);cursor:default" role="row">
+        <div class="ptable__row" style="position:absolute;top:460px;left:0;right:0;height:46px;grid-template-columns:var(--cols);cursor:default" role="row">
           <span>
             <input type="checkbox" class="ui-check" aria-label="Επιλογή ΕΙΚΟΝΙΚΟΣ ΕΨΙΛΟΝ"/>
           </span>
@@ -1005,7 +1042,7 @@
             </span>
           </span>
         </div>
-        <div class="ptable__row is-odd" style="position:absolute;top:506px;left:0;right:0;height:46px;grid-template-columns:26px 30px 58px minmax(120px,1fr) minmax(70px,.8fr) 66px 40px 80px 80px 92px minmax(236px,2fr) 64px 64px minmax(160px,1fr);cursor:default" role="row">
+        <div class="ptable__row is-odd" style="position:absolute;top:506px;left:0;right:0;height:46px;grid-template-columns:var(--cols);cursor:default" role="row">
           <span>
             <input type="checkbox" class="ui-check" aria-label="Επιλογή ΠΡΟΣΩΡΙΝΟΣ ΑΛΦΑΣ"/>
           </span>

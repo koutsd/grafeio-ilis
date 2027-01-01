@@ -11,6 +11,7 @@ export { MoreMenu, useOpenMark, type MoreMenuProps, type MoreRow, type MoreSecti
 export { NextStep, type NextStepProps } from './NextStep';
 export { PaperDock, type PaperDockProps } from './PaperDock';
 export { ChoiceField, type ChoiceFieldProps } from './ChoiceField';
+export { ColResizer, useColWidths, useColsReset, type ColResizeActs, type ColWidths } from './ColResizer';
 export { Combo, type ComboOpt, type ComboProps } from './Combo';
 export { DateBar, emptyNote, type DateBarProps, type DayNote } from './DateBar';
 export { OpenDayNote, openDayText } from './OpenDayNote';

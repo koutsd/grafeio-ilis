@@ -6,7 +6,8 @@
 //   `resetKey` and the arguments of `WRow` are unchanged, so the `memo` rows hold on a keystroke in the search.
 // Covering test: test/perf.test.ts (rows in the page), test/screens-main.test.ts.
 import type { CSSProperties } from 'react';
-import { Button, VirtualList } from '../../../shared/ui';
+import { Button, ColResizer, VirtualList, useColWidths, type ColWidths } from '../../../shared/ui';
+import { COLS, colsStyle } from '../../../shared/lib/colWidths';
 import { dm } from '../../../../shared/dates';
 import type { Asset } from '../../../../core/model/assets';
 import type { Person } from '../../../../shared/domain';
@@ -16,37 +17,44 @@ import { WRow } from './WRow';
 import { XRow } from './XRow';
 import { dutyShows } from '../../../shared/lib/dutyShows';
 
-/** A sortable column header. */
-function sortHead(s: WeaponsApi, k: string, l: string) {
+/** The sort after a press on a heading: again = the other way; «Α/Α» (only the number of the row) = the order the screen opens with. */
+function nextSort(sort: WeaponsApi['sort'], k: string) {
+  if (k === 'aa') return { k: 'room', dir: 1 };
+  return { k, dir: sort.k === k ? -sort.dir : 1 };
+}
+
+/** A sortable column header; a title that does not fit is cut with «…» (`.whead__t`), `tip` = what the column holds. */
+function sortHead(s: WeaponsApi, k: string, l: string, tip?: string) {
   const { sort, nav } = s;
   return (
     // biome-ignore lint/a11y/useAriaPropsSupportedByRole: frozen DOM, aria-sort on a header button as before
     <button
       key={k}
       type="button"
-      data-tip={l}
+      data-tip={tip ? l + ' · ' + tip : l}
       aria-sort={sort.k === k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}
-      onClick={() => nav.set({ wsort: sort.k === k ? { k, dir: -sort.dir } : { k, dir: 1 } })}
+      onClick={() => nav.set({ wsort: nextSort(sort, k) })}
     >
-      {l}
-      {sort.k === k ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}
+      <span className="whead__t">{l}</span>
+      {sort.k === k && <span className="whead__dir">{sort.dir > 0 ? '▲' : '▼'}</span>}
     </button>
   );
 }
 
 /** The header row: select-all, the sort buttons and the column names. */
-function tableHead(s: WeaponsApi) {
+function tableHead(s: WeaponsApi, cw: ColWidths) {
   const { allSel, setSel, tickable, date, today } = s;
+  const { guard } = dutyShows(s.state.settings);
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: frozen DOM, a div with role="row" as before
     // biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with an ARIA role as before
-    <div className="ptable__head" role="row" style={{ gridTemplateColumns: GRID }}>
+    <div className="ptable__head" role="row" style={{ gridTemplateColumns: COLS }}>
       <span>
         <input
           type="checkbox"
           className="ui-check"
           aria-label="Επιλογή όλων"
-          data-tip="Όλοι όσοι φαίνονται ΚΑΙ μπορούν να βγουν: έχουν αριθμό και δεν είναι ήδη εκτός (π.χ. ένας ουλαμός για ΕΚΠ). Αν δεν υπάρχει κανείς, όσοι είναι εκτός, για ΕΝΤΟΣ. Shift-κλικ σε δύο γραμμές τσεκάρει ό,τι είναι ανάμεσα."
+          data-tip="Όλοι όσοι φαίνονται (π.χ. ένας ουλαμός για ΕΚΠ). Το ΕΚΤΟΣ και το ΕΝΤΟΣ πιάνουν μόνο όσους μπορούν. Shift-κλικ σε δύο γραμμές τσεκάρει ό,τι είναι ανάμεσα."
           checked={allSel}
           onChange={() =>
             setSel((sel) =>
@@ -57,26 +65,26 @@ function tableHead(s: WeaponsApi) {
           }
         />
       </span>
-      <span>Α/Α</span>
-      <span>Βαθμός</span>
-      {sortHead(s, 'last', 'Επίθετο')}
-      <span>Όνομα</span>
-      <span>ΑΣΜ</span>
-      {sortHead(s, 'room', 'Θάλ.')}
-      <span>Σ.Ι.</span>
-      <span data-tip="Από τη λίστα «Τύποι όπλων» (Ρυθμίσεις › Λίστες)">Τύπος</span>
+      {sortHead(s, 'aa', 'Α/Α', 'πάτα για την αρχική σειρά: θάλαμος και όνομα')}
+      {sortHead(s, 'rank', 'Βαθμός')}
+      {sortHead(s, 'last', 'Επώνυμο')}
+      {sortHead(s, 'first', 'Όνομα')}
+      {sortHead(s, 'asm', 'ΑΣΜ')}
+      {sortHead(s, 'room', 'Θάλαμος')}
+      {sortHead(s, 'si', 'Σ.Ι.')}
+      {sortHead(s, 'type', 'Τύπος', 'από τη λίστα «Τύποι όπλων» (Ρυθμίσεις › Λίστες)')}
       {sortHead(s, 'weapon', 'Αριθμός όπλου')}
-      <span
-        data-tip={
-          'ΕΝΤΟΣ ή ΕΚΤΟΣ οπλοβαστού τώρα, και γιατί. Πάτα ΕΚΤΟΣ ή ΕΝΤΟΣ στη γραμμή· η ώρα μπαίνει μόνη της και αλλάζει.' +
-          (dutyShows(s.state.settings).guard ? ' Ένοπλη υπηρεσία: εκτός αυτόματα.' : '')
-        }
-      >
-        Κατάσταση όπλου{date !== today && dutyShows(s.state.settings).guard ? ' · υπηρεσίες ' + dm(date) : ''}
-      </span>
-      {sortHead(s, 'rack', 'Οπλοβ.')}
-      <span data-tip="Η θέση του όπλου, ό,τι θέλεις να γράψεις (γράφεται με κεφαλαία και στο Excel)">Θέση</span>
-      <span>Παρατήρηση</span>
+      {sortHead(
+        s,
+        'state',
+        'Κατάσταση όπλου' + (date !== today && guard ? ' · υπηρεσίες ' + dm(date) : ''),
+        'ΕΝΤΟΣ ή ΕΚΤΟΣ οπλοβαστού τώρα, και γιατί. Πάτα ΕΚΤΟΣ ή ΕΝΤΟΣ στη γραμμή· η ώρα μπαίνει μόνη της και αλλάζει.' +
+          (guard ? ' Ένοπλη υπηρεσία: εκτός αυτόματα.' : ''),
+      )}
+      {sortHead(s, 'rack', 'Οπλοβαστός')}
+      {sortHead(s, 'wpos', 'Θέση', 'του όπλου, ό,τι θέλεις να γράψεις (γράφεται με κεφαλαία και στο Excel)')}
+      {sortHead(s, 'note', 'Παρατήρηση')}
+      <ColResizer acts={cw.acts} grid={cw.grid} />
     </div>
   );
 }
@@ -122,9 +130,40 @@ function weaponLine(s: WeaponsApi, it: Person | Item, k: number, style: CSSPrope
   );
 }
 
+/** Id of the «Όπλα» table in `grafeio.prefs` `colW` (the column widths the user set). */
+export const WEAPON_COLS = 'weapons';
+
+/** The table with the widths the user set; the first 4 columns stay in place in a sideways scroll (`--sticky-N`). */
+function WeaponGrid({ s }: { s: WeaponsApi }) {
+  const { rows, items, height, filter, dq, unit, room, sort } = s;
+  const cw = useColWidths(WEAPON_COLS, GRID, GRID_MIN);
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with an ARIA role as before
+    <div
+      className="ptable ptable--weapons"
+      role="table"
+      aria-rowcount={items ? items.length : rows.length}
+      data-itemof={items ? items.flatMap((x, k) => (x.a ? [] : [k])).join(',') : undefined}
+      style={colsStyle(cw.grid, 4)}
+    >
+      <VirtualList
+        className="weapons__body"
+        items={items || rows}
+        rowHeight={ROW_H}
+        height={height + WHEAD}
+        headHeight={WHEAD}
+        minWidth={cw.min}
+        head={tableHead(s, cw)}
+        resetKey={filter + '|' + dq + '|' + unit + '|' + room + '|' + JSON.stringify(sort)}
+        renderRow={(it: Person | Item, k: number, style: CSSProperties) => weaponLine(s, it, k, style)}
+      />
+    </div>
+  );
+}
+
 /** The rows, or a card saying why there are none. */
 export function weaponTable(s: WeaponsApi) {
-  const { rows, items, dq, unit, room, clear, empty, height, filter, sort } = s;
+  const { rows, dq, unit, room, clear, empty } = s;
   if (rows.length === 0)
     return (
       <div className="ui-card empty">
@@ -140,25 +179,5 @@ export function weaponTable(s: WeaponsApi) {
         )}
       </div>
     );
-  return (
-    // biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with an ARIA role as before
-    <div
-      className="ptable ptable--weapons"
-      role="table"
-      aria-rowcount={items ? items.length : rows.length}
-      data-itemof={items ? items.flatMap((x, k) => (x.a ? [] : [k])).join(',') : undefined}
-    >
-      <VirtualList
-        className="weapons__body"
-        items={items || rows}
-        rowHeight={ROW_H}
-        height={height + WHEAD}
-        headHeight={WHEAD}
-        minWidth={GRID_MIN}
-        head={tableHead(s)}
-        resetKey={filter + '|' + dq + '|' + unit + '|' + room + '|' + JSON.stringify(sort)}
-        renderRow={(it: Person | Item, k: number, style: CSSProperties) => weaponLine(s, it, k, style)}
-      />
-    </div>
-  );
+  return <WeaponGrid s={s} />;
 }

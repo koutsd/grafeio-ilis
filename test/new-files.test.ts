@@ -233,7 +233,7 @@ describe('νέος Έλεγχος υπηρεσιών', () => {
     const { s, b, sheet, w } = await make();
     expect(w.ok && w.changed).toBe(3);
     const p = (id: number) => s.people.find(x => x.id === id)!.last;
-    expect(sheet.rows[nameRow(sheet.rows, p(1))][14 + 4]).toBe('Θ1Α');
+    expect(sheet.rows[nameRow(sheet.rows, p(1))][14 + 4]).toBe('Θ1');   // the codes of ΣΠΕΝ since rev 9
     expect(sheet.rows[nameRow(sheet.rows, p(2))][14 + 4]).toBe('Μ1');
     expect(sheet.rows[nameRow(sheet.rows, p(4))][14 + 5]).toBe('Θ');
     expect(sheet.countif).toBeUndefined();

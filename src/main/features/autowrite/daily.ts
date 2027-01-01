@@ -58,6 +58,8 @@ export function daily() {
     runCmd({ t: 'applyMoves' });
   // planned cadre ranks whose day has come (at boot too, so a PC that was off on 1/1 gets them); cadre and soldiers are «people»
   if (ownsJob('people') && withRanksOn(store.state, d) !== store.state) runCmd({ t: 'applyRanks' });
+  // the permanent people enter the seats of the new days (no change = no write); the seats are «duty»
+  if (ownsJob('duty') && Object.keys(store.state.settings.fixed || {}).length) runCmd({ t: 'fixedDays' });
   if (dayOf && dayOf !== d) {
     void reloadPools(); // L4.2: the pool window moves with the day
     // the Δυναμολόγιο too: the totals under the ΣΥΝΟΛΙΚΟ are of today

@@ -25,18 +25,22 @@ describe('δικά σου έντυπα υπηρεσιών', () => {
     expect(phaseName(s.settings, id)).toBe('ΑΣΚΗΣΗ');
     expect(phaseBase(s.settings, id)).toBe('spen');
     expect(phaseList(s.settings).map(x => x.name)).toEqual(['ΣΒΕΝ', 'ΣΠΕΝ', 'ΑΣΚΗΣΗ']);
-    expect(blocksOf(s.settings, id).map(b => b.id)).toEqual(s.settings.blocksSpen.map(b => b.id));
-    expect(blocksOf(s.settings, id).flatMap(b => b.posts.map(p => p.code))).toEqual(s.settings.blocksSpen.flatMap(b => b.posts.map(p => p.code)));
+    // one list of services (Michael 11/12): the new form has the same services, on where ΣΠΕΝ has them on
+    const on = (ph: string) => blocksOf(s.settings, ph).filter(b => !b.hidden).map(b => b.id);
+    expect(on(id)).toEqual(on('spen'));
+    expect(blocksOf(s.settings, id).flatMap(b => b.posts.map(p => p.code))).toEqual(blocksOf(s.settings, 'spen').flatMap(b => b.posts.map(p => p.code)));
     expect(codeErrors(s.settings)).toEqual([]);
     expect(() => run(s, { t: 'addPhase', name: 'ασκηση', from: 'sven' })).toThrow(/Υπάρχει ήδη/);
     expect(() => run(s, { t: 'addPhase', name: 'σπεν', from: 'sven' })).toThrow(/Υπάρχει ήδη/);
     expect(() => run(s, { t: 'addPhase', name: '  ', from: 'sven' })).toThrow(/όνομα/);
     expect(() => run(s, { t: 'addPhase', name: 'Α/Β', from: 'sven' })).toThrow(/αρχείου/);
     expect(() => run(s, { t: 'addPhase', name: 'ΧΧ', from: 'nope' })).toThrow();
-    // αλλαγή στο αντίγραφο δεν πειράζει το αρχικό
-    const s2 = run(s, { t: 'setBlock', phase: id, id: 'op', patch: { armed: false } });
-    expect(blocksOf(s2.settings, id).find(b => b.id === 'op')!.armed).toBe(false);
-    expect(s2.settings.blocksSpen.find(b => b.id === 'op')!.armed).toBe(true);
+    // a service switched off in one form stays on in the others; any other change is the same in every form
+    const s2 = run(s, { t: 'setBlock', phase: id, id: 'op', patch: { hidden: true } });
+    expect(blocksOf(s2.settings, id).find(b => b.id === 'op')!.hidden).toBe(true);
+    expect(blocksOf(s2.settings, 'spen').find(b => b.id === 'op')!.hidden).toBeFalsy();
+    const s3 = run(s, { t: 'setBlock', phase: id, id: 'op', patch: { armed: true } });
+    expect(blocksOf(s3.settings, 'sven').find(b => b.id === 'op')!.armed).toBe(true);
   });
 
   it('όταν ισχύει: θέσεις, αυτόματη συμπλήρωση και νέα υπηρεσία μόνο σε αυτό, με δικό της ελεύθερο κωδικό', () => {
@@ -45,7 +49,7 @@ describe('δικά σου έντυπα υπηρεσιών', () => {
     expect(s.settings.phase).toBe(id);
     s = run(s, { t: 'addBlock', phase: id, name: 'Πύλη', kind: 'other', armed: false, n: 2, hrs: '' });
     const gate = blocksOf(s.settings, id).find(b => b.name === 'Πύλη')!;
-    expect(s.settings.blocks.some(b => b.name === 'Πύλη')).toBe(false);
+    expect(blocksOf(s.settings, 'sven').find(b => b.name === 'Πύλη')!.hidden).toBe(true);   // off in the other forms
     expect(postsOf(s.settings).filter(x => x.block === gate.id)).toHaveLength(2);
     expect(codeErrors(s.settings)).toEqual([]);
     const code = gate.posts[0].code!;
@@ -97,7 +101,9 @@ describe('δικά σου έντυπα υπηρεσιών', () => {
     const k = blocksOf(s.settings, id).find(b => b.name === 'Πύλη')!.posts[0].k;
     s = run({ ...s, guards: { [D]: { [k]: s.people[0].id } } }, { t: 'setPhase', phase: 'sven' });
     expect(phaseDelWhy(s, id)).toBe('');
-    expect(run(s, { t: 'delPhase', id }).settings.phases![0].gone).toBeTruthy();
+    const del = run(s, { t: 'delPhase', id }).settings;
+    expect(del.phases![0].gone).toBeTruthy();
+    expect(del.blocks.find(b => b.posts[0].k === k)!.gone).toBeTruthy();   // one list (rev 9): the service stays, removed
     s = { ...s, guards: {} };
     const gone = run(s, { t: 'delPhase', id });
     expect(gone.settings.phases).toEqual([]);
@@ -106,12 +112,12 @@ describe('δικά σου έντυπα υπηρεσιών', () => {
 
   it('κωδικοί (withCodes) και έντυπο που λείπει: δεν χαλάνε', () => {
     const { s, id } = newPhase(fakeState(10), 'ΑΣΚΗΣΗ');
-    const bare = { ...s.settings, phases: s.settings.phases!.map(x => ({ ...x, blocks: x.blocks.map(b => ({ ...b, posts: b.posts.map(p => ({ ...p, code: undefined })) })) })) };
+    const bare = { ...s.settings, blocks: s.settings.blocks.map(b => ({ ...b, posts: b.posts.map(p => ({ ...p, code: undefined })) })) };
     const fixed = withCodes(bare);
-    expect(blocksOf(fixed, id).flatMap(b => b.posts.map(p => p.code))).toEqual(s.settings.blocksSpen.flatMap(b => b.posts.map(p => p.code)));
+    expect(blocksOf(fixed, id).flatMap(b => b.posts.map(p => p.code))).toEqual(blocksOf(s.settings, 'spen').flatMap(b => b.posts.map(p => p.code)));
     // έντυπο που δεν υπάρχει πια: όπως η ΣΒΕΝ
     const lost = { ...s.settings, phase: 'fgone' };
-    expect(blocksOf(lost)).toBe(s.settings.blocks);
+    expect(blocksOf(lost)).toEqual(blocksOf(s.settings, 'sven'));
     expect(phaseBase(lost)).toBe('sven');
     expect(() => run({ ...s, settings: lost }, { t: 'setPhase', phase: 'fother' })).toThrow();
   });

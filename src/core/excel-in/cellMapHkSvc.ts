@@ -9,6 +9,7 @@
 //   breaks when somebody is really in the column he borrowed.
 // Covering test: test/pr214-hk.test.ts.
 import type { Settings } from '../model/settings';
+import { phaseBlocks } from '../model/settingsAccess';
 import { hkColOwn } from '../people/hkRows';
 
 /** The choice of «Τι μετρά» that lists the services with a column of their own. */
@@ -24,7 +25,7 @@ export interface SvcColumn {
 
 /** The services (every duty form, not the deleted or inactive ones) whose «Στήλη ΗΚΑΙ» is an own column. */
 export function svcColumns(settings: Settings): SvcColumn[] {
-  const forms = [settings.blocks, settings.blocksSpen, ...(settings.phases || []).map((phase) => phase.blocks)];
+  const forms = phaseBlocks(settings).map(([, blocks]) => blocks);
   const seen = new Set<string>();
   return forms.flatMap((blocks) =>
     (blocks || []).flatMap((block): SvcColumn[] => {

@@ -88,7 +88,7 @@ describe('ενεργή / ανενεργή υπηρεσία', () => {
     const down = r.state; expect(edit(down, 1).state.guards).toBe(down.guards);
     // στο έντυπο που δεν ισχύει τώρα: τίποτα δεν βγαίνει
     const sp = run(fakeState(30), { t: 'addBlock', phase: 'spen', name: 'Πύλη', kind: 'other', armed: false, n: 3, hrs: '24ωρη' });
-    const bp = sp.settings.blocksSpen.find(x => x.name === 'Πύλη')!;
+    const bp = sp.settings.blocks.find(x => x.name === 'Πύλη')!;
     sp.guards = { '2026-10-15': Object.fromEntries(bp.posts.map((p, j) => [p.k, j + 1])) };
     expect(apply(sp, { t: 'editBlock', phase: 'spen', id: bp.id, name: bp.name, n: 1, hrs: {} }, ctx).state.guards).toBe(sp.guards);
   });
@@ -97,7 +97,7 @@ describe('ενεργή / ανενεργή υπηρεσία', () => {
     expect(() => run(fakeState(5), { t: 'setBlock', phase: 'sven', id: 'ly', patch: { hidden: true } })).toThrow(/ένας-ένας/);
     const s = run(fakeState(5), { t: 'addBlock', phase: 'sven', name: 'Πύλη', kind: 'other', armed: false, n: 1, hrs: '', off: true });
     const b = s.settings.blocks.find(x => x.name === 'Πύλη')!;
-    expect(b.hidden).toBe(true);
+    expect([...b.offIn!].sort()).toEqual(['spen', 'sven']);   // one list of services (rev 9): off in every form
     expect(postsOf(s.settings).some(x => x.block === b.id)).toBe(false);
   });
 });

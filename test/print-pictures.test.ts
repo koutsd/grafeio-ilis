@@ -37,11 +37,11 @@ describe('χωρίς εικόνες, τίποτα δεν αλλάζει', () => 
   ];
   const HASH: Record<string, string> = {
     hkai: '4af69b8ec2d22f58/4cc2d40d06a54a8f',
-    froura: '705ff575ece1f4d7/79c230227b202864',
-    'froura-spen': '3c0fbdaaa2f6394f/423b0eb764eadbe3',
+    froura: '4faffbf53e582d01/a659fb1d5b982713',
+    'froura-spen': '023fdf95aa42293c/bd33b3136d9ee758',   // the template without ΤΑΕ (Dimitris 11/12)
     exodouxoi: '557f273745515d35/88e22c25eb96a371',
     'fill-hkai': '5391405be5db939a/b12dc3d494d9db8f',
-    'fill-froura': 'c1ee655e023ec750/f0456b9b83f9d4ec',
+    'fill-froura': 'bd1b6fa36a8511de/72b0f6c7bde58d11',
     'fill-outs': '37b41167f36daee5/5881c3cfc81bf566',
   };
   for (const [name, get] of files) {

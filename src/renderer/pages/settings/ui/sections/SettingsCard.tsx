@@ -14,6 +14,7 @@ import { Button, Card, Segmented } from '../../../../shared/ui';
 import { tipProps } from '../../../../shared/lib/fieldTips';
 import { fnShown } from '../../../../shared/lib/functions';
 import { useUnit } from '../../model/useUnit';
+import { UnitNumsField } from './UnitNums';
 
 type UnitModel = ReturnType<typeof useUnit>;
 
@@ -82,7 +83,7 @@ function cadreCounts(m: UnitModel) {
       >
         Στελέχη ανά βαθμό ({HK()}, στήλη «Τοποθετημένοι») <HkRowsButton />
       </span>
-      <div className="settings-grid">
+      <div className="settings-grid cadre-counts">
         {cadreCountRows(state.settings.lists).map((r) => (
           <label key={r} className="field">
             <span className="field__help">{hkRowLabel(r)}</span>
@@ -167,6 +168,7 @@ export function SettingsCard() {
       )}
       {fnShown(m.state.settings, 'people') && modeField(m)}
       <UnitKindField value={s.unitKind} onChange={setKind} report={hkai} />
+      <UnitNumsField value={s} kind={s.unitKind} onChange={setS} idPrefix="st-num" hkai={hkai} />
       {headerLines(m)}
       {hkai && (
         <HkHeadFields

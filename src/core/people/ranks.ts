@@ -385,7 +385,7 @@ function siUnarmedRaw(si: string, lists?: UserLists): boolean {
   const u = lists?.siUnarmed;
   const hide = new Set((u?.hide || []).map(itemKey));
   const k = siKey(v);
-  if (!hide.has('ΑΟΠΛ') && (v.includes('ΑΟΠΛ') || k.includes('ΧΩΡΙΣΟΠΛ'))) return true;
+  if (!hide.has('ΑΟΠΛ') && (v.includes('ΑΟΠΛ') || k.includes('ΧΩΡΙΣΟΠΛ') || /^Ι\dΧΟ$/.test(k))) return true; // «Ι3 ΧΟ», «Ι3 Χ.Ο.»
   if (!hide.has('Ι4') && v.startsWith('Ι4')) return true;
   return (u?.add || []).some((x) => {
     const a = siKey(x.name || '');

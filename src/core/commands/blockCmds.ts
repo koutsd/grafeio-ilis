@@ -1,6 +1,6 @@
-// The shapes of the commands `addBlock`, `editBlock` and `addServices` (the services of a form), parts of the `Command` union in types.ts.
+// The shapes of the commands `addBlock`, `editBlock`, `addServices` (the services of a form) and `setFixed` / `fixedDays`, parts of the `Command` union in types.ts.
 //
-// Purpose: `AddBlockCmd`, `EditBlockCmd` and `AddServicesCmd` (PB.3a, the wizard «Οδηγός υπηρεσιών»), kept apart so types.ts
+// Purpose: `AddBlockCmd`, `EditBlockCmd`, `AddServicesCmd` (PB.3a, the wizard «Οδηγός υπηρεσιών») and `FixedCmd`, kept apart so types.ts
 //   stays under 400 lines; `BlockCmd` is the union types.ts uses.
 // Does NOT: contain any logic or runtime code; it is types only. The handlers are in blocks.ts and handlers/.
 // Owner layer: core/commands (pure: no fs, no Electron, no React).
@@ -105,5 +105,16 @@ export type ServicesSet = { kind: 'current'; phase: Phase } | { kind: 'new'; nam
  */
 export type AddServicesCmd = { t: 'addServices'; set: ServicesSet; services: ServiceIn[] };
 
-/** The block commands of the `Command` union. */
-export type BlockCmd = AddBlockCmd | EditBlockCmd | AddServicesCmd;
+
+
+/**
+ * `setFixed`: the permanent people of ONE service (seat key → person id; a missing seat = none) and their seats from today, one undo.
+ * `fixedDays`: every day by the app, the new days of the permanent people. @see test/fixed-auto.test.ts
+ */
+export type FixedCmd =
+  // noWk (PR 2.19): the seats of this service whose person does not come on a weekend or a holiday; missing = as it is
+  | { t: 'setFixed'; block: string; fixed: Partial<Record<string, number>>; noWk?: Partial<Record<string, true>> }
+  | { t: 'fixedDays' };
+
+/** The commands of this file, as one part of the `Command` union. */
+export type BlockCmd = AddBlockCmd | EditBlockCmd | AddServicesCmd | FixedCmd;

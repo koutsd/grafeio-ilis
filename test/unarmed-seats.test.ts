@@ -17,7 +17,7 @@ const AOPLO = [2, 4, 7];
 function base(strict = true): AppState {
   const s = fakeState(20);
   s.people = s.people.map(p => ({ ...p, si: AOPLO.includes(p.id) ? 'Ι3 ΑΟΠΛΟ' : 'Ι1', weapon: String(100 + p.id) }));
-  return { ...s, rules: { ...s.rules, strictUnarmed: strict, strictOrder: ['mid'] }, settings: { ...s.settings, phase: 'spen', blocksSpen: s.settings.blocksSpen.map(b => (b.kind === 'op' ? { ...b, armed: true } : b)) } };
+  return { ...s, rules: { ...s.rules, strictUnarmed: strict, strictOrder: ['mid'] }, settings: { ...s.settings, phase: 'spen', blocks: s.settings.blocks.map(b => (b.kind === 'op' ? { ...b, armed: true } : b)) } };
 }
 const withChips = (s: AppState, id: string, unarmed: string[]) => run(s, { t: 'editBlock', phase: 'spen', id, name: '', hrs: {}, unarmed });
 const seat = (s: AppState, k: string) => postsOf(s.settings).find(x => x.k === k)!;

@@ -628,8 +628,9 @@ table.legend .legend__c { width: 96px; text-align: center; }
 .sigrid .statsel.is-no{color:var(--bad);background:var(--bad-bg)}
 .sigrid .statsel.is-last{color:var(--warn);background:var(--warn-bg)}
 .ptable--roster .ptable__head > *,.ptable--roster .ptable__row > *{padding-left:7px;padding-right:7px}
-.ptable--roster .ptable__head > *{padding-left:5px;padding-right:3px;letter-spacing:.02em}   /* capitals are wider: the narrow columns of the list keep their titles whole */
-.ptable--roster .ptable__head > :first-child{overflow:visible;text-overflow:clip}
+.ptable--roster .ptable__head > *{padding-left:7px;padding-right:3px;letter-spacing:.02em}   /* capitals are wider: the narrow columns keep their titles whole; the left edge is the rows' (7px), so a title stands over its data */
+.ptable--roster .ptable__head > :first-child{letter-spacing:0}
+.ptable--roster .vlist{scrollbar-gutter:stable}.ptable--roster .ptable__head:has(+ .vlist){padding-right:12px}   /* the rows lose 12px to their scrollbar (::-webkit-scrollbar above): the head loses the same, so the fr columns are as wide as the rows' */
 .ptable--roster .ptable__head > *{overflow:hidden;text-overflow:ellipsis;min-width:0}
 /* Δήλωση κατάστασης: λίστα με όλες τις καταστάσεις και σύνοψη των προηγούμενων βημάτων */
 .stpick{display:flex;flex-direction:column;gap:14px}
@@ -688,7 +689,11 @@ dl.kv dt.kv__sub::before{content:"└ ";color:var(--border)}
 /* Οπλισμός: αριθμός όπλου μέσα στη γραμμή */
 .ptable--weapons .ptable__head > *,.ptable--weapons .ptable__row > *{padding-left:7px;padding-right:7px}
 /* (review 29/10) οι επικεφαλίδες δεν πέφτουν πάνω στη διπλανή στήλη (έβγαινε «Θάλ. ▲.Ι.»): σπάνε σε δύο γραμμές· το επίθετο κόβεται με «…» (το κουμπί είναι μέσα στο span) */
-.ptable--weapons .ptable__head > *{white-space:normal;line-height:1.2;padding-left:4px;padding-right:4px;overflow-wrap:normal}.ptable--weapons .ptable__head > :nth-child(-n+3){white-space:nowrap}
+.ptable--weapons .ptable__head > *{white-space:normal;line-height:1.2;padding-left:7px;padding-right:4px;overflow-wrap:normal}.ptable--weapons .ptable__head > :is(:nth-child(9),:nth-child(10),:nth-child(12),:nth-child(13)){padding-left:16px;padding-right:0}.ptable--weapons .ptable__head > :nth-child(9){padding-left:14px}   /* the title over a field starts where the text in the field starts (7 cell + 1 border + 8 padding) */.ptable--weapons .ptable__head > :nth-child(-n+3){white-space:nowrap}
+/* a title never leaves its column, however narrow the user makes it (Dimitris 12/12): up to two lines, the rest is cut with «…»; the ▲/▼ stays in view */
+:is(.ptable--weapons,.ptable--roster) .ptable__head > button{display:flex;align-items:center;gap:1px;min-width:0;overflow:hidden}
+.ptable--weapons .ptable__head > button:nth-child(2){padding-right:0;letter-spacing:0}   /* «Α/Α» whole in its 32px */
+.whead__t{min-width:0;max-height:2.4em;overflow:hidden;text-overflow:ellipsis}.whead__dir{flex:none}
 /* Οπλισμός: ο πίνακας κυλά οριζόντια μέσα στο πλαίσιό του· οι πρώτες στήλες (επιλογή, Α/Α, βαθμός, επίθετο) μένουν κολλημένες αριστερά */
 .ptable--weapons .ptable__head,.ptable--moves .ptable__head{height:100%}
 .ptable--weapons .ptable__row,.ptable--moves .ptable__row{background:var(--card)}
@@ -698,8 +703,8 @@ dl.kv dt.kv__sub::before{content:"└ ";color:var(--border)}
 .ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(-n+4),.ptable--moves :is(.ptable__head,.ptable__row) > :nth-child(1){display:flex;align-items:center}
 .ptable--moves .ptable__row > .wmv__who{justify-content:center}
 .ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(1),.ptable--moves :is(.ptable__head,.ptable__row) > :nth-child(1){left:0}
-.ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(2){left:26px}.ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(3){left:56px}
-.ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(4){left:114px;box-shadow:1px 0 0 var(--border)}
+.ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(2){left:var(--sticky-2,42px)}.ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(3){left:var(--sticky-3,74px)}
+.ptable--weapons :is(.ptable__head,.ptable__row) > :nth-child(4){left:var(--sticky-4,148px)}
 .ptable--moves :is(.ptable__head,.ptable__row) > :nth-child(2){left:36px;box-shadow:1px 0 0 var(--border)}
 .ptable--weapons .ptable__row.is-wout > :first-child{box-shadow:inset 3px 0 0 var(--bad-line)}.ptable--moves .ptable__row.is-auto > :first-child{box-shadow:inset 3px 0 0 var(--warn)}
 .ptable--moves .ptable__head > *{overflow:hidden;text-overflow:ellipsis}
@@ -780,7 +785,7 @@ dl.kv dt.kv__sub::before{content:"└ ";color:var(--border)}
 
 /* Οπλισμός: διακόπτης ΕΝΤΟΣ | ΕΚΤΟΣ στη γραμμή και το μικρό παράθυρο εξόδου/εισόδου */
 .wstate{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:0;width:100%}
-.wstate__row{display:flex;align-items:center;gap:8px;max-width:100%}
+.wstate__row{display:flex;align-items:center;gap:8px;max-width:100%;min-width:0}
 .wstate__fix,.wstate__time{border:0;background:none;padding:0;font-family:var(--f-mono);font-size:12px;font-weight:700;color:var(--warn);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .wstate__fix{text-decoration:underline dotted;cursor:pointer}
 .wstate__fix:hover{text-decoration:none}
@@ -1215,7 +1220,7 @@ button.lists__n{text-decoration:underline dotted;text-underline-offset:3px;color
 
 /* Στελέχη › Άδειες και απαλλαγές (17/11): στήλες λίστας, πλάκες υπολοίπων, καρτέλα απαλλαγών, κουτί Ρυθμίσεων */
 .cadre-tbl{min-width:960px}
-@media (max-width:1279px){.cadre-tbl{min-width:976px}.cadre-lv{display:none}.cadre-tbl :is(.ptable__head,.ptable__row){grid-template-columns:84px 40px 114px 44px minmax(110px,1.4fr) minmax(80px,1fr) 66px 100px minmax(56px,.6fr) minmax(110px,1.4fr) 172px!important}}
+@media (max-width:1279px){.cadre-tbl{min-width:976px}.cadre-lv,.cadre-tbl .colsz{display:none}.cadre-tbl :is(.ptable__head,.ptable__row){grid-template-columns:84px 40px 114px 44px minmax(110px,1.4fr) minmax(80px,1fr) 66px 100px minmax(56px,.6fr) minmax(110px,1.4fr) 172px!important}}
 /* a read-only total: no ▲ ▼ and no button in the rows, so the table is narrower */
 @media (max-width:1279px){.cadre-tbl--all{min-width:744px}.cadre-tbl--all :is(.ptable__head,.ptable__row){grid-template-columns:12px 40px 88px 40px minmax(110px,1.4fr) minmax(80px,1fr) 66px 100px minmax(48px,.5fr) minmax(80px,1fr) 120px!important}}
 .lv{display:flex;flex-direction:column;gap:14px}

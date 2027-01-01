@@ -11,6 +11,7 @@ import { Workbook } from '../src/main/xlsx';
 import { readBook } from '../src/main/sources';
 import { Store } from '../src/main/db';
 import { dutyCheck } from '../src/main/excel';
+import { DEFAULT_BLOCKS, DEFAULT_BLOCKS_SPEN } from '../src/core/model/defaultBlocks';
 import { fakePeople, fakeState } from './fixtures';
 
 const ctx = { today: '2026-10-12', newId: () => Math.random().toString(36).slice(2) };
@@ -21,7 +22,7 @@ const noCodes = (list: any[]) => list.map(b => ({ ...b, posts: b.posts.map(({ co
 describe('κωδικοί θέσεων', () => {
   it('παλιές ρυθμίσεις: κάθε θέση παίρνει κωδικό, και οι δικές σου υπηρεσίες γράμμα + αριθμό χωρίς διπλούς', () => {
     const mine = { id: 'c1', kind: 'other', name: 'Πύλη', armed: false, custom: true, posts: [{ k: 'c1a', label: 'Πύλη 1', short: '1' }, { k: 'c1b', label: 'Πύλη 2', short: '2' }] };
-    const old = { ...DEFAULT_SETTINGS, rev: 2, blocks: [...noCodes(DEFAULT_SETTINGS.blocks), mine], blocksSpen: noCodes(DEFAULT_SETTINGS.blocksSpen) };
+    const old = { ...DEFAULT_SETTINGS, rev: 2, blocks: [...noCodes(DEFAULT_BLOCKS), mine], blocksSpen: noCodes(DEFAULT_BLOCKS_SPEN) };
     const m = migrateSettings(old as any);
     expect(m.rev).toBe(5);
     const code = (k: string, list = m.blocks) => list.flatMap(b => b.posts).find(p => p.k === k)!.code;
@@ -35,12 +36,12 @@ describe('κωδικοί θέσεων', () => {
   });
   it('λάθη στους κωδικούς: διπλός, σκέτο γράμμα, κωδικός απουσίας', () => {
     const set = (k: string, code: string) => ({ ...DEFAULT_SETTINGS, blocks: DEFAULT_SETTINGS.blocks.map(b => ({ ...b, posts: b.posts.map(p => (p.k === k ? { ...p, code } : p)) })) });
-    expect(codeErrors(set('th2', 'θ1α')).join()).toMatch(/«θ1α» είναι και στο/);
+    expect(codeErrors(set('th2', 'θ1')).join()).toMatch(/«θ1» είναι και στο/);
     expect(codeErrors(set('th2', 'Θ')).join()).toMatch(/σκέτο γράμμα/);
     expect(codeErrors(set('mg1', 'Κ.Α')).join()).toMatch(/απουσίας/);
     expect(codeErrors(set('th1', 'Θ1')).length).toBe(0);   // ίδια θέση με τον κωδικό της ΣΠΕΝ: δεν είναι διπλός
     const s = fakeState(5);
-    expect(() => run(s, { t: 'editBlock', phase: 'sven', id: 'th', name: '', n: 4, hrs: {}, codes: { th2: 'Θ1α' } })).toThrow(/Θ1α/);
+    expect(() => run(s, { t: 'editBlock', phase: 'sven', id: 'th', name: '', n: 4, hrs: {}, codes: { th2: 'Θ1' } })).toThrow(/Θ1/);
     const s2 = run(s, { t: 'editBlock', phase: 'sven', id: 'th', name: '', n: 4, hrs: {}, codes: { th2: ' Θ2-Α ' } });
     expect(codeOf(s2.settings, 'th2', 'th')).toBe('Θ2-Α');
     expect(readDuty('θ2α', s2.settings)).toEqual({ k: 'th2', kind: 'th' });
@@ -95,11 +96,13 @@ describe('υπηρεσίες χωρίς θέση και προηγούμενες
     st.close();
   });
   it('μηνιαίος έλεγχος υπηρεσιών: κωδικός θέσης, και σκέτο γράμμα για όσους δεν είχαν θέση', async () => {
-    const s = { ...fakeState(5), guards: { '2026-10-05': { th6: 1, mg2: 3 } }, dutyLog: { '2026-10-05': [{ pid: 2, kind: 'th' as const }] } };
+    const s = { ...fakeState(5), guards: { '2026-10-05': { op2: 1, mg2: 3 } }, dutyLog: { '2026-10-05': [{ pid: 2, kind: 'th' as const }] } };
     const r = await dutyCheck(s, '2026-10');
     const wb = await Workbook.open(r.data); const rows = await wb.values(wb.sheetNames()[0]);
     const col = rows[2].indexOf('5'); const row = (pid: number) => rows.find(x => x[2] === s.people[pid - 1].last && x[3] === s.people[pid - 1].first)!;
-    expect([row(1)[col], row(2)[col], row(3)[col]]).toEqual(['Θ2β', 'Θ', 'Μ2']);
-    const th = rows[2].indexOf('Θ'); expect([row(1)[th], row(2)[th]]).toEqual([1, 1]);
+    expect([row(1)[col], row(2)[col], row(3)[col]]).toEqual(['ΟΠ2', 'Θ', 'Μ2']);
+    // rev 9 (Michael 11/12): the 2nd table of ΣΒΕΝ is the Οπλοφύλακες, as in ΣΠΕΝ: not a Θ, but in the total
+    const th = rows[2].indexOf('Θ'); const sum = rows[2].indexOf('ΣΥΝ.');
+    expect([row(1)[th], row(2)[th], row(1)[sum], row(2)[sum]]).toEqual([undefined, 1, 1, 1]);
   });
 });

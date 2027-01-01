@@ -31,12 +31,12 @@ export const GRID =
   '84px 40px 114px 44px minmax(110px,1.4fr) minmax(80px,1fr) 66px 100px minmax(56px,.6fr) minmax(110px,1.4fr) 172px';
 
 /**
- * The same columns with narrow ones before the buttons: one for each kind of leave (ΚΑ, ΑΜΔ…) and «Απαλλ.»
+ * The same columns with narrow ones before the buttons: one for each kind of leave (ΚΑ, ΑΜΔ…) and «Απαλλαγή» (80 px: the word is read whole)
  * (Michael 17/11; one column per kind: comment of a colleague, #369). Below 1280 px they hide (`.cadre-tbl` in
  * legacy.css) and the table goes back to `GRID`.
  * @param nq - how many kinds of leave have a column
  */
-export const gridLv = (nq: number) => GRID.replace(/ 172px$/, ' 58px'.repeat(nq) + ' 62px 172px');
+export const gridLv = (nq: number) => GRID.replace(/ 172px$/, ' 58px'.repeat(nq) + ' 80px 172px');
 
 /**
  * «Όλη η Μονάδα» (read only, so the «Δήλωσε κατάσταση» column is empty): the column «Λόχος/Ίλη» goes after «Θέση» and
@@ -49,7 +49,22 @@ export const gridLv = (nq: number) => GRID.replace(/ 172px$/, ' 58px'.repeat(nq)
  * @see test/levels-17-cadre-office.test.ts
  */
 export const gridAll = (nq: number) =>
-  GRID.replace(/^84px/, '12px').replace(/ 172px$/, ' minmax(110px,1.4fr)' + ' 58px'.repeat(nq) + ' 62px');
+  GRID.replace(/^84px/, '12px').replace(/ 172px$/, ' minmax(110px,1.4fr)' + ' 58px'.repeat(nq) + ' 80px');
+
+/**
+ * One key per column of `gridLv` / `gridAll` (head order), for the widths the user sets (`grafeio.prefs` `colW`):
+ * a new kind of leave adds a column without moving the width of another.
+ * @param lvIds - the ids of the leave columns
+ * @param withOffice - «Όλη η Μονάδα»: «Λόχος/Ίλη» before «Κατάσταση» and no button column
+ */
+export const cadreKeys = (lvIds: readonly string[], withOffice: boolean): string[] => [
+  'drag', 'aa', 'rank', 'os', 'last', 'first', 'am', 'phone', 'post',
+  ...(withOffice ? ['office'] : []),
+  'st',
+  ...lvIds.map((id) => 'lv:' + id),
+  'apal',
+  ...(withOffice ? [] : ['act']),
+];
 
 /** The views of the screen (nav param `cview`): the list, the monthly leave plan, the duties of the cadre and, from PA.4, the benefit measures. */
 export const CADRE_VIEWS = [

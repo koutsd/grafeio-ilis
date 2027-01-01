@@ -45,13 +45,13 @@ describe('the seat words', () => {
   const s = fakeState(40);
   it('the facts of a seat: service, number, hours; an unknown seat has none', () => {
     const f = seatFacts(s.settings, 'sven', 'th2')!;
-    expect(f).toMatchObject({ svc: 'Θαλαμοφύλακες (α΄ πίνακας)', no: '2ος', shift: '', slots: ['16:00-18:00', '00:00-02:00', '08:00-10:00'] });
+    expect(f).toMatchObject({ svc: 'Θαλαμοφύλακες', no: '2ος', shift: '', slots: ['16:00-18:00', '00:00-02:00', '08:00-10:00'] });
     expect(seatFacts(s.settings, 'sven', 'nope')).toBeNull();
-    expect(seatFacts(s.settings, 'sven', 'th6')!).toMatchObject({ svc: 'Θαλαμοφύλακες (β΄ πίνακας)', no: '2ος' });
+    expect(seatFacts(s.settings, 'sven', 'op2')!).toMatchObject({ svc: 'Οπλοφύλακες', no: '2ος' });
   });
   it('the words of the text cell are filled for its seat: name, number, hours of the shifts, hours of the service', () => {
     const at = (t: string, more: object = {}) => seatText({ text: t, k: 'th2', ...more } as never, s.settings, 'sven');
-    expect(at('{svc} {seatNo}')).toBe('Θαλαμοφύλακες (α΄ πίνακας) 2ος');
+    expect(at('{svc} {seatNo}')).toBe('Θαλαμοφύλακες 2ος');
     expect(at('{hours}', { hf: 'h2' })).toBe('16:00-18:00 / 00:00-02:00 / 08:00-10:00');
     expect(at('{hours}')).toBe('16-18 / 00-02 / 08-10');   // no form: the default
     expect(at('ώρες: {hours}', { hf: 'h3' })).toBe('ώρες: 16:00 - 18:00, 00:00 - 02:00, 08:00 - 10:00');
@@ -77,7 +77,7 @@ describe('in the map', () => {
   const s: AppState = fakeState(40);
   it('mapValues: the seat words, then the day words; the hours follow the service when its shifts change', () => {
     const slots = [text('C5', '{svc} · {seatNo} · {hours} · {date}', { k: 'th1', hf: 'h2' }), text('C6', '{hours}', { k: 'th1' }), text('C7', 'ΩΡΕΣ {hours}')];
-    expect(mapValues(s, D, map(slots)).map((x) => x.value)).toEqual(['Θαλαμοφύλακες (α΄ πίνακας) · 1ος · 14:00-16:00 / 22:00-00:00 / 06:00-08:00 · 16/11/2026', '14-16 / 22-00 / 06-08', 'ΩΡΕΣ {hours}']);
+    expect(mapValues(s, D, map(slots)).map((x) => x.value)).toEqual(['Θαλαμοφύλακες · 1ος · 14:00-16:00 / 22:00-00:00 / 06:00-08:00 · 16/11/2026', '14-16 / 22-00 / 06-08', 'ΩΡΕΣ {hours}']);
     // the shifts of the duty change in the settings: the paper changes, nothing is stored in the map
     const changed: AppState = { ...s, settings: { ...s.settings, blocks: s.settings.blocks.map((b) => (b.id === 'th' ? { ...b, shift: { every: 60 } } : b)) } as never };
     const v = mapValues(changed, D, map([slots[0]])).map((x) => String(x.value))[0];

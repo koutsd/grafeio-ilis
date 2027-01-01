@@ -8,6 +8,7 @@ import { currentEsso, essoName, parseEsso, type Esso } from '../../../../shared/
 import { essoChoices, firstChoice } from '../../../../core/esso/nextSeries';
 import type { EssoInfo, EssoStart, ImportPreview } from '../../../../shared/api';
 import { unitKindOf, type UnitKind } from '../../../../shared/unit';
+import type { Settings } from '../../../../core/model/settings';
 import { useStore } from '../../../shared/model';
 import { useToast } from '../../../shared/ui';
 import { essoStartArgs, joinDir } from './essoView';
@@ -20,7 +21,16 @@ export type UnitForm = {
   unitKind: UnitKind;
   unit: [string, string, string];
   unitName: string;
+  head: string[]; // the 2 lines of the ΗΚΑΙ head (empty = the form's); the Επιλαρχία number writes line 2
 };
+
+/** The unit form as the settings have it now (the ΗΚΑΙ head with its 2 lines, blank = the form's). */
+const unitFormFrom = (st: Settings): UnitForm => ({
+  unitKind: unitKindOf(st),
+  unit: [...st.unit] as [string, string, string],
+  unitName: st.unitName,
+  head: [st.hkai?.head?.[0] || '', st.hkai?.head?.[1] || ''],
+});
 
 /** Asks for a folder, starting at `def`; a picked folder goes to `set`. */
 const choose = async (def: string, set: (d: string) => void) => {
@@ -88,11 +98,7 @@ export function useNewEsso(info: EssoInfo, onDone: (r: EssoStarted) => void) {
   // the planned end of training, ISODate or '' (optional)
   const [end, setEnd] = useState('');
   // Where the unit is (Michael, 18/10): ίλη → ΗΚΑΙ, λόχος → ΗΚΑΛ; the header changes with it and is fixed here.
-  const [u, setU] = useState<UnitForm>(() => ({
-    unitKind: unitKindOf(state.settings),
-    unit: [...state.settings.unit] as [string, string, string],
-    unitName: state.settings.unitName,
-  }));
+  const [u, setU] = useState<UnitForm>(() => unitFormFrom(state.settings));
   const [root, setRoot] = useState<string>(info.archiveRoot);
   // The sergeant's own folder for the new ΕΣΣΟ; null means newRoot\<name>.
   const [dir, setDir] = useState<string | null>(null);

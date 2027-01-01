@@ -161,8 +161,9 @@ export function WeaponState(props: WeaponStateProps) {
               {times}
             </span>
           ))}
+        {/* the time and the reason right of ΕΝΤΟΣ / ΕΚΤΟΣ, not under it (Dimitris 11/12) */}
+        {why}
       </div>
-      {why}
       {open &&
         (m ? (
           <InPop p={p} m={m} anchor={ref} onClose={() => setOpen(false)} onEdit={setEdit} />

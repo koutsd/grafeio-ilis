@@ -8,7 +8,7 @@
 // Owner layer: core/commands (pure: no fs, no Electron, no React).
 // Why: PB.3a (Michael 15/12, mockups A16-A21): «Τίποτα δεν αποθηκεύεται πριν το τέλος του οδηγού», and one «Αναίρεση».
 // Covering test: test/pb3-svc-wizard.test.ts.
-import { phaseList, phaseName } from '../../model/settingsAccess';
+import { isShared, phaseList, phaseName } from '../../model/settingsAccess';
 import type { Phase } from '../../model/duty';
 import type { AppState } from '../../model/state';
 import type { CommandOf, Ctx, Result } from '../types';
@@ -25,6 +25,12 @@ function withNewSet(s: AppState, set: Extract<CommandOf<'addServices'>['set'], {
   const { cellMaps: _copied, ...rest } = made.settings;
   const settings = {
     ...rest,
+    // one list of services (rev 9): an empty set = every service but the Λ/Υ-Δ/Υ is off in it
+    blocks: isShared(made.settings)
+      ? made.settings.blocks.map((b) =>
+          b.kind === 'ly' || b.gone || b.offIn?.includes(id) ? b : { ...b, offIn: [...(b.offIn || []), id] },
+        )
+      : made.settings.blocks,
     ...(s.settings.cellMaps ? { cellMaps: s.settings.cellMaps } : {}),
     phases: (made.settings.phases || []).map((x) =>
       x.id === id ? { ...x, blocks: x.blocks.filter((b) => b.kind === 'ly') } : x,

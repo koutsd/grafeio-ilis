@@ -181,13 +181,14 @@ function useRoster(b: ReturnType<typeof usePeopleBase>) {
     (v) => v.unit === unit && v.room === room && v.filter === filter && normGreek(v.q) === normGreek(dq.trim()),
   );
   const E = useEssoSplit(); // PD.2b: «Οργανική / ΕΣΣΟ / Όλοι» cuts the rows drawn (no guests = nothing changes)
+  const stOf = (p: Person) => (withSt ? filterStatus(filter as RosterFilter, ssOf.get(p.id) || []) : undefined);
   const rows = useMemo(() => {
-    const all = sortRows(listFor({ unit, room, filter }, dq), sort, !!dq, lists);
+    const all = sortRows(listFor({ unit, room, filter }, dq), sort, !!dq, lists, stOf);
     return E.split && E.val !== 'all' ? all.filter(E.keep) : all;
   }, [dq, filter, unit, room, sort, listFor, lists, E.split, E.val, E.keep]);
   const total = active.length;
   const sub = { essoList, subList, withSub: subList.length > 0, subChips: subList.length <= SUB_CHIPS_MAX };
-  return { all, unit, room, subHead, gen: shown.gen, tree, UNITS, days, active, total, views, lists, withSt, ssOf, counts, rooms, relList, eidList, viewN, curView, rows, E, ...sub };
+  return { all, unit, room, subHead, gen: shown.gen, tree, UNITS, days, active, total, views, lists, withSt, ssOf, counts, rooms, relList, eidList, viewN, curView, rows, stOf, E, ...sub };
 }
 
 /** The hooks of the «Δυναμολόγιο» list, in the order the screen always called them. */
@@ -200,7 +201,6 @@ export function usePeople() {
   const narrow = useMedia('(max-width: 1279px)');
   const noPR = useMedia('(max-width: 1599px)');
   const actions = peopleActions({ ...b, ...r });
-  const stOf = (p: Person) => (r.withSt ? filterStatus(b.filter as RosterFilter, r.ssOf.get(p.id) || []) : undefined);
   const pick = usePick();
   const [leaving, setLeaving] = useState(false);
   const [skipping, setSkipping] = useState(false); // «Χωρίς υπηρεσία ως…» (PR 2.4)
@@ -212,7 +212,6 @@ export function usePeople() {
     rowH,
     narrow,
     noPR,
-    stOf,
     ...actions,
     pick,
     leaving,

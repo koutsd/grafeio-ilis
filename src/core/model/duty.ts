@@ -129,6 +129,9 @@ export interface BlockDef {
   // unarmedStrict (PD.1): the UNARMED seats (`PostDef.unarmed`) of an ARMED duty are «Αυστηρά»: the unarmed go first,
   // an armed man only as the last choice. Only when armed and the duty has unarmed seats; missing = as always.
   unarmedStrict?: true;
+  // offIn (Michael 11/12, settings rev 9): the forms (ΣΒΕΝ, ΣΠΕΝ, own) where the service is switched off; missing = on
+  // in every form. There is one list of services for all forms (core/model/sharedServices.ts).
+  offIn?: Phase[];
 }
 /**
  * «Ίδια άτομα για X μέρες» of a duty (Michael 1/12, main #435): periods of `days` days counted from the day `from`. On

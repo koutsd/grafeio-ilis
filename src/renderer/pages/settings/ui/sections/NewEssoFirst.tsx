@@ -12,6 +12,7 @@ import { UnitKindField } from '../../../../features/hk-rows';
 import { fnShown } from '../../../../shared/lib/functions';
 import { Alert, DateField, GoLink } from '../../../../shared/ui';
 import type { WizardModel } from './NewEssoSteps';
+import { UnitNumsField } from './UnitNums';
 
 const HEADER_HELP = 'Ισχύουν για όλα τα Excel της νέας ΕΣΣΟ· αλλάζουν και μετά από Ρυθμίσεις › Μονάδα και έντυπα.';
 
@@ -44,6 +45,13 @@ function HeaderFold({ m }: { m: WizardModel }) {
           report={hkai}
           value={u.unitKind}
           onChange={(k: UnitKind) => setU({ ...u, unitKind: k, ...unitSettingsFor(u, k, u.unitKind) })}
+        />
+        <UnitNumsField
+          value={u}
+          kind={u.unitKind}
+          onChange={setU}
+          idPrefix="ne-num"
+          hkai={fnShown(m.state.settings, 'hkai')}
         />
         <div className="field-row">
           {[0, 1, 2].map((i) => (

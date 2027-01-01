@@ -55,12 +55,12 @@ describe('δικά σου ιατρικά χωρίς «συμπεριφέρετα
   });
   it('ΗΚΑΙ στους ΕΥ: αλλάζει ο βασικός τύπος, οι υπηρεσίες και η έξοδος μένουν όπως φαίνονταν', () => {
     const old: UserLists = { medKinds: { add: [{ name: 'ΕΛ ΓΥΜΝ', like: 'EA' }] }, stat: { cells: { 'EA:ΕΛ ΓΥΜΝ': { mg: 'yes' } } } };
-    const blocks = DEFAULT_BLOCKS.filter(b => b.kind !== 'ly');
+    const blocks = fakeState(5).settings.blocks.filter(b => b.kind !== 'ly');   // the one list of services (rev 9)
     const next = statRebase(old, 'ΕΛ ΓΥΜΝ', 'EY', blocks);
     expect(next.medKinds!.add![0].like).toBe('EY');
     const before = withLists(declare(fakeState(5), 'EA', 2, 'ΕΛ ΓΥΜΝ'), old);
     const after = withLists(declare(fakeState(5), 'EY', 2, 'ΕΛ ΓΥΜΝ'), next);
-    for (const k of ['th1', 'th5', 'mg1']) expect(!!guardUnavailable(after, D, 2, k), k).toBe(!!guardUnavailable(before, D, 2, k));
+    for (const k of ['th1', 'op1', 'mg1']) expect(!!guardUnavailable(after, D, 2, k), k).toBe(!!guardUnavailable(before, D, 2, k));
     expect(guardUnavailable(after, D, 2, 'mg1')).toBeNull();   // το «μαγειρεία ναι» κρατήθηκε
     expect(!!outBlock(after, D, 2)).toBe(!!outBlock(before, D, 2));
     expect(hkaiCounts(after, D).kol).toBe(hkaiCounts(before, D).kol + 1);

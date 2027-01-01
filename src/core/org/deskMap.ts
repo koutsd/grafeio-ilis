@@ -145,6 +145,7 @@ export const SETTINGS_DESK: Record<keyof Settings, DeskAreaOrAny> = {
   outputDir: 'local',
   fixed: 'duty',
   fixedNoWk: 'duty',
+  fixedTo: 'duty',
   rev: 'local',
   views: 'people',
   sources: 'local',

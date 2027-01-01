@@ -77,6 +77,7 @@ import {
 } from './phases';
 import { handleDelPhase, handleHidePhase, handleDelBlock, handleRestoreBlock, handleSetLyPost } from './blockDelete';
 import { handleBlockVersion } from './blockVersion';
+import { handleFixedDays, handleSetFixed } from './fixed';
 import { handleStayNext } from './stayNext';
 import { handleRefillBroken } from './refillBroken';
 import { handleSetServe } from './setServe';
@@ -215,6 +216,8 @@ export const HANDLERS: { [T in Command['t']]: Handler<T> } = {
   autofillRange: handleAutofillRange,
   fillMonth: handleFillMonth,
   stayNext: handleStayNext,
+  setFixed: handleSetFixed,
+  fixedDays: handleFixedDays,
   refillBroken: handleRefillBroken,
   autofill: handleAutofill,
   clearDay: handleClearDay,

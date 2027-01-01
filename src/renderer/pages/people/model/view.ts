@@ -22,18 +22,13 @@ import { statusesAt, statusesOn } from '../../../../shared/rules';
 import { siOf } from '../../../../shared/si';
 import { ekeState, essoKeyOf, subKeyOf, type SubRow } from '../../../../shared/mode';
 import { itemKey, listOf } from '../../../../shared/ranks';
-import { collator } from '../../../../shared/text';
 import { rkOn } from '../../../entities/person';
 import { UNIT } from '../../../../shared/unit';
 
+export { ariaSort, DEF_SORT, nextSort, sortArrow, sortRows, stSort, type SortState } from './rosterSort';
+
 /** Where the list stands: platoon («Όλη η Ίλη» = `'all'`), room (`null` = every room) and quick filter key. */
 export type Filt = { unit: string; room: number | null; filter: string };
-
-/** The sort kept in the route params: column key and direction (1 up, -1 down). */
-export type SortState = { k: string; dir: number };
-
-/** Sort of a fresh screen: by last name, A to Z. */
-export const DEF_SORT: SortState = { k: 'last', dir: 1 };
 
 // Δυναμολόγιο (Michael, 17/10): μόνο τα στοιχεία του στρατιώτη, με τις στήλες του Δυναμολογίου. Οι άδειες και οι ποινές
 // φαίνονται μόνο στα αντίστοιχα φίλτρα, με μία στήλη ακόμα (τι και από πότε έως πότε)· τα ιατρικά στα «Ιατρικά και ποινές».
@@ -41,7 +36,7 @@ export const DEF_SORT: SortState = { k: 'last', dir: 1 };
 export const COLS: [string, string][] = [
   ['rank', 'Βαθμός'],
   ['spec', 'Ο/Σ'],
-  ['last', 'Επίθετο'],
+  ['last', 'Επώνυμο'],
   ['first', 'Όνομα'],
   ['father', 'Πατρώνυμο'],
   ['asm', 'ΑΣΜ'],
@@ -61,7 +56,7 @@ export const COL_W: Record<string, [string, number]> = {
   last: ['minmax(150px,1.6fr)', 150],
   first: ['minmax(100px,1fr)', 100],
   father: ['minmax(100px,1fr)', 100],
-  asm: ['84px', 84],
+  asm: ['116px', 116], // 4 letters wider (Dimitris 11/12)
   phone: ['102px', 102],
   room: ['76px', 76],
   post: ['minmax(76px,.7fr)', 76],
@@ -86,7 +81,7 @@ export const COL_WN: Record<string, [string, number]> = {
   spec: ['66px', 66],
   last: ['minmax(110px,1.6fr)', 110],
   first: ['minmax(76px,1fr)', 76],
-  asm: ['86px', 86],
+  asm: ['118px', 118], // 4 letters wider (Dimitris 11/12)
   room: ['48px', 48],
   post: ['minmax(52px,.7fr)', 52],
   role: ['minmax(64px,.8fr)', 64],
@@ -180,6 +175,20 @@ export function gridOf(
   return [cols.join(' '), aa + ks.reduce((a, k) => a + w(k)[1], 0) + (withSt ? 220 : 0) + 18];
 }
 
+/** One key per column of `gridOf` (same order): «aa», the column keys, «st» for the status column. */
+export function gridKeys(
+  narrow: boolean,
+  withSt: boolean,
+  unit = false,
+  withSub = false,
+  noPR = false,
+  skip: readonly string[] = [],
+): string[] {
+  const ks = colsOf(narrow, unit, withSub, noPR, undefined, skip).map(([k]) => k);
+  const head = ks.filter((k) => HEAD_KEYS.includes(k));
+  return ['aa', ...head, ...(withSt ? ['st'] : []), ...ks.filter((k) => !HEAD_KEYS.includes(k))];
+}
+
 /** «Άδεια · 12/10–15/10» for the status column and the card badge (`dm` = dd/mm). */
 export const stTxt = (st: Status, lists?: UserLists): string =>
   `${statusKind(st, lists)} · ${dm(st.from)}${st.open ? ' – χωρίς λήξη' : st.to !== st.from ? `–${dm(st.to)}` : ''}`;
@@ -211,41 +220,6 @@ export const passesFilter = (p: Person, filter: string, ss: Status[], lists?: Us
     ? rosterMatch(filter as RosterFilter, p, ss, day)
     : p.active && legacyMatch(filter, ss, lists);
 };
-
-/** The value a column sorts by (room 99 = none, ΔΝ yes first, the Σ.Ι. as written). */
-const sortValue = (p: Person, k: string, lists?: UserLists): string => {
-  if (k === 'room') return String(p.room ?? 99).padStart(2, '0');
-  if (k === 'dn') return p.dn ? '0' : '1';
-  if (k === 'si') return siOf(p, lists).text;
-  return String((p as unknown as Record<string, unknown>)[k] ?? '');
-};
-
-/**
- * The rows in the chosen order. A search on the default sort keeps the order the search gave (best match first).
- * @param list - the filtered people
- * @param sort - column and direction
- * @param searching - true while the search box has text
- */
-export function sortRows(list: Person[], sort: SortState, searching: boolean, lists?: UserLists): Person[] {
-  if (searching && sort.k === 'last' && sort.dir === 1) return list;
-  return [...list].sort(
-    (a, b) =>
-      (collator.compare(sortValue(a, sort.k, lists), sortValue(b, sort.k, lists)) ||
-        collator.compare(a.last, b.last) ||
-        collator.compare(a.first, b.first)) * sort.dir,
-  );
-}
-
-/** The sort after a click on a heading: same column flips the direction, another column starts upwards. */
-export const nextSort = (sort: SortState, k: string): SortState =>
-  sort.k === k ? { k, dir: -sort.dir } : { k, dir: 1 };
-
-/** `aria-sort` of a heading button. */
-export const ariaSort = (sort: SortState, k: string): 'ascending' | 'descending' | 'none' =>
-  sort.k === k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none';
-
-/** The ▲ / ▼ after the heading of the sorted column. */
-export const sortArrow = (sort: SortState, k: string): string => (sort.k === k ? (sort.dir > 0 ? ' ▲' : ' ▼') : '');
 
 /** How many people each quick filter would show, in the chosen platoon and room (the numbers on the chips). */
 export function countFilters(

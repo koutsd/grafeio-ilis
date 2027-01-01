@@ -42,6 +42,8 @@ export interface Prefs {
   tvFirst?: string;
   /** How a view that cannot be changed opens on this PC (view id → look; optional, missing = table). */
   tvLook?: Record<string, import('../../../core/tableview/chartLook').ViewLook>;
+  /** Column widths the user dragged (Dimitris 11/12, optional): px by column key, per table id (`shared/lib/colWidths.ts`). */
+  colW?: Record<string, Record<string, number>>;
 }
 export const DEFAULT_PREFS: Prefs = {
   theme: 'auto',

@@ -4,6 +4,8 @@
 personnel, duties, outs, medical, penalties, ΗΚΑΙ, and Excel/Word outputs filled from templates.
 Target: Windows 7 x64, Intel Atom, 2 GB RAM, no internet. Runtime: Electron 22 = Chromium 108 / V8 10.8 / Node 16.17
 (the last Electron for Win7). npm, TypeScript, React.
+Owner: Dimitris decides and makes the changes.; the earlier decisions
+marked «Michael dd/mm» below stay in force as the record of why the code is as it is.
 All user-facing texts (screens, Excel, Word, guide) are Greek. Code, identifiers and comments are English
 (quote unit terms as they are, e.g. `«ΗΚΑΙ» back page`).
 
@@ -41,13 +43,13 @@ All user-facing texts (screens, Excel, Word, guide) are Greek. Code, identifiers
 - Design system («Γραφείο Λοχία» Design System artifact, https://claude.ai/artifact/D6UzVYtf7F2rsbL4qR9hZ4; DS-1, Michael 8/12):
   `npm run ds:export` writes `dist/design-system/project/` (tokens.json + CONTRAST.md from `scripts/ds/tokens.mjs`, the renderer
   built for a plain browser in `screens/`, the page «Οθόνες» `components/Screens/`); Claude publishes it with the artifact tools
-  after a merge. `npm run ds:local` = the app of this checkout or worktree in a browser (mockApi, hot reload). Workflow (Michael):
+  after a merge. `npm run ds:local` = the app of this checkout or worktree in a browser (mockApi, hot reload). Workflow:
   try a design in the system, see it on «Οθόνες», then apply it in a PR. A new token needs its usage note in `scripts/ds/notes-*.json`
   (`test/ds-tokens.test.ts`). Stages 2 and 3 (Michael 9/12): the 30 component cards are `scripts/ds/components/<Comp>/` (preview + guide written by
   hand; `pairs.json` = the colour pairs whose contrast export adds to each guide; `cards.css` = the card frame); `components/bundle.js` is
   the REAL shared/ui built by `scripts/ds/bundle.mjs` from `bundle-entry.tsx` (React from the page; `DemoStore` for the fields that read
   the store), `bundle.css` = the renderer's built CSS. A change to a shared/ui component's look or props: update its card in the same PR.
-- Golden baseline, only after an output change Michael asked for (rule 1):
+- Golden baseline, only after an output change Dimitris asked for (rule 1):
   `GOLDEN_UPDATE=1 npx vitest run test/golden-outputs.test.ts`, then review `git diff test/golden/outputs.txt`.
 - Architecture baseline, only after you REMOVED violations: `ARCH_UPDATE=1 npx vitest run test/architecture.test.ts`.
   Never grow a baseline entry or add one by hand; fix the code instead.
@@ -55,7 +57,7 @@ All user-facing texts (screens, Excel, Word, guide) are Greek. Code, identifiers
 ## Hard rules (tests cite these numbers)
 1. **Outputs and templates.** Never change on your own initiative the `templates/` files or what the app writes into
    Excel/Word: ΗΚΑΙ/ΗΚΑΛ, Ημερήσια Διαταγή (.docx), Υπηρεσίες/ΦΡΟΥΡΑ, Εξοδούχοι, Δυναμολόγιο; headings, columns, fonts,
-   capitals, signatures, print layout, pagination. An output may change only as part of a feature Michael asked for,
+   capitals, signatures, print layout, pagination. An output may change only as part of a feature Dimitris asked for,
    in that feature's PR, which says which outputs change and updates the golden baseline. Refactor PRs keep every
    output byte-identical: the engines xlsx / forms / hdDocx / print are only moved. Never edit `test/golden/outputs.txt`
    by hand or to make a PR pass.
@@ -706,6 +708,15 @@ src/renderer/    app/ (Root, Shell, routes, shortcuts, styles/index.css layer or
 - «Ατομική καρτέλα» (stage 1, Michael 23/12; ONE NEW Excel paper, no existing output changes): the words and numbers are pure in `core/card/` (`cardMenu`, `cardDoc`, `defaultPick`; the private rows `SOLDIER_PRIVATE` / `CADRE_PRIVATE` are written only from `pick.private`); the file is `main/excelCard.ts` (`personCardBook`, 48 narrow columns, `excelCardLayout.ts`, `excelCardFit.ts` = the app wraps every text itself, nothing shrinks but one too wide word), and `excelCardPages.ts` `finishCard` cuts the pages AFTER `signMade` (fixed `scale`, manual row breaks, the two name rows repeated; never fit-to-page). MadeKind / SigForm / FileId `personCard`; unit lines stay left (`sign.ts`). Tests: `test/person-card-{core,book}.test.ts` (with `test/support/card-{world,check}.ts`).
   Stage 2 (button, window, outputs; no existing output changes): «Εξαγωγή καρτέλας…» on the soldier and cadre cards (`features/card-export`, lazy window; ticks in `model/pick.ts`; `grafeio.prefs.cardPick` keeps the ordinary ticks only, NEVER a private row; hidden screens or tabs go as `pick.closed` (`closedParts`, by `functions.ts`)). IPC `cardPreview` / `cardExport` = `main/features/card` (xlsx, PDF, print from ONE made file; one history line with the NAMES of the private rows). The PDF = a hidden window with the print page (`printPage`, `PRINT_WEB`), `window.pdfPages()` of `previewWindow/printing.ts`, then `printToPDF`. The preview pages and pager are `shared/ui/pvPages.tsx` (also `RealPreview`). Tests: `test/card-export-{model,ui,ipc}.test.ts`.
 - Office levels L2.3 («Συγκεντρωτική δύναμη», Michael 15/12; ONE NEW Excel paper, no existing output changes): the table is pure in `core/org/unitSum.ts` (`unitSumTable`, `unitSumWord` = ΛΟΧΟΣ / ΜΟΝΑΔΑ / ΓΡΑΦΕΙΟ by the level of the offices below, `unitSumStale` = «Για τον 3ο Λόχο τα νούμερα είναι της 05/12.»), the book is `main/excelUnitSum.ts` (`unitSumBook`; `MadeKind` / `SigForm` / `FileId` `unitSum`), the IPC `exportUnitSum` is `main/features/org/unitSumIpc.ts` (rows from the worker job `officeRows`; the stale sentences are warnings of the export); `GUARD.exportUnitSum` is `pass` (it writes only a new file from the copies). The button `features/unit-sum` is on «Σήμερα · Όλη η Μονάδα» and on «Δύναμη» of the total. Test: `test/levels-paper.test.ts`.
+- One list of services for every duty form (settings rev 9, Michael 11/12; the paper change: ΦΡΟΥΡΑ ΣΒΕΝ heading J12 «ΟΠΛΟΦΥΛΑΚΕΣ», the post names
+  «Θαλαμοφύλακας 1ος» / «Οπλοφύλακας 1ος» on every paper, the codes of ΣΠΕΝ (Θ1…Θ4, ΟΠ1…ΟΠ4) in the duty check, the Οπλοφύλακες unarmed): `settings.blocks` is the ONE list (also for the sets of Michael's later PRs: `addServices` of the «Οδηγός υπηρεσιών» makes an empty set through `offIn`),
+  `blocksSpen` and `phases[].blocks` stay empty; `BlockDef.offIn` = the forms where a service is off, and `blocksOf(st, ph)` gives it there as `hidden`
+  (`isShared`, `withBlocks` writes a form's change back: hidden → `offIn`, anything else for every form; `core/model/settingsAccess.ts`). Defaults `DEFAULT_SERVICES`
+  (`core/model/defaultBlocks.ts`: ΣΠΕΝ's list, ΣΚΟΠΟΙ and ΤΑΕ off in ΣΒΕΝ). The upgrade is `core/model/sharedServices.ts` (`shareSettings`: the lists joined, ΣΠΕΝ first;
+  `moveSeats`: seats, permanent persons, aliases, unit codes, cell maps and `dutyFix` of `th5`…`th8` → `op1`…`op4`; `upgradeShared`), run by the store after rev 8
+  (`main/shared/db/revSteps.ts` `REV_STEPS`) and after an undo of an older action (`Store.revert`). Old ΣΒΕΝ codes Θ1α…Θ4β still read (`OLD_SVEN` in `core/duty/dutyCodes.ts`);
+  an old ΣΒΕΝ template with two «ΘΑΛΑΜΟΦΥΛΑΚΕΣ» tables puts the Οπλοφύλακες in the 2nd one (`spareRoomTables` in `main/shared/forms/frouraSeats.ts`). `addPhase` / `delPhase`
+  only change `offIn` (a form whose own services were used stays `gone`, `delShared` in `handlers/blockDelete.ts`). Test: `test/shared-services.test.ts`.
 - A new service: the right hours, code and words (PR 2.17, Michael 11/12; P-015 P-016 P-018 P-026 P-027 P-028 P-029 P-031 P-143 P-104 a b P-159 a; no paper change): «Ώρες» of «Νέα υπηρεσία» has «24ωρη από την ώρα αλλαγής (13:00–13:00)»
   (`h24Range`, `isH24`, `h24Label` in `duty-blocks/model/steps.ts`; stored as the fixed hours «HH:MM-HH:MM», no new field; `HoursField` `h24`). The code: `core/duty/newCode.ts` (`proposeCode`, `codesFor`, `codeProblem`),
   `AddBlockCmd.codes` (optional; `withNewCodes` in `handlers/phases.ts`), `ui/CodeRow.tsx`. `pages/guard/model/savedText.ts` names the part of the rules that changed. `shownCols` / `colWord` (`pages/guard/model/whoView.ts`): «Ποιος κάνει τι» shows
@@ -802,6 +813,14 @@ src/renderer/    app/ (Root, Shell, routes, shortcuts, styles/index.css layer or
 - Last year's leave days of στελέχη go first (Michael 25/12; ΚΥΑ ΦΕΚ Β΄ 2808/2016 άρθρο 2 παρ. 3; paper change ONLY the numbers from 2027 on of «ΑΔΕΙΕΣ-ΑΠΑΛΛΑΓΕΣ ΣΤΕΛΕΧΩΝ», of the days left in «ΠΡΟΓΡΑΜΜΑ ΑΔΕΙΩΝ ΣΤΕΛΕΧΩΝ», of the Έντυπα value `cleave` and of the leave table of the card export; golden unchanged; nothing new is stored): the days of the Κανονική from 01/01 up to the last day (`carryUntil` of «Κανόνες αδειών στελεχών», default 31/01, empty = the whole year) are paid by what the old year left, then by the new year. Pure `core/cadre/leaveCarry.ts` (`yearCarry`, `carryLimit`, from `CARRY_FIRST_YEAR` 2027 on; only the quota with the kind `ka`; a member with nothing written in the old year gets none), read by `quotaBalances` (`prev`, `next`; `today` = also the days he can still take); it is counted again from the leaves each time, so a leave that an older version charged to the wrong year is right at once. «Υπόλοιπο από πέρσι» written by hand wins over the count; «Όπως τις μετρά η εφαρμογή» (`LeaveTab`) deletes it. `core/cadre/leavePaid.ts` = «Μετρά: 10 μέρες από το 2026, 8 από το 2027.» in the status window and the plan toast; `freeIn` (`leaveDays.ts`) frees the holidays at the two ends of a leave, not only its first days. The ΕΠΟΠ / ΟΒΑ kept in «Στρατιώτες» (`core/leaves/sets.ts`) are not changed. Tests: `test/cadre-leave-carry*.test.ts`, `test/sweep-cadre-leave.test.ts`.
 - Απόσπαση, διάθεση and absence against the law (ΦΕΚ proposals 12 and 13, Michael 23/12; screen + core; they only WARN; NO paper change, golden unchanged; all new data optional and additive): ready move reason «ΔΙΑΘΕΣΗ» (`DIA_MOVE` in `core/people/readyItems.ts`, col `allh`). Numbers ONCE in `core/statuses/awayLimits.ts` (`AWAY_LAW` 45 / 60 / 15 / 6 / 15; `Settings.awayLimits` holds only what differs, `null` = no reminder; shape `core/model/awayLimits.ts`). Pure `core/statuses/awayDays.ts` (conscripts only, by `leaveSetOf`; no kind or ΑΠΟΣΠΑΣΗ = απόσπαση; ΣΧΟΛΕΙΟ and own reasons count in neither; days before he came = `Person.leaveBefore` keys `away:aps` / `away:dia`) and `absenceLimit.ts` (AGN / ADK chain, not LIP). Mark `Status.more` («απόφαση για 15 μέρες ακόμα»; `StatusCmd.more`, `addMove.more`). Window line `renderer/entities/away-limit` (`MoveDialog`, Δήλωση step 3), card rows (`person-sheet/model/awayRows.ts`), «Λήξεις» / «Σήμερα» `core/ends/awayEnds.ts` (kind `move` «45 από 45 μέρες» with «Επιστροφή…» = `ReturnDialog` of `widgets/moves-list`; new kind `absence`, 2 days), numbers in `pages/settings/ui/sections/AwayLimitsBox.tsx`, ΦΕΚ rows `apsDays`, `absence`. Tests: `test/away-days.test.ts`, `test/absence-limit.test.ts`, `test/away-limits-ui.test.ts`.
 - «Βοήθεια» (the help; screen only, NO paper change; the menu name, page title and Ctrl+K «Βοήθεια: …»; the route view id stays `guide`): jobs step by step in `src/renderer/help/areas/<area>.ts` (a `HelpTask` in `…Tasks` + its id in ONE group of `…Area`; `guardSetup`, `recordsMore`, `cadreDuty`, `reportsPrint` = the second half of a long area; `types.ts`, `index.ts` = `HELP_AREAS`, `HELP_TASKS`, `DAILY`), pure rules `help/view.ts` (`jobOpen`: `needs` `a,b` any, `a+b` all, and `go` must be shown), `help/search.ts`, `help/palette.ts` (Ctrl+K, at most 6 rows, loaded when the palette opens: no job text in the first chunk). The older topics (`guideText.ts`, `guide*.ts`) are the reference part «Τι σημαίνει» (`HelpArea.refs`; every topic in exactly one area; the same lists in `AREA_REFS` of `guideTopic.ts`, read by `areaFor` = the F1 / top bar target; `helpRoute` = the route params `area` / `task` / `topic`, `fek`). Page `pages/guide` (`model/useGuide.ts` `pageOf`), steps card `features/help-steps` (`app/HelpStepsProvider.tsx`, `useHelpSteps` of `shared/model`; opened by «Άνοιξε: …», above windows, at the right, at the left while a window is open, never saved). A body: lines `1. ` = steps (2 to 9), at most one result line, `! ` = warning; every «name» in it must be a text of the app (`test/help-tasks.test.ts` `ALLOW` for a number or a typed word). A PR that changes a screen, a button name or the steps of a job updates its job texts (and its reference topic). Tests: `test/help-{tasks,search,screen}.test.ts`.
+- Sentries 1ος / 2ος (settings rev 10, Dimitris 11/12; the paper change: the sentry names on every paper, «1η»/«2η» in the Α/Α of «ΣΚΟΠΟΙ» of ΦΡΟΥΡΑ ΣΠΕΝ,
+  the codes Σ1α…Σ2β in the duty check): `sentryWords` (`core/model/defaultBlocks.ts`, also used by `reshapeBlock`) gives «Σκοπός 1ος (α)», «1ος α», «Σ1α»; the keys
+  sk3a…sk4b stay. The upgrade `core/model/sentryNames.ts` (`upgradeSentries`, `REV_STEPS` and `Store.revert`) replaces only the words the app gave; the old codes Σ3α…Σ4β still read
+  (`OLD_SVEN` in `core/duty/dutyCodes.ts`). Test: `test/sentries-1-2.test.ts`.
+- Permanent people enter by themselves (Dimitris 12/12; no change of a form's look, the names of `settings.fixed` are simply in `guards` earlier): `core/duty/fixedSeats.ts`
+  (`putFixed` = the EMPTY seats from today to `FIXED_DAYS` = 30 days, with `fixedAway` of `autofill.ts` as the one check; `dropFixed` = the old man's seats after today). `settings.fixedTo` (additive, per post key)
+  = the last day done, so a seat the user empties is not filled again. Commands `setFixed` (`FixedDialog`, ONE service, one undo) and `fixedDays` (main's `daily()`, no undo) in `core/commands/handlers/fixed.ts`;
+  `setPhase` also calls `putFixed`. A day he is away stays empty and the text names it. Test: `test/fixed-auto.test.ts`.
 - Enforced by `test/architecture.test.ts`: imports only go downwards in that renderer order; no slice-to-slice
   import within a layer; import a slice only through its `index.ts`; renderer never imports main; core and shared
   stay free of Node, Electron, React and htm; no new import cycle.
@@ -931,18 +950,18 @@ src/renderer/    app/ (Root, Shell, routes, shortcuts, styles/index.css layer or
   `core/`, `main/`, `preload/`, store, IPC, build config = architecture. Shared UI primitives: architecture splits
   them with the same API, then their look is UI work. Print window: markup = UI, pagination = architecture.
 
-## Working with Claude Code on Michael's PC (Michael 8/12, moved from the cloud project)
+## Working with Claude Code on Dimitris's PC (from 11/12; Michael 8/12 moved it from the cloud project)
 - Start of a session: if `docs/handover/START-HERE.md` exists, read it first. `docs/handover/` is local only (in
   `.gitignore`: the repo is public). The plan of the work that is left is `docs/handover/REMAINING-PLAN.md`.
 - Memory: the project memory of the cloud project is in `docs/handover/memory/` (`MEMORY.md` = the index; read it, then
-  the topic file before work on that topic). Write each new decision of Michael, PR number and open question to
+  the topic file before work on that topic). Write each new decision of Dimitris, PR number and open question to
   `docs/handover/decisions.md` in the same session (date, his words, what it changes). Never commit `docs/handover/`,
   and never put real data of the unit (names, ΑΣΜ, phones, files from `data/` or `samples-private/`) in a commit or a PR.
 - Models: a plan, a design, a review and any work on the duty calculator, ΗΚΑΙ, Έντυπα, print, multi-file features or
   proposals = Opus; building an approved plan or a small clear-cut fix = Sonnet 5.6 (`/model`). Never Fable.
-  A new feature: plan (+ mockup) first, build only after Michael approves it.
-- Merge your own PR into `main` when typecheck, test and build pass on CI (`elegxos`), then tell Michael in one line.
-  Never merge with a red check. An output (Excel, Word, print) changes only in a feature Michael asked for (rule 1).
+  A new feature: plan (+ mockup) first, build only after Dimitris approves it.
+- Merge your own PR into `main` when typecheck, test and build pass on CI (`elegxos`), then tell Dimitris in one line.
+  Never merge with a red check. An output (Excel, Word, print) changes only in a feature Dimitris asked for (rule 1).
 - Almost nothing is tested on real Win7, real Excel or a real printer: say so in a report; never claim "works on Win7".
 - Permissions: `.claude/settings.json` allows the checks and git work, asks before a push, a PR, a merge or a golden or
   architecture baseline update, and denies `package:*`, force pushes, a push to `main` and reading `data/`.
@@ -953,12 +972,9 @@ src/renderer/    app/ (Root, Shell, routes, shortcuts, styles/index.css layer or
   measured).
 - WHEN a PR moves, renames or creates a file or folder this file names -> DO update this file in the same PR.
 
-## Replies to Michael
-Michael's rule (25/11), verbatim: "Before you write any direct response to me, ensure it is written in ASD-STE100
-Simplified Technical English, do not use techno-babble of any kind, do not physicalize things, always use the
-simplest turn of phrase, no need for synonymous phrases for variety, and use active voice."
-- Reply in English, even when Michael writes Greek (Michael 25/11): plain words, outcome first. Everything the app,
-  Excel and Word show stays Greek.
+## Replies to Dimitris
+- Reply in Greek, the language Dimitris writes in: plain words, outcome first, active voice, no techno-babble.
+  Code, identifiers and comments stay English; everything the app, Excel and Word show stays Greek.
 
 ## Subagent model selection
 When spawning subagents (Agent tool), pick the cheapest model that can do the job. Default to Sonnet when unsure.
@@ -966,7 +982,7 @@ When spawning subagents (Agent tool), pick the cheapest model that can do the jo
   mechanical refactors.
 - **Sonnet**: scoped research and synthesis: code exploration, "where is X used", tests for a known function.
 - **Opus**: only when the task needs planning, design tradeoffs or non-obvious judgment.
-- This does not change the thread rule: Opus plans, Sonnet 5.6 implements after Michael approves.
+- This does not change the thread rule: Opus plans, Sonnet 5.6 implements after Dimitris approves.
 - Guardrails: a Haiku subagent never spawns further subagents (if it needs to, it returns to its parent to re-scope);
   max spawn depth is 2; a subagent that needs a smarter model returns to its parent with a summary and never
   escalates itself.

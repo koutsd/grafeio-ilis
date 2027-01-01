@@ -28,7 +28,7 @@ describe('ΦΡΟΥΡΑ ακολουθεί τις υπηρεσίες', () => {
     const b = await out(rename(rename(s, 'sven', 'mg', 'Κουζίνα ΛΟΧΟΥ'), 'sven', 'th', 'Φύλακες θαλάμων'), 'froura.xlsx', 'sven');
     expect(a.d.cells.F26.trim()).toBe('ΜΑΓΕΙΡΕΙΑ'); expect(b.d.cells.F26).toBe('ΚΟΥΖΙΝΑ ΛΟΧΟΥ');
     expect(a.d.cells.C12).toBe('ΘΑΛΑΜΟΦΥΛΑΚΕΣ'); expect(b.d.cells.C12).toBe('ΦΥΛΑΚΕΣ ΘΑΛΑΜΩΝ');
-    expect(b.d.cells.J12).toBe('ΘΑΛΑΜΟΦΥΛΑΚΕΣ');   // ο β΄ πίνακας δεν μετονομάστηκε
+    expect(b.d.cells.J12).toBe('ΟΠΛΟΦΥΛΑΚΕΣ');   // ο πίνακας των οπλοφυλάκων δεν μετονομάστηκε (το πρότυπο γράφει ΟΠΛΟΦΥΛΑΚΕΣ από το rev 9)
   });
   it('ΣΠΕΝ: μετονομασία οπλοφυλάκων και σκοπών', async () => {
     const s = mk('spen');

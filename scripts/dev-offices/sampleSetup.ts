@@ -94,7 +94,8 @@ function unitSettings(w: World, cadre: CadreSpec[]): void {
       text: 'Κανόνες υπηρεσιών',
       rules: {
         ...w.s.rules,
-        dutyMax: 12,
+        // above 12: a man with six duties may still get a whole week of the post with «Ίδια άτομα»
+        dutyMax: 14,
         dutyMaxPer: 'month',
         outRooms: { 3: [1, 2, 3, 4], 4: [5, 6, 7, 8] },
         newAvg: true,

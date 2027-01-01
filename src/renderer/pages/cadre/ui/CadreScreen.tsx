@@ -18,18 +18,23 @@ import { cx } from '../../../shared/lib/cx';
 import {
   ActiveFilter,
   Button,
+  ColResizer,
   MoreMenu,
   type MoreSection,
   PageHeader,
   Select,
   Strip,
   Tabs,
+  useColWidths,
+  useColsReset,
+  type ColWidths,
   type ValueEvent,
 } from '../../../shared/ui';
+import { COLS, colsStyle } from '../../../shared/lib/colWidths';
 import { SigsMenu } from '../../../widgets/export';
 import { pickTab, shownTabs } from '../../../shared/lib/shown';
 import { useStore, Writable } from '../../../shared/model';
-import { cadreTabs } from '../model/view';
+import { cadreKeys, cadreTabs } from '../model/view';
 import { useCadre } from '../model/useCadre';
 import { useMeasuresCount } from '../model/useMeasuresCount';
 import { cadreRow } from './CadreRow';
@@ -42,19 +47,22 @@ type CadreModel = ReturnType<typeof useCadre>;
 /** «Φέρε τα στελέχη από Excel…»: Ρυθμίσεις › Αρχεία Excel starts the import of the cadre file (the one reader, `srcGo`). */
 const bringCadre = (nav: CadreModel['nav']) => nav.go('templates', { tab: 'files', srcGo: 'cadres' });
 
+/** The minimum width of the cadre table in px (legacy.css `.cadre-tbl`). */
+const CADRE_MIN = 960;
+
 /** The header row of the roster table: the shown day (`dateLbl`, empty for today), the leave columns of `year` and, in «Όλη η Μονάδα», «Λόχος/Ίλη». */
-function rosterHead(m: CadreModel) {
-  const { dateLbl, year, lvCols, grid, withOffice, subHead } = m;
+function rosterHead(m: CadreModel, cw: ColWidths) {
+  const { dateLbl, year, lvCols, withOffice, subHead } = m;
   return (
     <>
       {/* biome-ignore lint/a11y/useFocusableInteractive: frozen DOM, the header row is not focusable */}
       {/* biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with role="row" as before */}
-      <div className="ptable__head" role="row" style={{ gridTemplateColumns: grid }}>
+      <div className="ptable__head" role="row" style={{ gridTemplateColumns: COLS }}>
         <span />
         <span>Α/Α</span>
         <span>Βαθμός</span>
         <span>Ο/Σ</span>
-        <span>Επίθετο</span>
+        <span>Επώνυμο</span>
         <span>Όνομα</span>
         <span>ΑΜ</span>
         <span>Τηλέφωνο</span>
@@ -67,16 +75,17 @@ function rosterHead(m: CadreModel) {
           </span>
         ))}
         <span className="cadre-lv" data-tip="Απαλλαγές που μένουν">
-          Απαλλ.
+          Απαλλαγή
         </span>
         {!withOffice && <span />}
+        <ColResizer acts={cw.acts} grid={cw.grid} />
       </div>
     </>
   );
 }
 
 // The «⋯» menu: bring people, the ranks of 2027, own fields, the papers
-function menuSections(m: CadreModel): MoreSection[] {
+function menuSections(m: CadreModel, colsReset: MoreSection): MoreSection[] {
   const { xl, all, exportXl, xlLv, exportLeave, nav } = m;
   return [
     {
@@ -115,12 +124,35 @@ function menuSections(m: CadreModel): MoreSection[] {
         },
       ],
     },
+    colsReset,
   ];
+}
+
+/** Id of the cadre table in `grafeio.prefs` `colW`: «Όλη η Μονάδα» has other columns, so its own widths. */
+const cadreCols = (withOffice: boolean) => (withOffice ? 'cadreAll' : 'cadre');
+
+/** The roster table with the column widths the user set (960 px wide at least, legacy.css `.cadre-tbl`). */
+function CadreTable({ m }: { m: CadreModel }) {
+  const { grid, lvCols, withOffice, rows } = m;
+  const cw = useColWidths(cadreCols(withOffice), grid, CADRE_MIN, cadreKeys(lvCols.map((q) => q.id), withOffice));
+  const style = colsStyle(cw.grid);
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with role="table" as before
+    <div className="ptable ptable--roster" role="table" aria-rowcount={rows.length}>
+      <div style={{ overflowX: 'auto' }}>
+        <div className={cx('cadre-tbl', withOffice && 'cadre-tbl--all')} style={cw.changed ? { ...style, minWidth: cw.min } : style}>
+          {rosterHead(m, cw)}
+          {rows.map((c, i) => cadreRow(c, i, m))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /** The «Στελέχη» page: header with the exports, search and day, filter chips and the roster table. */
 export function CadreScreen() {
   const m = useCadre();
+  const colsReset = useColsReset(cadreCols(m.withOffice));
   const { today, q, setQ, filter, date, days, edit, setEdit, stFor, setStFor, xl, all, counts, rows, active } = m;
   const { setFilter, clear, dateLbl, exportXl, sub, parts, nav } = m;
   // three views (Michael 17/11): the list, the monthly leave plan and the duties of the cadre; the choice stays like the
@@ -176,7 +208,7 @@ export function CadreScreen() {
           headId={m.hp.headId}
           go={(_: boolean, sigs?: Sig[], hid?: string) => exportXl(sigs, hid)}
         />
-        <MoreMenu sections={menuSections(m)} />
+        <MoreMenu sections={menuSections(m, colsReset)} />
         {nav.params.ownf === '1' && <OwnFieldsDialog onClose={() => nav.set({ ownf: undefined })} />}
         </Writable>
       </PageHeader>
@@ -232,15 +264,7 @@ export function CadreScreen() {
       {rows.length === 0 ? (
         <CadreEmpty none={!all.length} clear={clear} bring={() => bringCadre(nav)} onNew={() => setEdit({ hk: 'Λοχίες' })} />
       ) : (
-        // biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with role="table" as before
-        <div className="ptable ptable--roster" role="table" aria-rowcount={rows.length}>
-          <div style={{ overflowX: 'auto' }}>
-            <div className={cx('cadre-tbl', m.withOffice && 'cadre-tbl--all')}>
-              {rosterHead(m)}
-              {rows.map((c, i) => cadreRow(c, i, m))}
-            </div>
-          </div>
-        </div>
+        <CadreTable m={m} />
       )}
       {ranks}
       {edit && <CadreDialog c={edit} onClose={() => setEdit(null)} />}

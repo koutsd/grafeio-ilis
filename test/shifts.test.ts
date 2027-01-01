@@ -128,7 +128,7 @@ describe('ΦΡΟΥΡΑ', () => {
 });
 
 describe('το κουτί κάθε νούμερου μεγαλώνει ή μικραίνει', () => {
-  const th = (s: AppState, every: number, ids = ['th', 'th2']): AppState => ({ ...s, settings: { ...s.settings, blocks: s.settings.blocks.map(b => (ids.includes(b.id) ? { ...b, shift: { every } } : b)) } });
+  const th = (s: AppState, every: number, ids = ['th', 'op']): AppState => ({ ...s, settings: { ...s.settings, blocks: s.settings.blocks.map(b => (ids.includes(b.id) ? { ...b, shift: { every } } : b)) } });
   it('ανά 1 ώρα: 6 γραμμές ανά νούμερο, μία ώρα σε κάθε γραμμή, όλα τα από κάτω κατεβαίνουν', async () => {
     const s = run(th(fakeState(60), 60, ['th']), { t: 'autofill', date: D });
     expect(frouraPer(s)).toEqual([6, 6, 6, 6]);
@@ -246,7 +246,7 @@ describe('δικές μου βάρδιες', () => {
     expect(ps.find(x => x.k === 'th3')!.slots).toEqual(['18:00-20:00', '04:00-07:00']);
     const th4 = ps.find(x => x.k === 'th4')!; expect(th4.slots).toBeNull(); expect(th4.hours).toBe('');
     // ο β΄ πίνακας χωρίς δικές του βάρδιες μένει όπως το έντυπο
-    expect(ps.find(x => x.k === 'th5')!.slots).toEqual(ROT[0]);
+    expect(ps.find(x => x.k === 'op1')!.slots).toEqual(ROT[0]);
   });
   it('θέσεις: δική μου υπηρεσία, κάθε θέση ένα νούμερο, και ζεύγος σκοπών = ένα νούμερο', () => {
     const s = withGate(gate(3, { every: 120, list: [{ from: '08:00', to: '14:00', n: 2 }, { from: '14:00', to: '20:00', n: 0 }, { from: '20:00', to: '23:00', n: 0 }] }));
@@ -255,7 +255,7 @@ describe('δικές μου βάρδιες', () => {
     expect(postBy(s, 'b_gate_3')!.slots).toEqual(['08:00-14:00']);
     // σκοποί: τα δύο του ζεύγους (α, β) έχουν τις ίδιες βάρδιες, το νούμερο = η 3η/4η σκοπιά
     const sp = run(fakeState(10), { t: 'setPhase', phase: 'spen' } as Command);
-    const sk = { ...sp, settings: { ...sp.settings, blocksSpen: sp.settings.blocksSpen.map(b => (b.id === 'sk' ? { ...b, shift: { every: 120, list: [{ from: '14:00', to: '18:00', n: 1 }, { from: '18:00', to: '14:00', n: 0 }] } } : b)) } };
+    const sk = { ...sp, settings: { ...sp.settings, blocks: sp.settings.blocks.map(b => (b.id === 'sk' ? { ...b, shift: { every: 120, list: [{ from: '14:00', to: '18:00', n: 1 }, { from: '18:00', to: '14:00', n: 0 }] } } : b)) } };
     expect(postBy(sk, 'sk3a')!.slots).toEqual(['18:00-14:00']); expect(postBy(sk, 'sk3b')!.slots).toEqual(['18:00-14:00']);
     expect(postBy(sk, 'sk4a')!.slots).toEqual(['14:00-18:00']);
   });

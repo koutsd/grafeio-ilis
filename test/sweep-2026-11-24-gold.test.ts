@@ -9,7 +9,8 @@ import { simulate } from './duty-sim';
 describe('5. παλιά δεδομένα (πριν από τις αλλαγές του 24/11): φορτώνουν, γεμίζουν και βγαίνουν όπως πριν', () => {
   // the results of e0be67d (before the duty limit and the cadre services), 60 days, 40 soldiers; the same numbers as cadre-service.test.ts
   // (new numbers with the look-ahead in every auto-fill, Michael 3/12; and with the day of entry, check of 4/12, Michael 4/12)
-  const GOLD: Record<number, string> = { 1: '1803cf8d77c1cee9b12cd858dc3908db6c6ee99a', 5: '233bd5325566374f73d0fcc00085ad693aa0d7dc' };
+  // one list of services (settings rev 9, Michael 11/12): new numbers; with the old lists (rev 8) the old numbers still come out
+  const GOLD: Record<number, string> = { 1: '9ed17ca48d4b211845589f57d6feb57f956399aa', 5: 'deeafa717c8327108c0545d1ed33d0b1e963ddcc' };
   for (const sd of [1, 5]) it('σπόρος ' + sd + ': οι θέσεις και οι ειδοποιήσεις είναι ίδιες με πριν (sha1)', () => {
     const a = simulate({ seed: sd, n: 40, days: 60 });
     expect(crypto.createHash('sha1').update(JSON.stringify(a.s.guards) + JSON.stringify(a.log)).digest('hex')).toBe(GOLD[sd]);

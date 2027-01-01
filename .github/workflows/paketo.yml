@@ -1,5 +1,5 @@
 # Φτιάχνει τα πακέτα (Windows 7, Ubuntu .deb, macOS) και τα ανεβάζει στα Releases του GitHub,
-# ώστε να κατεβαίνει από οποιοδήποτε κινητό ή PC: github.com/Michael-Gkotsis/grafeio-ilis/releases/latest
+# ώστε να κατεβαίνει από οποιοδήποτε κινητό ή PC: github.com/koutsd/grafeio-ilis/releases/latest
 name: Πακέτα Windows, Ubuntu, macOS
 
 on:

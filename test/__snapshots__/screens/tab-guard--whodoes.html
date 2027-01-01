@@ -49,7 +49,7 @@
       </button>
     </div>
     <button type="button" class="ui-btn ui-btn--link ui-btn--sm" aria-pressed="false" data-tip="Οι υπηρεσίες που έχει μόνο το άλλο σετ υπηρεσιών. Οι απαντήσεις τους μένουν αποθηκευμένες.">
-      Δείξε και τις υπηρεσίες των άλλων σετ (3)
+      Δείξε και τις υπηρεσίες των άλλων σετ (2)
     </button>
     <span class="toolbar__count">
       12 άτομα
@@ -57,8 +57,8 @@
   </div>
   <div class="ptable ptable--whod" role="table" aria-rowcount="12">
     <div class="vlist whod__body" data-rows="12" style="height:560px">
-      <div class="vlist__head" style="min-width:756px;height:60px">
-        <div class="ptable__head whod__head" role="row" style="grid-template-columns:minmax(190px,1.6fr) repeat(4,minmax(80px,88px)) 212px 34px">
+      <div class="vlist__head" style="min-width:836px;height:60px">
+        <div class="ptable__head whod__head" role="row" style="grid-template-columns:minmax(190px,1.6fr) repeat(5,minmax(80px,88px)) 212px 34px">
           <span>
             Στρατιώτης
           </span>
@@ -81,6 +81,14 @@
           <button type="button" class="whod__colhd" aria-pressed="false" data-tip="Θαλαμοφύλακας · ΣΒΕΝ και ΣΠΕΝ. Πάτα: μόνο όσοι δεν κάνουν θαλαμοφύλακας">
             <span class="whod__lbl">
               Θαλαμοφ.
+            </span>
+            <small class="has-n">
+              όχι 1
+            </small>
+          </button>
+          <button type="button" class="whod__colhd" aria-pressed="false" data-tip="Οπλοφύλακας · ΣΒΕΝ και ΣΠΕΝ. Πάτα: μόνο όσοι δεν κάνουν οπλοφύλακας">
+            <span class="whod__lbl">
+              Οπλοφ.
             </span>
             <small class="has-n">
               όχι 1
@@ -126,8 +134,8 @@
           </span>
         </div>
       </div>
-      <div class="vlist__inner" style="height:552px;min-width:756px">
-        <div class="ptable__row whod__row" role="row" style="position:absolute;top:0;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(4,minmax(80px,88px)) 212px 34px">
+      <div class="vlist__inner" style="height:552px;min-width:836px">
+        <div class="ptable__row whod__row" role="row" style="position:absolute;top:0;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(5,minmax(80px,88px)) 212px 34px">
           <span class="whod__name">
             <button type="button" class="linkish" data-tip="ΣΤΡ (ΤΘ) ΔΟΚΙΜΙΟΣ ΑΛΦΑΣ · καρτέλα οπλίτη">
               <b>
@@ -153,6 +161,11 @@
           </span>
           <span class="whod__c">
             <button type="button" class="whod__cell is-on" aria-label="ΣΤΡ (ΤΘ) ΔΟΚΙΜΙΟΣ Α., Θαλαμοφύλακας: Κάνει θαλαμοφύλακας" data-tip="Κάνει θαλαμοφύλακας. Πάτα: δεν κάνει">
+              ✓
+            </button>
+          </span>
+          <span class="whod__c">
+            <button type="button" class="whod__cell is-on" aria-label="ΣΤΡ (ΤΘ) ΔΟΚΙΜΙΟΣ Α., Οπλοφύλακας: Κάνει οπλοφύλακας" data-tip="Κάνει οπλοφύλακας. Πάτα: δεν κάνει">
               ✓
             </button>
           </span>
@@ -187,7 +200,7 @@
           <span class="whod__reset">
           </span>
         </div>
-        <div class="ptable__row whod__row is-odd" role="row" style="position:absolute;top:46px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(4,minmax(80px,88px)) 212px 34px">
+        <div class="ptable__row whod__row is-odd" role="row" style="position:absolute;top:46px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(5,minmax(80px,88px)) 212px 34px">
           <span class="whod__name">
             <button type="button" class="linkish" data-tip="ΣΤΡ (ΔΒ) ΘΕΩΡΗΤΙΚΟΣ ΖΗΤΑΣ · καρτέλα οπλίτη">
               <b>
@@ -213,6 +226,11 @@
           </span>
           <span class="whod__c">
             <button type="button" class="whod__cell is-on" aria-label="ΣΤΡ (ΔΒ) ΘΕΩΡΗΤΙΚΟΣ Ζ., Θαλαμοφύλακας: Κάνει θαλαμοφύλακας" data-tip="Κάνει θαλαμοφύλακας. Πάτα: δεν κάνει">
+              ✓
+            </button>
+          </span>
+          <span class="whod__c">
+            <button type="button" class="whod__cell is-on" aria-label="ΣΤΡ (ΔΒ) ΘΕΩΡΗΤΙΚΟΣ Ζ., Οπλοφύλακας: Κάνει οπλοφύλακας" data-tip="Κάνει οπλοφύλακας. Πάτα: δεν κάνει">
               ✓
             </button>
           </span>
@@ -247,7 +265,7 @@
           <span class="whod__reset">
           </span>
         </div>
-        <div class="ptable__row whod__row" role="row" style="position:absolute;top:92px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(4,minmax(80px,88px)) 212px 34px">
+        <div class="ptable__row whod__row" role="row" style="position:absolute;top:92px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(5,minmax(80px,88px)) 212px 34px">
           <span class="whod__name">
             <button type="button" class="linkish" data-tip="ΣΤΡ (ΤΧ) ΠΑΡΑΔΕΙΓΜΑΤΑΚΗΣ ΖΗΤΑΣ · καρτέλα οπλίτη">
               <b>
@@ -270,6 +288,11 @@
           </span>
           <span class="whod__c">
             <button type="button" class="whod__cell is-on" aria-label="ΣΤΡ (ΤΧ) ΠΑΡΑΔΕΙΓΜΑΤΑΚΗΣ Ζ., Θαλαμοφύλακας: Κάνει θαλαμοφύλακας" data-tip="Κάνει θαλαμοφύλακας. Πάτα: δεν κάνει">
+              ✓
+            </button>
+          </span>
+          <span class="whod__c">
+            <button type="button" class="whod__cell is-on" aria-label="ΣΤΡ (ΤΧ) ΠΑΡΑΔΕΙΓΜΑΤΑΚΗΣ Ζ., Οπλοφύλακας: Κάνει οπλοφύλακας" data-tip="Κάνει οπλοφύλακας. Πάτα: δεν κάνει">
               ✓
             </button>
           </span>
@@ -304,7 +327,7 @@
           <span class="whod__reset">
           </span>
         </div>
-        <div class="ptable__row whod__row is-odd" role="row" style="position:absolute;top:138px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(4,minmax(80px,88px)) 212px 34px">
+        <div class="ptable__row whod__row is-odd" role="row" style="position:absolute;top:138px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(5,minmax(80px,88px)) 212px 34px">
           <span class="whod__name">
             <button type="button" class="linkish" data-tip="ΔΝΕΑΣ (ΠΖ) ΠΙΘΑΝΟΣ ΒΗΤΑΣ · καρτέλα οπλίτη">
               <b>
@@ -327,6 +350,11 @@
           </span>
           <span class="whod__c">
             <button type="button" class="whod__cell is-on" aria-label="ΔΝΕΑΣ (ΠΖ) ΠΙΘΑΝΟΣ Β., Θαλαμοφύλακας: Κάνει θαλαμοφύλακας" data-tip="Κάνει θαλαμοφύλακας. Πάτα: δεν κάνει">
+              ✓
+            </button>
+          </span>
+          <span class="whod__c">
+            <button type="button" class="whod__cell is-on" aria-label="ΔΝΕΑΣ (ΠΖ) ΠΙΘΑΝΟΣ Β., Οπλοφύλακας: Κάνει οπλοφύλακας" data-tip="Κάνει οπλοφύλακας. Πάτα: δεν κάνει">
               ✓
             </button>
           </span>
@@ -361,7 +389,7 @@
           <span class="whod__reset">
           </span>
         </div>
-        <div class="ptable__row whod__row" role="row" style="position:absolute;top:184px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(4,minmax(80px,88px)) 212px 34px">
+        <div class="ptable__row whod__row" role="row" style="position:absolute;top:184px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(5,minmax(80px,88px)) 212px 34px">
           <span class="whod__name">
             <button type="button" class="linkish" data-tip="ΔΝΕΑΣ (ΔΒ) ΥΠΟΘΕΤΙΔΗΣ ΒΗΤΑΣ · καρτέλα οπλίτη">
               <b>
@@ -384,6 +412,11 @@
           </span>
           <span class="whod__c">
             <button type="button" class="whod__cell is-on" aria-label="ΔΝΕΑΣ (ΔΒ) ΥΠΟΘΕΤΙΔΗΣ Β., Θαλαμοφύλακας: Κάνει θαλαμοφύλακας" data-tip="Κάνει θαλαμοφύλακας. Πάτα: δεν κάνει">
+              ✓
+            </button>
+          </span>
+          <span class="whod__c">
+            <button type="button" class="whod__cell is-on" aria-label="ΔΝΕΑΣ (ΔΒ) ΥΠΟΘΕΤΙΔΗΣ Β., Οπλοφύλακας: Κάνει οπλοφύλακας" data-tip="Κάνει οπλοφύλακας. Πάτα: δεν κάνει">
               ✓
             </button>
           </span>
@@ -418,7 +451,7 @@
           <span class="whod__reset">
           </span>
         </div>
-        <div class="ptable__row whod__row is-odd" role="row" style="position:absolute;top:230px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(4,minmax(80px,88px)) 212px 34px">
+        <div class="ptable__row whod__row is-odd" role="row" style="position:absolute;top:230px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(5,minmax(80px,88px)) 212px 34px">
           <span class="whod__name">
             <button type="button" class="linkish" data-tip="ΣΤΡ (ΠΖ) ΦΑΝΤΑΣΙΟΣ ΘΗΤΑΣ · καρτέλα οπλίτη">
               <b>
@@ -426,7 +459,7 @@
               </b>
             </button>
             <small>
-              ΣΤΡ (ΠΖ) · Θ4 · Σ.Ι. Ι3 Άοπλος
+              ΣΤΡ (ΠΖ) · Θ4 · Σ.Ι. Ι3 ΧΟ
               <span class="whod__hint is-bad" data-tip="Δεν μπαίνει σε καμία υπηρεσία λόγω κατάστασης· ξαναμπαίνει μόνος του όταν λήξει">
                 Αύριο: ΚΑ
               </span>
@@ -444,6 +477,11 @@
           </span>
           <span class="whod__c">
             <button type="button" class="whod__cell is-on" aria-label="ΣΤΡ (ΠΖ) ΦΑΝΤΑΣΙΟΣ Θ., Θαλαμοφύλακας: Κάνει θαλαμοφύλακας" data-tip="Κάνει θαλαμοφύλακας. Πάτα: δεν κάνει">
+              ✓
+            </button>
+          </span>
+          <span class="whod__c">
+            <button type="button" class="whod__cell is-on" aria-label="ΣΤΡ (ΠΖ) ΦΑΝΤΑΣΙΟΣ Θ., Οπλοφύλακας: Κάνει οπλοφύλακας" data-tip="Κάνει οπλοφύλακας. Πάτα: δεν κάνει">
               ✓
             </button>
           </span>
@@ -478,7 +516,7 @@
           <span class="whod__reset">
           </span>
         </div>
-        <div class="ptable__row whod__row" role="row" style="position:absolute;top:276px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(4,minmax(80px,88px)) 212px 34px">
+        <div class="ptable__row whod__row" role="row" style="position:absolute;top:276px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(5,minmax(80px,88px)) 212px 34px">
           <span class="whod__name">
             <button type="button" class="linkish" data-tip="ΕΠΟΠ ΛΧΙΑΣ (ΤΘ) ΠΛΑΣΜΑΤΙΚΟΣ ΓΑΜΜΑΣ · καρτέλα οπλίτη">
               <b>
@@ -501,6 +539,11 @@
           </span>
           <span class="whod__c">
             <button type="button" class="whod__cell is-on" aria-label="ΕΠΟΠ ΛΧΙΑΣ (ΤΘ) ΠΛΑΣΜΑΤΙΚΟΣ Γ., Θαλαμοφύλακας: Κάνει θαλαμοφύλακας" data-tip="Κάνει θαλαμοφύλακας. Πάτα: δεν κάνει">
+              ✓
+            </button>
+          </span>
+          <span class="whod__c">
+            <button type="button" class="whod__cell is-on" aria-label="ΕΠΟΠ ΛΧΙΑΣ (ΤΘ) ΠΛΑΣΜΑΤΙΚΟΣ Γ., Οπλοφύλακας: Κάνει οπλοφύλακας" data-tip="Κάνει οπλοφύλακας. Πάτα: δεν κάνει">
               ✓
             </button>
           </span>
@@ -535,7 +578,7 @@
           <span class="whod__reset">
           </span>
         </div>
-        <div class="ptable__row whod__row is-odd" role="row" style="position:absolute;top:322px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(4,minmax(80px,88px)) 212px 34px">
+        <div class="ptable__row whod__row is-odd" role="row" style="position:absolute;top:322px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(5,minmax(80px,88px)) 212px 34px">
           <span class="whod__name">
             <button type="button" class="linkish" data-tip="ΣΤΡ (ΤΧ) ΤΥΧΑΙΟΣ ΚΑΠΠΑΣ · καρτέλα οπλίτη">
               <b>
@@ -561,6 +604,11 @@
           </span>
           <span class="whod__c">
             <button type="button" class="whod__cell is-on" aria-label="ΣΤΡ (ΤΧ) ΤΥΧΑΙΟΣ Κ., Θαλαμοφύλακας: Κάνει θαλαμοφύλακας" data-tip="Κάνει θαλαμοφύλακας. Πάτα: δεν κάνει">
+              ✓
+            </button>
+          </span>
+          <span class="whod__c">
+            <button type="button" class="whod__cell is-on" aria-label="ΣΤΡ (ΤΧ) ΤΥΧΑΙΟΣ Κ., Οπλοφύλακας: Κάνει οπλοφύλακας" data-tip="Κάνει οπλοφύλακας. Πάτα: δεν κάνει">
               ✓
             </button>
           </span>
@@ -595,7 +643,7 @@
           <span class="whod__reset">
           </span>
         </div>
-        <div class="ptable__row whod__row" role="row" style="position:absolute;top:368px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(4,minmax(80px,88px)) 212px 34px">
+        <div class="ptable__row whod__row" role="row" style="position:absolute;top:368px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(5,minmax(80px,88px)) 212px 34px">
           <span class="whod__name">
             <button type="button" class="linkish" data-tip="ΣΤΡ (ΔΒ) ΑΓΝΩΣΤΟΠΟΥΛΟΣ ΔΕΛΤΑΣ · καρτέλα οπλίτη">
               <b>
@@ -618,6 +666,11 @@
           </span>
           <span class="whod__c">
             <button type="button" class="whod__cell is-on" aria-label="ΣΤΡ (ΔΒ) ΑΓΝΩΣΤΟΠΟΥΛΟΣ Δ., Θαλαμοφύλακας: Κάνει θαλαμοφύλακας" data-tip="Κάνει θαλαμοφύλακας. Πάτα: δεν κάνει">
+              ✓
+            </button>
+          </span>
+          <span class="whod__c">
+            <button type="button" class="whod__cell is-on" aria-label="ΣΤΡ (ΔΒ) ΑΓΝΩΣΤΟΠΟΥΛΟΣ Δ., Οπλοφύλακας: Κάνει οπλοφύλακας" data-tip="Κάνει οπλοφύλακας. Πάτα: δεν κάνει">
               ✓
             </button>
           </span>
@@ -652,7 +705,7 @@
           <span class="whod__reset">
           </span>
         </div>
-        <div class="ptable__row whod__row is-odd" role="row" style="position:absolute;top:414px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(4,minmax(80px,88px)) 212px 34px">
+        <div class="ptable__row whod__row is-odd" role="row" style="position:absolute;top:414px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(5,minmax(80px,88px)) 212px 34px">
           <span class="whod__name">
             <button type="button" class="linkish" data-tip="ΣΤΡ (ΠΖ) ΔΕΙΓΜΑΤΑΣ ΛΑΜΔΑΣ · καρτέλα οπλίτη">
               <b>
@@ -678,6 +731,11 @@
           </span>
           <span class="whod__c">
             <button type="button" class="whod__cell is-on" aria-label="ΣΤΡ (ΠΖ) ΔΕΙΓΜΑΤΑΣ Λ., Θαλαμοφύλακας: Κάνει θαλαμοφύλακας" data-tip="Κάνει θαλαμοφύλακας. Πάτα: δεν κάνει">
+              ✓
+            </button>
+          </span>
+          <span class="whod__c">
+            <button type="button" class="whod__cell is-on" aria-label="ΣΤΡ (ΠΖ) ΔΕΙΓΜΑΤΑΣ Λ., Οπλοφύλακας: Κάνει οπλοφύλακας" data-tip="Κάνει οπλοφύλακας. Πάτα: δεν κάνει">
               ✓
             </button>
           </span>
@@ -712,7 +770,7 @@
           <span class="whod__reset">
           </span>
         </div>
-        <div class="ptable__row whod__row" role="row" style="position:absolute;top:460px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(4,minmax(80px,88px)) 212px 34px">
+        <div class="ptable__row whod__row" role="row" style="position:absolute;top:460px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(5,minmax(80px,88px)) 212px 34px">
           <span class="whod__name">
             <button type="button" class="linkish" data-tip="ΣΤΡ (ΤΘ) ΕΙΚΟΝΙΚΟΣ ΕΨΙΛΟΝ · καρτέλα οπλίτη">
               <b>
@@ -735,6 +793,11 @@
           </span>
           <span class="whod__c">
             <button type="button" class="whod__cell is-auto" aria-label="ΣΤΡ (ΤΘ) ΕΙΚΟΝΙΚΟΣ Ε., Θαλαμοφύλακας: Δεν κάνει θαλαμοφύλακας (Πόστο: ΚΨΜ)" data-tip="Δεν κάνει θαλαμοφύλακας (Πόστο: ΚΨΜ). Πάτα για να κάνει παρ’ όλα αυτά">
+              —
+            </button>
+          </span>
+          <span class="whod__c">
+            <button type="button" class="whod__cell is-auto" aria-label="ΣΤΡ (ΤΘ) ΕΙΚΟΝΙΚΟΣ Ε., Οπλοφύλακας: Δεν κάνει οπλοφύλακας (Πόστο: ΚΨΜ)" data-tip="Δεν κάνει οπλοφύλακας (Πόστο: ΚΨΜ). Πάτα για να κάνει παρ’ όλα αυτά">
               —
             </button>
           </span>
@@ -769,7 +832,7 @@
           <span class="whod__reset">
           </span>
         </div>
-        <div class="ptable__row whod__row is-odd" role="row" style="position:absolute;top:506px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(4,minmax(80px,88px)) 212px 34px">
+        <div class="ptable__row whod__row is-odd" role="row" style="position:absolute;top:506px;left:0;right:0;height:46px;grid-template-columns:minmax(190px,1.6fr) repeat(5,minmax(80px,88px)) 212px 34px">
           <span class="whod__name">
             <button type="button" class="linkish" data-tip="ΣΤΡ (ΤΧ) ΠΡΟΣΩΡΙΝΟΣ ΑΛΦΑΣ · καρτέλα οπλίτη">
               <b>
@@ -792,6 +855,11 @@
           </span>
           <span class="whod__c">
             <button type="button" class="whod__cell is-on" aria-label="ΣΤΡ (ΤΧ) ΠΡΟΣΩΡΙΝΟΣ Α., Θαλαμοφύλακας: Κάνει θαλαμοφύλακας" data-tip="Κάνει θαλαμοφύλακας. Πάτα: δεν κάνει">
+              ✓
+            </button>
+          </span>
+          <span class="whod__c">
+            <button type="button" class="whod__cell is-on" aria-label="ΣΤΡ (ΤΧ) ΠΡΟΣΩΡΙΝΟΣ Α., Οπλοφύλακας: Κάνει οπλοφύλακας" data-tip="Κάνει οπλοφύλακας. Πάτα: δεν κάνει">
               ✓
             </button>
           </span>

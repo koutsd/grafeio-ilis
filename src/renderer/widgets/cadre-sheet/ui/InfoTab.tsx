@@ -74,7 +74,7 @@ export function infoTab(
         <dd>{c.sex === 'Α' ? 'Α (άνδρας)' : c.sex === 'Θ' ? 'Θ (γυναίκα)' : '—'}</dd>
         {duty && c.si && <dt>Σ.Ι.</dt>}
         {duty && c.si && <dd>{c.si}</dd>}
-        <dt>Επίθετο</dt>
+        <dt>Επώνυμο</dt>
         <dd>{c.last || '—'}</dd>
         <dt>Όνομα</dt>
         <dd>{c.first || '—'}</dd>

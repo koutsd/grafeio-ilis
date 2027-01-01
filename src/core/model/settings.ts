@@ -22,7 +22,7 @@ import type { LeaveRule } from './leaveRule';
 import type { PunLevelChanges } from './punLevels';
 import type { ServeMonths } from './serve';
 import type { Report, RepTpl } from './reportTypes';
-import { DEFAULT_BLOCKS, DEFAULT_BLOCKS_SPEN } from './defaultBlocks';
+import { DEFAULT_SERVICES } from './defaultBlocks';
 import type { BasePhase, BlockDef, Phase, PhaseDef } from './duty';
 import type { HkaiSettings } from './hkaiSettings';
 import type { RoomSettings } from './rooms';
@@ -70,11 +70,11 @@ export interface Settings {
   place: string; // Αυλώνας (place of the signatures)
   tz?: string; // app time zone: empty = Europe/Athens, 'system' = Windows, otherwise an IANA name (dates.ts)
   clockFix?: number; // clock correction in minutes (−720..720), 0 = none
-  blocks: BlockDef[]; // ΣΒΕΝ
-  blocksSpen: BlockDef[]; // ΣΠΕΝ
+  blocks: BlockDef[]; // the services of every form (rev 9: one list, `BlockDef.offIn`); before rev 9 the ΣΒΕΝ ones
+  blocksSpen: BlockDef[]; // before rev 9: the ΣΠΕΝ ones; from rev 9 always empty (kept for older versions)
   // ΣΒΕΝ/ΣΠΕΝ hidden from the lists (Michael 1/12): they stay as the base of the own forms; missing = none
   phasesOff?: BasePhase[];
-  phases?: PhaseDef[]; // the user's own duty forms (at first a copy of ΣΒΕΝ or ΣΠΕΝ)
+  phases?: PhaseDef[]; // the user's own duty forms; from rev 9 their `blocks` are empty (the one list is `blocks`)
   phase: Phase; // which duty form is in force now
   // holidays the user added (the official ones come by themselves every year, rules.ts)
   holidays: Record<ISODate, string>;
@@ -91,6 +91,7 @@ export interface Settings {
   outputDir: string; // folder for the Excel files (empty = default)
   fixed: Partial<Record<string, number>>; // a permanent person per post (post key: 'ly', 'dy', 'Θ1α'…): goes in by himself every day, out of turn (Michael 24/11: every service)
   fixedNoWk?: Partial<Record<string, true>>; // PR 2.19 (Q9): posts whose permanent person does NOT come on a weekend or a holiday («Και ΣΚ / αργίες» off); missing = on = as before (core/duty/fixedWeekend.ts)
+  fixedTo?: Partial<Record<string, ISODate>>; // per post key: the last day `fixed` was put in by the app; what the user empties up to it stays empty (core/duty/fixedSeats.ts)
   rev: number; // settings revision, for changes of defaults (migrate.ts)
   views?: SavedView[]; // saved lists in «Προσωπικό» (e.g. «Θαλαμάρχες»)
   sources?: Partial<Record<ListKind, SourceBinding>>; // which Excel/sheet/table each kind reads from and writes to
@@ -223,13 +224,13 @@ export const DEFAULT_SETTINGS: Settings = {
   unit: ['ΚΕΝ ΑΥΛΩΝΑ (ΚΕΤΘ)', '2η ΕΠΧΙΑ Ν/Σ', '4η ΙΛΗ'],
   unitName: '4ης ΙΛΗΣ',
   place: 'Αυλώνας',
-  blocks: DEFAULT_BLOCKS,
-  blocksSpen: DEFAULT_BLOCKS_SPEN,
+  blocks: DEFAULT_SERVICES,
+  blocksSpen: [],
   phase: 'sven',
   holidays: {},
   cadre: { Επίλαρχοι: 0, Ίλαρχοι: 0, 'Ανθυπίλαρχοι-Ανθλγοι': 0, Ανθυπασπιστές: 0, ΔΕΑ: 0, Αρχιλοχίες: 0, Επιλοχίες: 0 },
   signers: { sergeant: '', commander: '' },
   outputDir: '',
   fixed: {},
-  rev: 8,
+  rev: 10,
 };
