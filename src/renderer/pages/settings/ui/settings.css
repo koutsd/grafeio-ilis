@@ -23,11 +23,14 @@
 }
 .settings__tabs {
   margin-bottom: var(--gap-3);
-  overflow-x: auto; /* a long tab row scrolls inside itself, never the page (1024 px target) */
 }
+/* P-011: a row of 5 or 6 long tab names wraps to a second line at 1024 px; before, it scrolled inside itself and the last tabs were cut */
 .settings__tabs .ui-tabs {
-  width: max-content;
-  min-width: 100%;
+  flex-wrap: wrap;
+}
+.settings__tabs .ui-tabs button {
+  padding: 8px 9px 10px;
+  font-size: var(--t-sm);
 }
 
 /* Group list. Sticky below the top bar, like the guide topic list. */
@@ -63,6 +66,11 @@
   background: var(--selected);
   color: var(--foreground);
   font-weight: 600;
+}
+.settings__moved {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted-fg);
 }
 .settings__navitem:focus-visible {
   outline: 2px solid var(--ring);
@@ -363,4 +371,10 @@
   margin: var(--gap-4) 0 0;
   font-size: var(--t-md, 16px);
   font-weight: 700;
+}
+/* «Αρχή»: a value nobody saved (the example of a new app) is grey, not bold like a real one (PR 2.28, P-003). */
+.settings__example {
+  color: var(--muted-fg);
+  font-weight: 400;
+  font-style: italic;
 }

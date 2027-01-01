@@ -6,6 +6,7 @@
 // Covering test: test/screens-main.test.ts, test/reports-flow.test.ts.
 import { useCallback, useEffect, useState } from 'react';
 import type { AppState } from '../../../../shared/domain';
+import { hkOwnDropPatch } from '../../../../core/hkai/hkOwnForm';
 import { dropSigMoves, type Layout } from '../../../../shared/layout';
 import { FORM_PARAM, editForm, formOpen, type FormOpen } from '../../../../shared/repPage';
 import { repDate, rowsOf, type RepTpl, type Report } from '../../../../shared/reports';
@@ -14,6 +15,7 @@ import type { LayExtra } from '../../../features/layout-edit';
 import { useNav, useStore, type Nav, type RouteParams, type StoreValue } from '../../../shared/model';
 import { useToast, type Toast } from '../../../shared/ui';
 import { tabOf, type ListTab } from './listView';
+import { formShown } from './repShown';
 import { resetStale } from './staleOwn';
 import { needsAsk, repsOf, tplsOf, uid } from './text';
 import { useRunReport, type RunReport } from './useRunReport';
@@ -31,7 +33,7 @@ export interface AskRun {
 /** The question before a delete: a saved form, or a file of the tab «Τα Excel που έφερα». */
 export type DelAsk = { r: Report } | { t: RepTpl };
 
-type SaveFn = (settings: { reports?: Report[]; reportTpls?: RepTpl[] }, text: string) => Promise<AppState | null>;
+type SaveFn = (settings: { reports?: Report[]; reportTpls?: RepTpl[]; hkaiOwn?: string }, text: string) => Promise<AppState | null>;
 
 interface ListBase {
   store: StoreValue;
@@ -46,7 +48,8 @@ interface ListBase {
 function listSaves({ store, toast, reports, tpls, save, openForm }: ListBase) {
   const { undoMark } = store;
   const del = async (r: Report) => {
-    if (await save({ reports: reports.filter((x) => x.id !== r.id) }, 'Διαγραφή εντύπου «' + r.name + '»'))
+    const patch = { reports: reports.filter((x) => x.id !== r.id), ...hkOwnDropPatch(store.state.settings, r.id) };
+    if (await save(patch, 'Διαγραφή εντύπου «' + r.name + '»'))
       toast({ text: 'Σβήστηκε το έντυπο «' + r.name + '».', actions: [undoMark()] });
   };
   const copy = async (r: Report) => {
@@ -78,7 +81,11 @@ function listSaves({ store, toast, reports, tpls, save, openForm }: ListBase) {
   const staleReset = async (list: Report[]) => {
     const ids = new Set(list.map((x) => x.id));
     if (await save({ reports: resetStale(reports, ids) }, 'Υπογραφές και επικεφαλίδα ' + list.length + ' εντύπων'))
-      toast({ text: list.length + (list.length === 1 ? ' έντυπο παίρνει' : ' έντυπα παίρνουν') + ' ξανά τα τωρινά των Ρυθμίσεων.', actions: [undoMark()] });
+      toast({
+        text:
+          list.length + (list.length === 1 ? ' έντυπο παίρνει' : ' έντυπα παίρνουν') + ' ξανά τα τωρινά των Ρυθμίσεων.',
+        actions: [undoMark()],
+      });
   };
   return { del, copy, delTpl, layoutSave, sigsReset, staleReset };
 }
@@ -164,6 +171,8 @@ export function useReportsList() {
   const tab: ListTab = tabOf(nav.params.repTab);
   const reports = repsOf(state);
   const tpls = tplsOf(state);
+  // the list shows only the forms of open functions; `reports` stays whole, so a save keeps the hidden ones
+  const shown = reports.filter((r) => formShown(state.settings, r));
   const [last, setLast] = useState<Record<string, string>>({});
   const loadLast = useCallback(() => {
     window.api.repLast().then(setLast, () => {});
@@ -189,6 +198,7 @@ export function useReportsList() {
     nav,
     tab,
     reports,
+    shown,
     tpls,
     last,
     loadLast,

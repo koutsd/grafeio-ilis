@@ -13,14 +13,18 @@
 import { MONTHS, addDays, dmy, weekday, type ISODate } from '../lib/dates';
 import { rankTxt } from '../people/ranks';
 import { cadreAbsKinds, cadreAbsOf } from '../people/kinds';
-import { hkRowsOf } from '../people/hkRows';
+import { sideOfListed } from '../people/rankSide';
+import { liveCadreAbs } from '../people/reprimand';
+import { readyCadreOf } from '../people/cadreAbsOwn';
 import type { AppState } from '../model/state';
 import type { Settings } from '../model/settings';
 import type { Cadre, CadreAbs, CadreNoDuty } from '../model/cadreRecord';
 import { holOf } from '../duty/holidays';
 import { orderedCadre } from './cadre';
+import { cutParts } from './leaveDays';
 import { leaveCfgOf, quotaBalances, usesQuota, type QuotaBal } from './balance';
 import { upper, upperKey } from '../lib/text';
+import { inGroup } from './groupsOf';
 
 // ---- κωδικοί και χρώματα ----
 // οικογένεια: ΚΑ (μπλε), ΑΜΔ (πράσινο), άλλο είδος άδειας με υπόλοιπο (τιρκουάζ), απαλλαγή (πορτοκαλί), οτιδήποτε άλλο (ουδέτερο)
@@ -85,6 +89,7 @@ function codeMap(lists: Settings['lists']): Map<string, string> {
   const codes = new Map<string, string>();
   const used = new Set<string>();
   const all = cadreAbsKinds(lists, true);
+  const ready = readyCadreOf(lists); // their codes come last: a code of an existing kind never moves
   const put = (id: string, want: string) => {
     let c = want;
     let i = 2;
@@ -97,7 +102,8 @@ function codeMap(lists: Settings['lists']): Map<string, string> {
     if (c) put(id, c); // the codes you set come first; two equal ones get a number (ΑΑ2…)
   }
   for (const [id] of all) if (SHORT[id] && !codes.has(id)) put(id, SHORT[id]);
-  for (const [id, name] of all) if (!SHORT[id] && !codes.has(id)) put(id, shortOf(name));
+  for (const [id, name] of all) if (!SHORT[id] && !codes.has(id) && !ready.has(id)) put(id, shortOf(name));
+  for (const [id, r] of ready) if (!codes.has(id)) put(id, r.item.code!);
   m = codes;
   codeIdx.set(key, m);
   return m;
@@ -106,7 +112,8 @@ export function planCode(kind: string, settings: Pick<Settings, 'lists' | 'cadre
   const k = cadreAbsOf(kind, settings.lists);
   const base = k?.[0] || '';
   const name = k?.[1] || kind;
-  const code = (k && codeMap(settings.lists).get(k[0])) || planCodeSet(settings.lists, base) || SHORT[base] || shortOf(name);
+  const code =
+    (k && codeMap(settings.lists).get(k[0])) || planCodeSet(settings.lists, base) || SHORT[base] || shortOf(name);
   const fam: PlanFam =
     base === 'ka'
       ? 'ka'
@@ -171,7 +178,7 @@ export function monthIndex(s: Pick<AppState, 'cadreAbs' | 'cadreNoDuty' | 'setti
   const cells = new Map<string, (PlanCell | undefined)[]>();
   const noDuty = new Map<string, (CadreNoDuty | undefined)[]>();
   const codes = new Map<string, PlanCode>();
-  for (const a of s.cadreAbs || []) {
+  for (const a of liveCadreAbs(s.cadreAbs || [], s.settings.lists)) {
     if (a.to < lo || a.from > hi) continue;
     let arr = cells.get(a.cid);
     if (!arr) {
@@ -223,13 +230,13 @@ export function planFilters(settings?: Pick<Settings, 'cadreDuty'>): PlanFilter[
       (g): PlanFilter => ({
         id: 'g:' + g.id,
         label: g.name || g.id,
-        match: (c, x) => x.s.cadreDutyOf?.[c.id]?.group === g.id,
+        match: (c, x) => inGroup(x.s.cadreDutyOf?.[c.id] || {}, g.id),
       }),
     );
   return [
     { id: 'all', label: 'Όλοι', match: () => true },
-    { id: 'off', label: 'Αξιωματικοί', match: (c, x) => hkRowsOf(x.s.settings.lists).off.includes(c.hk) },
-    { id: 'nco', label: 'Υπαξιωματικοί', match: (c, x) => hkRowsOf(x.s.settings.lists).nco.includes(c.hk) },
+    { id: 'off', label: 'Αξιωματικοί', match: (c, x) => sideOfListed(x.s.settings.lists, c) === 'off' },
+    { id: 'nco', label: 'Υπαξιωματικοί', match: (c, x) => sideOfListed(x.s.settings.lists, c) === 'nco' },
     { id: 'leave', label: 'Με άδεια τον μήνα', match: hasLeave },
     ...groups,
   ];
@@ -252,8 +259,9 @@ export function leaveLeftText(
   s: Pick<AppState, 'cadreAbs' | 'cadreGrants' | 'settings'>,
   cid: string,
   year: number,
+  day?: ISODate, // also counts last year's days that still hold on it
 ): { text: string; neg: boolean; tip: string } {
-  const b = quotaBalances(s, cid, year);
+  const b = quotaBalances(s, cid, year, undefined, day);
   return {
     text: b.map((x) => quotaShort(x.quota, s.settings.lists) + ' ' + num(x.left)).join(' · '),
     neg: b.some((x) => x.left < 0),
@@ -317,13 +325,17 @@ export function setNoDuty(
 }
 // «Σβήσε»: οι καταστάσεις και οι μέρες «δεν θέλει υπηρεσία» του στελέχους στο διάστημα (ό,τι περνά έξω από αυτό μένει)
 export function clearRange(
-  s: Pick<AppState, 'cadreAbs' | 'cadreNoDuty'>,
+  s: Pick<AppState, 'cadreAbs' | 'cadreNoDuty'> & { settings?: Settings },
   cid: string,
   from: ISODate,
   to: ISODate,
   newId: () => string,
 ): { cadreAbs: CadreAbs[]; cadreNoDuty: CadreNoDuty[] | undefined; changedAbs: boolean; changedNoDuty: boolean } {
-  const abs = cutRange(s.cadreAbs || [], (a) => a.cid === cid, from, to, newId);
+  // one record at a time: a cut leave counts its free days again
+  const abs = (s.cadreAbs || []).flatMap((old) => {
+    const parts = cutRange([old], (a) => a.cid === cid, from, to, newId);
+    return parts[0] === old || !s.settings ? parts : cutParts(s.settings, old, parts);
+  });
   const nd = s.cadreNoDuty ? cutRange(s.cadreNoDuty, (a) => a.cid === cid, from, to, newId) : undefined;
   const same = (a: { id: string; from: string; to: string }[], b: { id: string; from: string; to: string }[]) =>
     a.length === b.length && a.every((x, i) => x === b[i]);
@@ -360,7 +372,7 @@ export function planSheet(s: AppState, ym: string, filter = 'all'): PlanSheet {
       rank: upper(rankTxt(c)),
       name: upper([c.last, c.first].filter(Boolean).join(' ')),
       cells,
-      left: upper(leaveLeftText(s, c.id, year).text),
+      left: upper(leaveLeftText(s, c.id, year, ym + '-01').text),
     };
   });
   // υπόμνημα: όσα εμφανίζονται στον μήνα, με σειρά ΚΑ, ΑΜΔ, άλλες άδειες, απαλλαγή, υπόλοιπα

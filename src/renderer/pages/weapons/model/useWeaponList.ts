@@ -6,15 +6,14 @@
 //   dependency list it always had (a new list would redraw all rows).
 // Covering test: test/screens-main.test.ts, test/perf.test.ts.
 import { useEffect, useMemo } from 'react';
-import { useOpenFrom } from '../../../shared/model';
-import { UNIT } from '../../../../shared/unit';
+import { useOpenFrom, useShownUnit } from '../../../shared/model';
 import { cadreSeats } from '../../../../shared/rules';
 import { listOf, live } from '../../../../shared/ranks';
 import type { Asset } from '../../../../core/model/assets';
-import { platoonShort, platoonsOf, type Person } from '../../../../shared/domain';
+import { platoonShort, platoonsOf, roomNums, type Person } from '../../../../shared/domain';
 import {
   awayPeople,
-  outPeople,
+  weaponsOut,
   outReasons as byReason,
   outSplit,
   secondShown,
@@ -69,7 +68,7 @@ function useSortedRows(
   return useMemo(() => {
     const statuses = live(state);
     const note = (p: Person) => noteText(weaponNotes(p, info, lists, pm, statuses, date));
-    return weaponRows({ people, place, filter, info, dq, reasonF, onlySel, sel, sort, seconds, lists, note });
+    return weaponRows({ people, place, filter, info, dq, reasonF, onlySel, sel, sort, seconds, lists, note, settings: state.settings });
     // the statuses matter only to the sort by «Παρατήρηση»
   }, [
     ...[people, info, filter, dq, unit, room, sort, state.settings.rooms, lists],
@@ -82,16 +81,17 @@ export function useWeaponList(base: WeaponBase, selection: WeaponSelection) {
   const { state, info, lists, filter, unit, room } = base;
   const { sel, onlySel, setOnlySel, rowsRef } = selection;
   const types = useMemo(() => listOf(lists, 'weaponTypes'), [lists]);
+  const unitShown = useShownUnit();
   const UNITS = useMemo(
     () => [
-      { value: 'all', label: UNIT().all },
+      { value: 'all', label: unitShown.all },
       ...platoonsOf(state.settings).map((u) => ({
         value: platoonShort(u.name),
         label: platoonShort(u.name),
-        tip: u.rooms.length ? 'Θάλαμοι ' + u.rooms.join(', ') : 'Χωρίς θαλάμους',
+        tip: u.rooms.length ? 'Θάλαμοι ' + roomNums(state.settings, u.rooms) : 'Χωρίς θαλάμους',
       })),
     ],
-    [state.settings.rooms],
+    [state.settings.rooms, unitShown.all],
   );
   const place = (p: Person) => weaponPlace(p, unit, room, state.settings);
   // the second weapons of the register: a line under the person, read-only (they change in the register)
@@ -109,7 +109,7 @@ export function useWeaponList(base: WeaponBase, selection: WeaponSelection) {
   const total = state.people.filter((p) => p.active).length;
   // The header, the «Εκτός οπλοβαστού» chip and the «Κινήσεις» tab count the same people: moves and armed duties, once each.
   const armPpl = useMemo(() => [...state.people, ...cadreSeats(state)], [state.people, state.cadreList]); // out now: also cadre in an armed duty
-  const outN = useMemo(() => outPeople(armPpl, info).length, [armPpl, info]);
+  const outN = useMemo(() => weaponsOut(armPpl, info).length, [armPpl, info]);
   const awayN = useMemo(() => awayPeople(armPpl, info).length, [armPpl, info]); // a duty outside the camp: «ΑΠΩΝ», a part of outN
   const reasons = useMemo(() => byReason(armPpl, info), [armPpl, info]);
   const selP = state.people.filter((p) => sel.has(p.id));

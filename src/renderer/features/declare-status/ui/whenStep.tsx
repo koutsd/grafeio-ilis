@@ -1,23 +1,22 @@
 // Step 3 of the declaration: from when to when, the times, the direction, and the penalty and ΣΤΕΠ fields.
-// Purpose: `whenStep` returns the Dialog of step 3; the field groups are plain helper functions in this file, not components.
-// Does NOT: hold state or logic; it reads the `Declare` bag from `useDeclare` and the shared pieces from `stepChrome`.
-// Owner layer: renderer/features/declare-status. Why: step 3 was 230 lines of markup in one function
-// Covering test: test/screens-dialogs-forms.test.ts, test/status-fix.test.ts.
-import { dm, dow, daysBetween } from '../../../../shared/dates';
-import { punLbl } from '../../../../shared/punish';
-import { KOL_COLS, KOL_NO_COL } from '../../../../shared/domain';
-import { OWN_COL_TAG, hkColsOf, statusLbl } from '../../../../shared/ranks';
+// Purpose: `whenStep` returns the Dialog of step 3 (helpers are plain functions). Does NOT: hold state or logic; it reads `Declare` and `stepChrome`.
+// Owner layer: renderer/features/declare-status. Why: step 3 was 230 lines of markup in one function (G1: it also draws the leave check).
+// Covering test: test/screens-dialogs-forms.test.ts, test/status-fix.test.ts, test/leave-check-ui.test.ts.
+import { dm, dow } from '../../../../shared/dates';
+import { statusLbl } from '../../../../shared/ranks';
 import { canOpen } from '../../../../shared/rules';
 import { timeNames } from '../../../../shared/hours';
-import { destNote } from '../../../../shared/hkaiText';
-import { HK } from '../../../../shared/unit';
-import { Alert, Button, Combo, DateField, DateRangeField, Dialog, Select, TimeField } from '../../../shared/ui';
+import { Alert, Button, DateRangeField, Dialog, TimeField } from '../../../shared/ui';
+import { tipProps } from '../../../shared/lib/fieldTips';
 import { timesHelp } from '../../../shared/lib/timesHelp';
+import { fnShown } from '../../../shared/lib/functions';
 import type { ChangeEvent } from 'react';
-import { OverlapPick, PreField, PreTimeSlot, newOldOpts, type PrePatch } from '../../../entities/status';
+import { OverlapPick, PreField, PreTimeSlot, newOldOpts, openDestNote, type PrePatch } from '../../../entities/status';
 import { timeOnly } from '../model/draft';
+import { PunFields, ReprimandDay } from './punFields';
 import type { Declare } from '../model/useDeclare';
 import type { StepChrome } from './chrome';
+import { kolFields } from './kolFields';
 
 /**
  * The departure and return times, and for a leave or honorary leave the early departure («Προαναχώρηση», Michael
@@ -70,6 +69,10 @@ function timesFields(d: Declare) {
   );
 }
 
+/** Where an open record ends: a secondment in «Κινήσεις» (PR 2.32), the rest in «Ιατρικά». */
+const untilText = (type: string) =>
+  'Ισχύει μέχρι να πατήσεις ' + (type === 'APS' ? '«Επιστροφή…» στις Κινήσεις.' : '«Τελειώνει νωρίτερα» στα Ιατρικά.');
+
 /** The date range, «Χωρίς λήξη», the times and the direction of a leave. */
 function datesFields(d: Declare) {
   const { state, cmd, set, t, open } = d;
@@ -86,23 +89,29 @@ function datesFields(d: Declare) {
           />
           <span>
             <b>Χωρίς λήξη</b>
-            <small>Ισχύει μέχρι να πατήσεις «Τελειώνει νωρίτερα» στα Ιατρικά. Στο Excel το «έως» μένει κενό.</small>
+            <small>{untilText(cmd.type)} Στο Excel το «έως» μένει κενό.</small>
           </span>
         </label>
       )}
-      <DateRangeField
-        from={cmd.from}
-        to={cmd.to}
-        open={open}
-        onBad={d.setToBad}
-        focusTo={d.extend}
-        onChange={(from: string, to: string) => set({ from, to })}
-      />
+      {d.reprimand ? (
+        <ReprimandDay d={d} />
+      ) : (
+        <DateRangeField
+          from={cmd.from}
+          to={cmd.to}
+          open={open}
+          onBad={d.setToBad}
+          focusTo={d.extend}
+          fromTip="declare.from"
+          toTip="declare.to"
+          onChange={(from: string, to: string) => set({ from, to })}
+        />
+      )}
       {cmd.type === 'NOS' && !d.isKol && noteField(d)}
       {timesFields(d)}
       {t.cat === 'abs' && (
         <div className="field">
-          <label className="field__label" htmlFor="dpdest">
+          <label className="field__label" htmlFor="dpdest" {...tipProps('declare.dest')}>
             Κατεύθυνση (προαιρετικό)
           </label>
           <input
@@ -113,162 +122,9 @@ function datesFields(d: Declare) {
             onChange={(e: ChangeEvent<HTMLInputElement>) => set({ dest: e.target.value })}
           />
           <span className="field__help">
-            {destNote({ type: cmd.type, kind: cmd.kind }, cmd.dest, state.settings.lists)}
+            {openDestNote(state.settings, { type: cmd.type, kind: cmd.kind }, cmd.dest)}
           </span>
         </div>
-      )}
-    </>
-  );
-}
-
-/** The penalty warnings and the fields of a penalty (who punished, when, why). */
-function punFields(d: Declare) {
-  const { cmd, set, isPun, max, dep, byList } = d;
-  return (
-    <>
-      {isPun && max > 0 && (
-        <Alert tone="warn">
-          <span>
-            {punLbl(cmd.kind)} πάνω από {max} ημέρες. Έλεγξε τη διάρκεια.
-          </span>
-        </Alert>
-      )}
-      {dep && (
-        <span className="note">
-          {daysBetween(cmd.from, cmd.to)} {daysBetween(cmd.from, cmd.to) === 1 ? 'ημέρα' : 'ημέρες'} στέρηση εξόδου. Οι
-          μέρες με υπηρεσία ή βραδινή εκπαίδευση δεν μετράνε: η λήξη μετακινείται μόνη της.
-        </span>
-      )}
-      {isPun && (
-        <>
-          <div className="field-row">
-            <div className="field">
-              <label className="field__label" htmlFor="dpby">
-                Από ποιον (ποιος τιμώρησε)
-              </label>
-              <Combo
-                id="dpby"
-                className="ui-input"
-                options={byList}
-                placeholder="π.χ. ΛΧΙΑ ΔΟΚΙΜΙΟ"
-                value={cmd.by}
-                onChange={(e: { target: { value: string } }) => set({ by: e.target.value })}
-              />
-              {!cmd.by.trim() && (
-                <span className="field__help">Αν μείνει κενό, στην {HK()} γράφεται «ΑΠΟ ΤΟΝ ……».</span>
-              )}
-            </div>
-            <div className="field">
-              <label className="field__label" htmlFor="dpon">
-                Ημερομηνία τιμωρίας
-              </label>
-              <DateField
-                id="dpon"
-                className="ui-input"
-                value={cmd.on}
-                onChange={(e: { target: { value: string } }) => e.target.value && set({ on: e.target.value })}
-              />
-            </div>
-          </div>
-          <div className="field">
-            <label className="field__label" htmlFor="dprs">
-              Λόγος (διότι…)
-            </label>
-            <textarea
-              id="dprs"
-              className="ui-input"
-              rows={2}
-              placeholder="π.χ. απουσίαζε από το προσκλητήριο"
-              value={cmd.reason}
-              onChange={(e: ChangeEvent<HTMLTextAreaElement>) => set({ reason: e.target.value })}
-            />
-            <span className="field__help">
-              Βγαίνει έτοιμο κείμενο για το Word στα «Ιατρικά και ποινές». Τον τιμωρήσαντα γράψε τον σε αιτιατική («ΛΧΙΑ
-              ΔΟΚΙΜΙΟ») και στην {HK()} μπαίνει «ΑΠΟ ΤΟΝ ΛΧΙΑ ΔΟΚΙΜΙΟ»· για γυναίκα γράψε «την …» μπροστά.
-            </span>
-          </div>
-        </>
-      )}
-    </>
-  );
-}
-
-/** The fields of a ΣΤΕΠ / κωλυόμενος declaration. */
-function kolFields(d: Declare) {
-  const { cmd, set, isKol, state } = d;
-  return (
-    <>
-      {isKol && (
-        <>
-          <div className="field">
-            <label className="field__label" htmlFor="dsn">
-              Τι υπηρεσία *
-            </label>
-            <input
-              id="dsn"
-              className="ui-input"
-              data-autofocus
-              placeholder="π.χ. Υπηρεσία ΣΤΕΠ"
-              value={cmd.note}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => set({ note: e.target.value })}
-            />
-            <span className="field__help">Φαίνεται στη Δύναμη, στο Σήμερα και στην καρτέλα του.</span>
-          </div>
-          <label className="rule">
-            <input
-              type="checkbox"
-              className="ui-check"
-              checked={cmd.minus}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => set({ minus: e.target.checked })}
-            />
-            <span>
-              <b>Αφαιρείται από τους παρόντες</b>
-              <small>
-                Μετρά στους κωλυόμενους της Δύναμης και, αν διαλέξεις στήλη, της {HK()}. Αλλιώς μένει παρών, φαίνεται
-                όμως ποιος είναι κωλυόμενος και γιατί.
-              </small>
-            </span>
-          </label>
-          {cmd.minus && (
-            <div className="field">
-              <label className="field__label" htmlFor="dskc">
-                Στήλη της {HK()} (προαιρετικό)
-              </label>
-              <Select
-                id="dskc"
-                className="ui-input"
-                value={cmd.hkCol}
-                onChange={(e: { target: { value: string } }) => set({ hkCol: e.target.value })}
-              >
-                <option value={KOL_NO_COL}>Καμία (δεν μπαίνει στην {HK()})</option>
-                {KOL_COLS.map(([k, l]) => (
-                  <option key={k} value={k}>
-                    {l}
-                  </option>
-                ))}
-                {hkColsOf(state.settings.lists)
-                  .filter((x) => x.grp === 'kol')
-                  .map((x) => (
-                    <option key={x.key} value={x.key}>
-                      {x.name + OWN_COL_TAG}
-                    </option>
-                  ))}
-              </Select>
-            </div>
-          )}
-          <label className="rule">
-            <input
-              type="checkbox"
-              className="ui-check"
-              checked={cmd.noOut}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => set({ noOut: e.target.checked })}
-            />
-            <span>
-              <b>Χωρίς έξοδο</b>
-              <small>Δεν βγαίνει έξοδο τις μέρες αυτές. Αλλιώς βγαίνει κανονικά.</small>
-            </span>
-          </label>
-        </>
       )}
     </>
   );
@@ -294,6 +150,7 @@ function overlapAsk(d: Declare) {
         statusLbl(full, lists),
         ovAsk.map((o) => statusLbl(o.status, lists)),
         canClose ? closeOn : undefined,
+        state.settings,
       )}
     />
   );
@@ -305,7 +162,7 @@ function noteField(d: Declare) {
   const hospital = cmd.type === 'NOS';
   return (
     <div className="field">
-      <label className="field__label" htmlFor="dsn">
+      <label className="field__label" htmlFor="dsn" {...tipProps('declare.note')}>
         {isPun ? 'Παρατήρηση' : hospital ? 'Νοσοκομείο ή παρατήρηση' : 'Παρατήρηση (λόγος)'}
       </label>
       <input
@@ -328,7 +185,7 @@ function noteField(d: Declare) {
 /** PR 2.5 (P-237): the outs on the days of the new state, one tick (default on) that takes them out with it. */
 function outsAsk(d: Declare) {
   const { ack, err, dropOuts, setDropOuts } = d;
-  if (!ack || !err || typeof err === 'string' || !err.outs.length) return null;
+  if (!ack || !err || typeof err === 'string' || !err.outs.length || !fnShown(d.state.settings, 'outs')) return null;
   return (
     <label className="rule">
       <input
@@ -349,9 +206,9 @@ function outsAsk(d: Declare) {
 
 /** Step 3: from when to when, times, direction, penalty and ΣΤΕΠ fields, and the remark. */
 export function whenStep(d: Declare, chrome: StepChrome) {
-  const { statusFirst, setStep, ack, cmd, err, setErr, isKol, onClose, next } = d;
+  const { statusFirst, setStep, ack, cmd, setErr, isKol, onClose, next } = d;
   const hospital = cmd.type === 'NOS';
-  const { ttl, desc, dirty, sum, errNode } = chrome;
+  const { ttl, desc, dirty, sum, errNode, leave } = chrome;
   return (
     <Dialog
       title={ttl}
@@ -370,7 +227,7 @@ export function whenStep(d: Declare, chrome: StepChrome) {
           >
             Πίσω
           </Button>
-          <Button onClick={next} disabled={d.toBad} why="Διόρθωσε πρώτα το «Έως».">
+          <Button onClick={next} disabled={d.toBad || !!d.stop} why={d.stop || 'Διόρθωσε πρώτα το «Έως».'}>
             Συνέχεια: Τι θα αλλάξει
           </Button>
         </>
@@ -378,10 +235,11 @@ export function whenStep(d: Declare, chrome: StepChrome) {
     >
       {sum}
       {datesFields(d)}
-      {punFields(d)}
+      {leave}
+      {d.isPun && <PunFields d={d} />}
       {kolFields(d)}
       {!isKol && !hospital && noteField(d)}
-      {err && (
+      {errNode && (
         <Alert tone={ack ? 'warn' : 'bad'}>
           <span>{errNode}</span>
         </Alert>

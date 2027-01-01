@@ -14,6 +14,8 @@ import { CADRE_ABS } from '../model/cadreRecord';
 import { LEAVE_KINDS, PUN_KINDS, TYPES, type TypeKey } from '../model/status';
 import type { AppState } from '../model/state';
 import type { UserLists, ListId, ListItem } from '../model/lists';
+import { NEW_CADRE_RANKS, oneMark } from './rankNames';
+import { type ReadyOpts, readyFor, DIA_MOVE, SCHOOL_MOVE } from './readyItems';
 export type { HkColDef, HkRowDef, UserLists, LeaveText, UserList, ListItem, ListId } from '../model/lists';
 
 /**
@@ -21,7 +23,7 @@ export type { HkColDef, HkRowDef, UserLists, LeaveText, UserList, ListItem, List
  * @decision Michael 22/10: origin is separate from the rank.
  */
 export const SOLDIER_RANKS = ['ΣΤΡ', 'ΥΔΝΕΑΣ', 'ΔΝΕΑΣ', 'ΛΧΙΑΣ', 'ΔΕΑ'];
-/** Cadre ranks, lowest to highest. An ΕΠΟΠ/ΟΒΑ soldier is ΣΤΡ with origin ΕΠΟΠ/ΟΒΑ. */
+/** Cadre ranks: the ones before 2027 lowest to highest, then the new ones of 2027 (rankNames.ts). An ΕΠΟΠ/ΟΒΑ soldier is ΣΤΡ with origin ΕΠΟΠ/ΟΒΑ. */
 export const CADRE_RANKS = [
   'ΣΤΡ',
   'ΔΝΕΑΣ',
@@ -38,6 +40,7 @@ export const CADRE_RANKS = [
   'ΕΠΛΧΟΣ',
   'ΤΧΗΣ',
   'ΔΕΑ',
+  ...NEW_CADRE_RANKS,
 ];
 /**
  * Origins: soldiers and cadre share one list. On forms the origin is printed in front of the rank (ΕΠΟΠ ΛΧΙΑΣ), the
@@ -110,14 +113,7 @@ export function optionsOf(base: readonly string[], seen: Iterable<string | null 
  * know them by these.
  */
 export const MOVE_WHYS = ['ΜΕΤΑΘΕΣΗ', 'ΑΠΟΣΠΑΣΗ', 'ΑΠΟΛΥΣΗ'];
-/**
- * The ready move reason «ΣΧΟΛΕΙΟ» (Michael 8/12, P-058): an OWN reason (not a base one: it must not take the man out of the
- * strength) that keeps him in, absent, in the ΗΚΑΙ column «Αποσπασμένοι σε άλλη μονάδα» (`allh`): it counts as «Απόσπαση».
- * It is not stored: `listRows` and `userItem` add it while the user has no item of that name, so units that already use
- * the app have it without any change of stored data. A user's own item of the same name wins (that is «changed»); «Απόκρυψη»
- * hides it from the choices.
- */
-export const SCHOOL_MOVE: ListItem = { name: 'ΣΧΟΛΕΙΟ', col: 'allh', code: 'ΣΧΟΛ' };
+export { DIA_MOVE, SCHOOL_MOVE, TAP_LEAVE } from './readyItems';
 /** Base items of every list, by list id; the user's hide/add changes are layered on top by listRows. */
 export const LIST_BASE: Record<ListId, readonly string[]> = {
   soldierRanks: SOLDIER_RANKS,
@@ -135,6 +131,11 @@ export const LIST_BASE: Record<ListId, readonly string[]> = {
   religions: RELIGIONS,
   eids: [], // specialties (Michael 24/11): only the user's own; the values the cadre already had join by themselves (`seedEids`)
   moveWhys: MOVE_WHYS,
+  // PF.2: no base items; the values the people already have join at read time (`core/people/fieldLists.ts`)
+  essos: [],
+  posts: [],
+  roles: [],
+  cadreRoles: [],
 };
 /** Greek screen name of every list (Λίστες screen). */
 export const LIST_NAME: Record<ListId, string> = {
@@ -153,11 +154,16 @@ export const LIST_NAME: Record<ListId, string> = {
   religions: 'Θρησκεύματα',
   eids: 'Ειδικότητες',
   moveWhys: 'Λόγοι κίνησης',
+  essos: 'ΕΣΣΟ',
+  posts: 'Πόστα',
+  roles: 'Ρόλοι',
+  cadreRoles: 'Θέσεις στελεχών',
 };
 /**
- * Same key for «Ε.Π.Ο.Π στρ» and «ΕΠΟΠ ΣΤΡ»: no accents, dots or double spaces, Latin look-alikes turned into Greek.
+ * Same key for «Ε.Π.Ο.Π στρ» and «ΕΠΟΠ ΣΤΡ»: no accents, dots or double spaces, Latin look-alikes turned into Greek,
+ * one mark after the class letter of a rank («Α'» = «Α΄»).
  */
-export const itemKey = (v: string) => normGreek(v).replace(/\./g, '').replace(/\s+/g, ' ').trim();
+export const itemKey = (v: string) => oneMark(normGreek(v).replace(/\./g, '').replace(/\s+/g, ' ').trim());
 // Ranks, origins, Ο/Σ and medical kinds are stored in capitals, as in the Excel files; penalty, leave and absence
 // kinds stay as typed.
 const UPPER: ListId[] = [
@@ -182,30 +188,35 @@ export interface ListRow extends ListItem {
   builtin: boolean;
   hidden: boolean;
   /** True for a ready item that is not stored (`SCHOOL_MOVE` until the user changes it). */
-  ready?: boolean;
+  ready?: true;
+  /** True for a value the people already have in the field (PF.2): not stored in the settings, shown by `derivedRows`. */
+  derived?: boolean;
 }
-/** The ready reason «ΣΧΟΛΕΙΟ» (by name, as stored or not): the settings only let the user hide it, never delete it. */
-export const isSchoolMove = (name: string) => itemKey(name) === itemKey(SCHOOL_MOVE.name);
+/** A ready move reason («ΣΧΟΛΕΙΟ», «ΔΙΑΘΕΣΗ»; by name, stored or not): the settings only let the user hide it. */
+export const isReadyMove = (name: string) => [SCHOOL_MOVE, DIA_MOVE].some((x) => itemKey(name) === itemKey(x.name));
 /** Every row of a list for the settings card: the base rows first, then the user's own in insertion order. */
-export function listRows(lists: UserLists | undefined, id: ListId): ListRow[] {
+export function listRows(lists: UserLists | undefined, id: ListId, ready?: ReadyOpts): ListRow[] {
   const u = lists?.[id] || {};
   const hide = new Set((u.hide || []).map(itemKey));
   const base = LIST_BASE[id].map((name) => ({ name, builtin: true, hidden: hide.has(itemKey(name)) }));
   const have = new Set(LIST_BASE[id].map(itemKey));
   const add: ListRow[] = [];
-  const school = id === 'moveWhys' && !(u.add || []).some((x) => itemKey(x.name || '') === itemKey(SCHOOL_MOVE.name));
-  for (const x of school ? [SCHOOL_MOVE, ...(u.add || [])] : u.add || []) {
+  const own = u.add || [];
+  // the user's own item of the same name wins (for a leave also «Γονική άδεια» is «Γονική»)
+  const named = (v: string) => (id === 'leaveKinds' ? itemKey(v).replace(/ ΑΔΕΙΑ$/, '') : itemKey(v));
+  const free = readyFor(id, ready).filter((r) => !own.some((x) => named(x.name || '') === named(r.name)));
+  for (const x of [...free, ...own]) {
     const k = itemKey(x.name || '');
     if (!k || have.has(k)) continue;
     have.add(k);
-    add.push({ ...x, builtin: false, hidden: hide.has(k), ...(x === SCHOOL_MOVE ? { ready: true } : {}) });
+    add.push({ ...x, builtin: false, hidden: hide.has(k), ...(free.includes(x) ? { ready: true } : {}) });
   }
   return [...base, ...add];
 }
 /** What the forms and the Excel dropdowns offer: the base items not hidden, plus the user's own. */
-export const listOf = (lists: UserLists | undefined, id: ListId): string[] =>
-  lists?.[id] || id === 'moveWhys' // the ready «ΣΧΟΛΕΙΟ» is added by `listRows` (SCHOOL_MOVE)
-    ? listRows(lists, id)
+export const listOf = (lists: UserLists | undefined, id: ListId, ready?: ReadyOpts): string[] =>
+  lists?.[id] || id === 'moveWhys' || (id === 'leaveKinds' && ready) // the ready items are added by `listRows`
+    ? listRows(lists, id, ready)
         .filter((x) => !x.hidden)
         .map((x) => x.name)
     : [...LIST_BASE[id]];
@@ -374,8 +385,7 @@ function siUnarmedRaw(si: string, lists?: UserLists): boolean {
   const u = lists?.siUnarmed;
   const hide = new Set((u?.hide || []).map(itemKey));
   const k = siKey(v);
-  // «Ι3 ΧΟ» / «Ι3 Χ.Ο.» = Ι3 ΧΩΡΙΣ ΟΠΛΟ (Michael 11/12)
-  if (!hide.has('ΑΟΠΛ') && (v.includes('ΑΟΠΛ') || k.includes('ΧΩΡΙΣΟΠΛ') || /^Ι\dΧΟ$/.test(k))) return true;
+  if (!hide.has('ΑΟΠΛ') && (v.includes('ΑΟΠΛ') || k.includes('ΧΩΡΙΣΟΠΛ') || /^Ι\dΧΟ$/.test(k))) return true; // «Ι3 ΧΟ», «Ι3 Χ.Ο.»
   if (!hide.has('Ι4') && v.startsWith('Ι4')) return true;
   return (u?.add || []).some((x) => {
     const a = siKey(x.name || '');

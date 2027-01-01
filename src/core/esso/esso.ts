@@ -69,6 +69,10 @@ export function nextEsso(cur: Esso | null, today: ISODate): Esso {
   return i === 3 ? { s: 'Α', y: cur.y + 1 } : { s: ESSO_SERIES[i + 1], y: cur.y };
 }
 
+/** The end of training of a new series: a real ISO day that is not before the first day (PB.4a); anything else is left out. */
+const validEnd = (end: string | undefined, from: ISODate): end is ISODate =>
+  !!end && /^\d{4}-\d{2}-\d{2}$/.test(end) && end >= from;
+
 /** The ΗΚΑΙ settings with the head of the wizard: blank lines are not stored, an all-blank head is removed. */
 const headOf = (hkai: Settings['hkai'], head: string[]): NonNullable<Settings['hkai']> => {
   const lines = head.slice(0, 2).map((x) => (typeof x === 'string' ? x.trim() : ''));
@@ -90,6 +94,7 @@ const headOf = (hkai: Settings['hkai'], head: string[]): NonNullable<Settings['h
  * own). The duty form starts from ΣΒΕΝ, like every new series. Notes: the general ones and those of the cadre stay;
  * those of the soldiers of the old ΕΣΣΟ stay in its archive.
  * @param unit unit kind, header, unit of the title and ΗΚΑΙ head as set in the first step (empty = as it was)
+ * @param roomBeds PB.4b: the bed limits of the step «Θάλαμοι» (`Settings.roomBeds`); missing = as they were, `{}` = none
  * @param stay ids of the soldiers who stay (step «Ποιοι μένουν;», P-245): they keep their record (ΑΣΜ, room, Σ.Ι.,
  *   weapon), states, seats, «Ποιος κάνει τι», «Καμία υπηρεσία», notes, requests, the duties of the month and the
  *   register items they hold; none or missing = every soldier goes, as always
@@ -101,6 +106,7 @@ export function freshState(
   outputDir: string,
   unit?: EssoUnit,
   stay?: ReadonlySet<number>,
+  roomBeds?: Record<string, number>,
 ): AppState {
   const st = s.settings;
   const { head, ...unitSet } = unit || {};
@@ -115,7 +121,7 @@ export function freshState(
   );
   const settings: Settings = {
     ...st,
-    essos: { s: e.s, y: e.y, from: today },
+    essos: { s: e.s, y: e.y, from: today, ...(validEnd(e.end, today) ? { end: e.end } : {}) },
     // the cadre stay, so their Excel stays linked (P-247); the files of the soldiers' lists are no longer sources
     sources: Object.fromEntries(Object.entries(st.sources || {}).filter(([k]) => k === 'cadres' || k === 'cadreAbs')),
     newDirs: {},
@@ -127,6 +133,10 @@ export function freshState(
     ...unitSet,
     ...(head ? { hkai: headOf(st.hkai, head) } : {}),
   };
+  if (roomBeds) {
+    if (Object.keys(roomBeds).length) settings.roomBeds = roomBeds;
+    else delete settings.roomBeds;
+  }
   const kept = stay?.size ? stayData(s, stay) : null;
   return {
     ...emptyState(),
@@ -217,6 +227,7 @@ export interface EssoManifest {
   people: number; // in strength at that moment
   files: ArchivedFile[];
   outDirs: string[]; // where the forms that were produced stayed (they are not copied)
+  guest?: true; // PF.1: the archive of a hosted (guest) series made by «Τέλος ΕΣΣΟ…»; an older version ignores it
 }
 /** True when `x` has the shape of an `EssoManifest` written by this app. */
 export function isManifest(x: unknown): x is EssoManifest {

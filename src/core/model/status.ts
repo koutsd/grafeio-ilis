@@ -125,12 +125,52 @@ export const TYPES: Record<TypeKey, TypeDef> = {
   },
   // Unknown whereabouts / desertion / unexcused absence (Michael, 17/11): absent, on no duty, no out; in the «ΗΚΑΙ» in the
   // column «Αγνοούμενοι / Αδικαιολογήτως Απών» (adik) and in 6. ΛΟΙΠΑ of the back page
-  AGN: { label: 'Άγνοια', long: 'Σε άγνοια', tone: 'bad', cat: 'other', away: true, noDuty: true, noOut: true, hkai: 'adik', code: 'ΑΓ' },
-  LIP: { label: 'Λιποταξία', long: 'Σε λιποταξία', tone: 'bad', cat: 'other', away: true, noDuty: true, noOut: true, hkai: 'adik', code: 'ΛΙΠ' },
-  ADK: { label: 'Αδικαιολ. απουσία', long: 'Αδικαιολόγητη απουσία', tone: 'bad', cat: 'other', away: true, noDuty: true, noOut: true, hkai: 'adik', code: 'Α/Α' },
+  AGN: {
+    label: 'Άγνοια',
+    long: 'Σε άγνοια',
+    tone: 'bad',
+    cat: 'other',
+    away: true,
+    noDuty: true,
+    noOut: true,
+    hkai: 'adik',
+    code: 'ΑΓ',
+  },
+  LIP: {
+    label: 'Λιποταξία',
+    long: 'Σε λιποταξία',
+    tone: 'bad',
+    cat: 'other',
+    away: true,
+    noDuty: true,
+    noOut: true,
+    hkai: 'adik',
+    code: 'ΛΙΠ',
+  },
+  ADK: {
+    label: 'Αδικαιολ. απουσία',
+    long: 'Αδικαιολόγητη απουσία',
+    tone: 'bad',
+    cat: 'other',
+    away: true,
+    noDuty: true,
+    noOut: true,
+    hkai: 'adik',
+    code: 'Α/Α',
+  },
   // Secondment (Michael, 18/11): stays in the strength as absent, in the «ΗΚΑΙ» column «Αποσπασμένοι σε άλλη μονάδα» (allh).
   // The reason «Απόσπαση» of «Κίνηση δύναμης» declares this status instead of taking the person out of the strength.
-  APS: { label: 'Απόσπαση', long: 'Σε απόσπαση', tone: 'info', cat: 'other', away: true, noDuty: true, noOut: true, hkai: 'allh', code: 'ΑΠΟΣ' },
+  APS: {
+    label: 'Απόσπαση',
+    long: 'Σε απόσπαση',
+    tone: 'info',
+    cat: 'other',
+    away: true,
+    noDuty: true,
+    noOut: true,
+    hkai: 'allh',
+    code: 'ΑΠΟΣ',
+  },
   OUT: { label: 'Εξοδούχος', long: 'Εξοδούχος', tone: 'warn', cat: 'out', away: true, noDuty: true },
   DN: { label: 'ΔΝ', long: 'Εξοδούχος με ΔΝ', tone: 'dn', cat: 'out', away: true, noDuty: true },
   // Prevented (Michael, 24/10): a duty that is not ours (e.g. ΣΤΕΠ). Present, on none of our duties; the out, the
@@ -205,6 +245,10 @@ export interface Status {
   by?: string; // penalty: who punished
   reason?: string; // penalty: «διότι …»
   on?: ISODate; // penalty: date of the punishment (otherwise the start)
+  byLvl?: string; // penalty: level of command of who punished (statuses/punLevels.ts); only for the warning
+  // penalty: the end follows ΠΔ 48/2022 άρθρα 25–26 (statuses/punServe.ts: hospital days and a heavier penalty push it);
+  // missing = the days as written, as before
+  fit?: true;
   open?: boolean; // no end: «έως» is empty in the Excel; `to` follows today (X4)
   fromTime?: string; // leave: departure time on the first day (HH:MM), shared/hours.ts
   toTime?: string; // leave: return time on the last day (HH:MM)
@@ -218,6 +262,12 @@ export interface Status {
   // leave: destination (Κόρινθος, Αθήνα…), optional; written in the «ΗΚΑΙ» only if the kind has the setting (ranks.ts
   // leaveText)
   dest?: string;
+  // leave: days that use none of his days (holidays at its two ends, travel days; ΚΥΑ 2016, άρθρο 44 παρ. 3; leaves/freeDays.ts)
+  free?: number;
+  // Αναρρωτική after an injury or illness on duty: all its days count as service (ΚΥΑ 2016, άρθρο 31 παρ. 4)
+  onDuty?: true;
+  /** APS only: «Υπάρχει απόφαση για 15 μέρες ακόμα» (ν. 5265/2026, άρθρο 258): the limit of his αποσπάσεις is higher. */
+  more?: true;
   minus?: boolean; // prevented: removed from the present and put in the «ΗΚΑΙ», in column hkCol
   // prevented: prevented-column of the «ΗΚΑΙ» (KOL_COLS), default yp «Υπηρεσία» for old declarations; '-' (KOL_NO_COL)
   // = none (Michael, 29/10)

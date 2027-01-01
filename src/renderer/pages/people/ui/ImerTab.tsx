@@ -11,7 +11,9 @@ import type { Person } from '../../../../shared/domain';
 import type { ImerPart } from '../../../../shared/imer';
 import { rankTxt } from '../../../../shared/ranks';
 import { cx } from '../../../shared/lib/cx';
-import { Writable } from '../../../shared/model';
+import { joinWords } from '../../../shared/lib/joinWords';
+import type { DutyShows } from '../../../shared/lib/dutyShows';
+import { Writable, useShownUnit } from '../../../shared/model';
 import { Button, Icon, PageHeader, Segmented } from '../../../shared/ui';
 import { SigsMenu } from '../../../widgets/export';
 import { useImer } from '../model/useImer';
@@ -42,16 +44,21 @@ const totRows = (tot: ImerPart['tot'], label: string) =>
 
 type ImerModel = ReturnType<typeof useImer>;
 
+/** «Γεμίζει μόνο του από …»: what fills the grid, without the closed functions. */
+const fillsFrom = (D: DutyShows): string => {
+  const from = [D.leave && 'άδειες', D.med && 'ιατρικά', D.guard && 'υπηρεσίες', 'πόστα'].filter(
+    (x): x is string => !!x,
+  );
+  return 'Γεμίζει μόνο του από ' + joinWords(from, 'και') + '.';
+};
+
 // Title, the buttons that make the Excel or the print, the codes dialog and the signatures (`ro`: none, and no cell hint).
 function header(m: ImerModel, ro: boolean) {
   const { xl, go, setCodes, today, hp } = m;
   return (
     <PageHeader
       title="Ημερολόγιο κωλυομένων και απόντων"
-      sub={
-        'Γεμίζει μόνο του από άδειες, ιατρικά, υπηρεσίες και πόστα.' +
-        (ro ? '' : ' Πάτα ένα κελί για να το αλλάξεις με το χέρι.')
-      }
+      sub={fillsFrom(m.D) + (ro ? '' : ' Πάτα ένα κελί για να το αλλάξεις με το χέρι.')}
     >
       {/* a read-only office makes no paper and changes no codes (Office levels 1.7) */}
       <Writable>
@@ -95,15 +102,15 @@ function header(m: ImerModel, ro: boolean) {
 }
 
 // The week arrows, the range, the «Άλλες μέρες…» switch and the platoon switch.
-function toolbar(m: ImerModel) {
-  const { move, from, to, all, isDefault, nav, unit, units, n } = m;
+function toolbar(m: ImerModel, unitAll: string) {
+  const { move, from, to, all, month, isDefault, nav, unit, units, n } = m;
   return (
     <div className="toolbar">
       <Button
         variant="outline"
         size="icon"
-        aria-label="Πίσω μία εβδομάδα"
-        data-tip="Μία εβδομάδα πίσω"
+        aria-label={month ? 'Πίσω ένα μήνα' : 'Πίσω μία εβδομάδα'}
+        data-tip={month ? 'Ένας μήνας πίσω' : 'Μία εβδομάδα πίσω'}
         onClick={() => move(-1)}
       >
         ‹
@@ -115,8 +122,8 @@ function toolbar(m: ImerModel) {
       <Button
         variant="outline"
         size="icon"
-        aria-label="Μία εβδομάδα μπροστά"
-        data-tip="Μία εβδομάδα μπροστά"
+        aria-label={month ? 'Ένα μήνα μπροστά' : 'Μία εβδομάδα μπροστά'}
+        data-tip={month ? 'Ένας μήνας μπροστά' : 'Μία εβδομάδα μπροστά'}
         onClick={() => move(1)}
       >
         ›
@@ -134,12 +141,22 @@ function toolbar(m: ImerModel) {
       >
         {all ? 'Μόνο εκπαίδευση' : 'Άλλες μέρες…'}
       </Button>
-      <Segmented
-        small={true}
-        value={unit}
-        onChange={(u: string) => nav.set({ imUnit: u })}
-        items={[{ value: 'all', label: 'Όλη η Ίλη' }, ...units.map((u) => ({ value: u, label: u }))]}
-      />
+      <Button
+        variant="outline"
+        aria-pressed={month}
+        onClick={() => nav.set({ imMonth: !month })}
+        data-tip="Όλος ο μήνας: από την 1η ως την τελευταία μέρα του μήνα"
+      >
+        Όλος ο μήνας
+      </Button>
+      {!m.state.joined && (
+        <Segmented
+          small={true}
+          value={unit}
+          onChange={(u: string) => nav.set({ imUnit: u })}
+          items={[{ value: 'all', label: unitAll }, ...units.map((u) => ({ value: u, label: u }))]}
+        />
+      )}
       <span className="toolbar__count">{n} άτομα</span>
     </div>
   );
@@ -179,9 +196,10 @@ function dayCell(m: ImerModel, p: Person, c: ImerModel['sections'][number]['cell
   );
 }
 
-// One block of the table: the platoon heading, its soldiers and the Π / Α totals.
-function section(m: ImerModel, g: ImerModel['sections'][number]) {
+// One block of the table: the platoon (or office) heading, its soldiers and the Π / Α totals. `room` = rows still to draw.
+function section(m: ImerModel, g: ImerModel['sections'][number], room: number) {
   const { sections, cols, grid } = m;
+  if (room <= 0) return null;
   return (
     <tbody key={g.g.name}>
       {sections.length > 1 && (
@@ -192,7 +210,7 @@ function section(m: ImerModel, g: ImerModel['sections'][number]) {
           </th>
         </tr>
       )}
-      {g.g.rows.map((p, i) => (
+      {g.g.rows.slice(0, room).map((p, i) => (
         <tr key={p.id}>
           <td className="imer__n">{i + 1}</td>
           <td data-tip={rankTxt(p) !== p.rank ? rankTxt(p) : undefined}>{p.rank}</td>
@@ -204,18 +222,27 @@ function section(m: ImerModel, g: ImerModel['sections'][number]) {
           {g.cells[i].map((c, k) => dayCell(m, p, c, grid.days[k]))}
         </tr>
       ))}
-      {totRows(g.tot, sections.length > 1 ? g.g.unit : 'ΣΥΝΟΛΟ')}
+      {/* the totals close the block, so they wait until all its rows are drawn */}
+      {g.g.rows.length <= room && totRows(g.tot, sections.length > 1 ? g.g.unit : 'ΣΥΝΟΛΟ')}
     </tbody>
   );
 }
 
 // The grid itself and the colour key under it.
 function gridTable(m: ImerModel) {
-  const { grid, sections, total } = m;
+  const { grid, sections, total, parts, n } = m;
+  const drawn = parts.count;
+  // how many rows each block may still draw
+  const before = sections.map((_, k) => sections.slice(0, k).reduce((a, g) => a + g.g.rows.length, 0));
   return (
     <>
       {/* biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with role="region" as before */}
-      <div className="imer" role="region" aria-label="Ημερολόγιο κωλυομένων">
+      <div
+        className="imer"
+        role="region"
+        aria-label="Ημερολόγιο κωλυομένων"
+        onScroll={parts.onScroll}
+      >
         <table className="imer__t">
           <thead>
             <tr>
@@ -233,8 +260,8 @@ function gridTable(m: ImerModel) {
               {grid.days.map(dayHead)}
             </tr>
           </thead>
-          {sections.map((g) => section(m, g))}
-          {total && <tbody>{totRows(total, 'ΣΥΝΟΛΟ ΙΛΗΣ')}</tbody>}
+          {sections.map((g, k) => section(m, g, drawn - before[k]))}
+          {total && drawn >= n && <tbody>{totRows(total, m.state.joined ? 'ΣΥΝΟΛΟ' : 'ΣΥΝΟΛΟ ΙΛΗΣ')}</tbody>}
         </table>
       </div>
       <div className="imer__key">
@@ -244,7 +271,7 @@ function gridTable(m: ImerModel) {
         </span>
         <span>
           <i className="is-duty" />
-          Υπηρεσία / πόστο
+          {m.D.guard ? 'Υπηρεσία / πόστο' : 'Πόστο'}
         </span>
         <span>
           <i className="is-free" />
@@ -267,11 +294,12 @@ function gridTable(m: ImerModel) {
 /** The «Ημερολόγιο κωλυομένων» tab. */
 export function ImerTab() {
   const m = useImer();
+  const unitAll = useShownUnit().all;
   const { n, grid, pick, setPick, codes, setCodes, run, undoMark, toast, go, ro } = m;
   return (
     <div>
       {header(m, ro)}
-      {toolbar(m)}
+      {toolbar(m, unitAll)}
       {n === 0 || !grid.days.length ? (
         <div className="ui-card empty">
           {n === 0

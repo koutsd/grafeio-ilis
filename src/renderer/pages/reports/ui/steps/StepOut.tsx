@@ -9,6 +9,7 @@
 //   picture 09) gave it the new look.
 // Covering test: test/reports-out-step.test.ts, test/rep-page.test.ts, test/reports-flow.test.ts.
 import { useMemo } from 'react';
+import type { Settings } from '../../../../../core/model/settings';
 import type { TplInspect } from '../../../../../shared/api';
 import {
   SPLITS,
@@ -26,7 +27,9 @@ import { hasVals } from '../../../../../shared/values';
 import { useStore } from '../../../../shared/model';
 import { Alert, Button, Select } from '../../../../shared/ui';
 import type { Mode } from '../../model/draft';
+import { ANA_TITLE } from '../../model/anaWords';
 import { OUT_CHOICES, outChoice, planLine, splitSay, type OutChoice } from '../../model/pageRows';
+import { dailyLabel, splitsShown, targetsShown } from '../../model/repShown';
 import { fileName } from '../../model/text';
 
 /** Props of `StepOut`. */
@@ -51,6 +54,8 @@ interface OutCtx extends StepOutProps {
   setT: (x: Partial<Target>) => void;
   sheet: boolean;
   random: boolean;
+  /** The closed functions. */
+  st: Pick<Settings, 'hide'>;
 }
 
 // the name of the form, at the whole width; an empty name is never a stop (@decision Michael 29/10)
@@ -79,7 +84,7 @@ function nameField({ r, upd, auto }: OutCtx) {
 }
 
 // «Πού βγαίνει»: the four places as large choices
-function outsField({ r, upd, t, sheet, auto }: OutCtx) {
+function outsField({ r, upd, t, sheet, auto, st }: OutCtx) {
   const now = outChoice(r);
   const setOut = async (v: OutChoice['v']) => {
     if (v === 'other') {
@@ -98,7 +103,7 @@ function outsField({ r, upd, t, sheet, auto }: OutCtx) {
     <section className="repout__where" aria-label="Πού βγαίνει">
       <b className="repout__l">Πού βγαίνει</b>
       <div className="repkind__tiles">
-        {OUT_CHOICES.map((o) => (
+        {targetsShown(st, OUT_CHOICES, now).map((o) => (
           <button
             key={o.v}
             type="button"
@@ -139,7 +144,7 @@ function sheetLine(r: Report, t: Target, upd: OutCtx['upd'], auto: string) {
 }
 
 // «Ένα χαρτί ή πολλά»: one form for all, or one for each room, platoon, Σ.Ι., company
-function splitField({ r, upd }: OutCtx) {
+function splitField({ r, upd, st }: OutCtx) {
   return (
     <div className="repout__split">
       <label className="repout__l" htmlFor="o-split">
@@ -151,7 +156,7 @@ function splitField({ r, upd }: OutCtx) {
         value={r.split || 'none'}
         onChange={(e) => upd({ split: e.target.value as RepSplit })}
       >
-        {SPLITS.map((x) => (
+        {splitsShown(st, SPLITS, r.split).map((x) => (
           <option key={x.value} value={x.value}>
             {x.label}
           </option>
@@ -197,7 +202,7 @@ function sheetFields({ r, t, setT, random, auto }: OutCtx) {
 }
 
 // «Βγαίνει και από «Τα χαρτιά της μέρας»» and «Σταθερό μέγεθος γραμμάτων»
-function checks({ r, upd }: OutCtx) {
+function checks({ r, upd, st }: OutCtx) {
   return (
     <>
       <label className="ui-checkrow">
@@ -208,7 +213,7 @@ function checks({ r, upd }: OutCtx) {
           checked={!!r.daily && dailyOk(r)}
           onChange={(e) => upd({ daily: e.target.checked })}
         />
-        Βγαίνει και από «Τα χαρτιά της μέρας», μαζί με ΦΡΟΥΡΑ, ΗΚΑΙ και Εξοδούχους
+        {dailyLabel(st)}
         {dailyOk(r) ? '' : ' (όχι με τυχαίους ή «Ρώτα κάθε φορά»)'}
       </label>
       <div className="field">
@@ -280,7 +285,7 @@ function planNote({ r, rows, random }: OutCtx, extra: Row[][], planText: string)
       <ul className="rep-plan">
         <li>
           {extra.length ? 'Πίνακας 1: ' : ''}
-          {rows.length} {rowNoun(r.kind)}
+          {r.ana ? ANA_TITLE : rows.length + ' ' + rowNoun(r.kind)}
           {', για '}
           {r.day === 'tomorrow' ? 'αύριο' : r.day === 'ask' ? 'τη μέρα που θα διαλέξεις' : 'σήμερα'}
           {random ? ': ακριβώς αυτοί της κλήρωσης στο «Ποιοι μπαίνουν»' : ''}.
@@ -291,7 +296,7 @@ function planNote({ r, rows, random }: OutCtx, extra: Row[][], planText: string)
             {i + 2}
             {t.title ? ' «' + t.title + '»' : ''}
             {': '}
-            {extra[i]?.length || 0} {rowNoun(t.kind)}.
+            {t.ana ? ANA_TITLE : (extra[i]?.length || 0) + ' ' + rowNoun(t.kind)}.
           </li>
         ))}
         <li>{planLine(planText, rows.length, hasVals(r))}</li>
@@ -314,7 +319,7 @@ export function StepOut(props: StepOutProps) {
   const plan = outPlan(state, named, rows, d);
   const extra = useMemo(() => moreRows(state, r, d), [state, r.more, d]);
   const noRoster = sheet && t.to !== 'file' && !state.settings.sources?.people?.file;
-  const c: OutCtx = { ...props, t, setT, sheet, random: r.pick.mode === 'random' };
+  const c: OutCtx = { ...props, t, setT, sheet, random: r.pick.mode === 'random', st: state.settings };
   return (
     <div className="repout">
       {nameField(c)}

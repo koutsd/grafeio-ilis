@@ -9,6 +9,7 @@
 // Owner layer: core/excel-in (pure: no fs, no Electron, no React).
 // Why: ported from main (src/shared/unitLists.ts, #371).
 // Covering test: test/unit-lists.test.ts.
+import { noReprimands } from '../people/reprimand';
 import { Grid, key as cellKey, type SheetModel } from './sheetModel';
 import type { Lexicon } from './lexicon';
 import { blocksOf } from '../model/settingsAccess';
@@ -26,6 +27,7 @@ import { backBy } from '../statuses/hours';
 import type { ISODate } from '../lib/dates';
 import { addContRows } from './listSvcCont';
 import { assignPosts } from './listSvcPosts';
+import { readMultiBlock } from './listMultiValue';
 import { NUM_LABEL, TIMEY, lexOf, mergeStart, nameOf, nk, oursKey, rankLike, txt, type ColPick, type NameFmt, type Sure, type Write } from './listCommon';
 
 const nameLike = (lex: Lexicon, t: string): boolean => { const x = nk(t); return x.length >= 3 && /\p{L}{2}/u.test(x) && !TIMEY.test(x) && !NUM_LABEL.test(x) && !rankLike(lex, t) && !/^(ΩΡΕΣ|ΩΡΗ|ΝΟ|Α\/Α|ΒΑΘΜΟΣ|ΟΝΟΜΑΤΕΠΩΝΥΜΟ)$/.test(x); };
@@ -201,7 +203,7 @@ export function stateHits(s: AppState, d: ISODate, value: string): { p: Person; 
   // PR 2.5 (P-257): a man is in ONE list, the one of the status that shows (`top`, as the ΗΚΑΙ): when his first status is an absence only that one counts
   const by = new Map<number, Status>();
   for (const id of pm.keys()) {
-    const l = statusesOn(s.statuses, id, d).filter(x => ok(x) && TYPES[x.type].cat !== 'out');
+    const l = statusesOn(noReprimands(s.statuses, s.settings.lists), id, d).filter(x => ok(x) && TYPES[x.type].cat !== 'out');
     const st = (l.length && isAway(l[0], s.settings.lists) ? [l[0]] : l).find(pick);
     if (st) by.set(id, st);
   }
@@ -266,7 +268,9 @@ export interface SvcPlan {
   unplaced: { post: string; label: string; who: string }[];      // the app puts a person in a post that the unit's list does not have (or that was not mapped)
   cleared: number; kept: number; warnings: string[];
 }
-export function planSvc(sh: SheetModel, det: SvcSheet, matches: SvcMatch[], targets: SvcTarget[], s: AppState, date: ISODate, posts: Post[], ours: Record<string, string> = {}, lex?: Lexicon, nameFmt?: NameFmt, fit = false): SvcPlan {
+/** The people of a block of MANY states on a day, each once, with his code for the tag (`blockRows` of listMultiRows.ts; passed in because that file imports this one). */
+export type MultiWho = (s: AppState, d: ISODate, value: string) => { p: Person; code?: string }[];
+export function planSvc(sh: SheetModel, det: SvcSheet, matches: SvcMatch[], targets: SvcTarget[], s: AppState, date: ISODate, posts: Post[], ours: Record<string, string> = {}, lex?: Lexicon, nameFmt?: NameFmt, fit = false, multiWho?: MultiWho): SvcPlan {
   const seatName = (p: Person) => nameOf(p, nameFmt);
   const l = lexOf(lex); const g = s.guards[date] || {}; const pm = seatMap(s); const g2 = new Grid(sh);
   const plan: SvcPlan = { writes: [], placed: [], unplaced: [], cleared: 0, kept: 0, warnings: [] };
@@ -287,14 +291,15 @@ export function planSvc(sh: SheetModel, det: SvcSheet, matches: SvcMatch[], targ
   // state blocks: everybody in that state on the day, from top to bottom. A row with your own text or a formula in the name is skipped (the next person takes the next row);
   // those who do not fit are reported, rows are never added to your file
   for (const m of matches) {
-    if (!m.value.startsWith(ST) || !STATE_TARGETS.some(x => x.value === m.value)) continue;
-    const b = m.block; const who = stateWho(s, date, m.value); let i = 0;
+    const many = readMultiBlock(m.value);   // PG.1: 2+ states; without `multiWho` such a block is left as it is
+    if (many ? !multiWho || !many.states.every(v => STATE_TARGETS.some(x => x.value === v)) : !m.value.startsWith(ST) || !STATE_TARGETS.some(x => x.value === m.value)) continue;
+    const b = m.block; const rows = many && multiWho ? multiWho(s, date, m.value) : stateWho(s, date, m.value).map(p => ({ p, code: undefined as string | undefined })); const who = rows.map(x => x.p); let i = 0;
     for (const r of stateRows(g2, b, det.cols.label.c, det.end)) {
       if (done.has(r + '')) continue; done.add(r + '');
       const own = nc != null ? (() => { const at = sit(r, nc); const cur = txt(sh.rows[at.r]?.[at.c]); return sh.fx.has(cellKey(at.r, at.c)) || (!!cur && cur !== ours[oursKey(sh.name, at.r, at.c)]); })() : true;
       if (own) { plan.kept++; continue; }
       const p = who[i++];
-      if (p) { put(r, rc, rankTxt(p), 'rank'); put(r, nc, seatName(p), 'name'); plan.placed.push({ post: m.value, pid: p.id, sheet: sh.name, r, block: b.label }); }
+      if (p) { put(r, rc, rankTxt(p), 'rank'); put(r, nc, seatName(p) + (many?.tag && rows[i - 1].code ? ' (' + rows[i - 1].code + ')' : ''), 'name'); plan.placed.push({ post: m.value, pid: p.id, sheet: sh.name, r, block: b.label }); }
       else for (const c of [rc, nc]) {
         if (c == null) continue; const at = sit(r, c); const cur = txt(sh.rows[at.r]?.[at.c]);
         if (cur && cur === ours[oursKey(sh.name, at.r, at.c)]) { plan.writes.push({ sheet: sh.name, r: at.r, c: at.c, value: null }); plan.cleared++; } else if (cur) plan.kept++;
@@ -308,6 +313,6 @@ export function planSvc(sh: SheetModel, det: SvcSheet, matches: SvcMatch[], targ
     if (plan.unplaced.some(x => x.post === k)) continue;
     const post = posts.find(x => x.k === k); plan.unplaced.push({ post: k, label: post?.label || k, who: seatName(p) });
   }
-  for (const u of plan.unplaced) if (u.post.startsWith(ST)) plan.warnings.push('Στη λίστα «' + u.label + '» δεν υπάρχει γραμμή για τον/την ' + u.who + ' (δεν προστίθενται γραμμές στο αρχείο σου): δεν γράφτηκε.'); else plan.warnings.push('Η θέση «' + u.label + '» (' + u.who + ') δεν γράφτηκε: δεν υπάρχει στη λίστα της μονάδας, δεν αντιστοιχίστηκε ή το κελί έχει δικό σου κείμενο.');
+  for (const u of plan.unplaced) if (u.post.startsWith(ST) || readMultiBlock(u.post)) plan.warnings.push('Στη λίστα «' + u.label + '» δεν υπάρχει γραμμή για τον/την ' + u.who + ' (δεν προστίθενται γραμμές στο αρχείο σου): δεν γράφτηκε.'); else plan.warnings.push('Η θέση «' + u.label + '» (' + u.who + ') δεν γράφτηκε: δεν υπάρχει στη λίστα της μονάδας, δεν αντιστοιχίστηκε ή το κελί έχει δικό σου κείμενο.');
   return plan;
 }

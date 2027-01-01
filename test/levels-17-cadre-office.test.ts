@@ -76,21 +76,21 @@ describe('«Στελέχη» list: the column «Λόχος/Ίλη»', () => {
 
   it('«Όλη η Μονάδα»: the office of each member, in its own column instead of the empty button column', () => {
     const html = render([A, B]);
-    expect(html).toContain('Λόχος/Ίλη');
+    expect(html).toMatch(/<span>\s*Λόχος\s*<\/span>/);
     expect(html).toContain('1ος Λόχος');
     expect(html).toContain('2ος Λόχος');
     expect(html).not.toContain('Δήλωσε κατάσταση');
   });
   it('own office: no office column', () => {
     const html = render(null);
-    expect(html).not.toContain('Λόχος/Ίλη');
+    expect(html).not.toMatch(/<span>\s*Λόχος\s*<\/span>/);
     expect(html).not.toContain('1ος Λόχος');
     expect(html).toContain('Δήλωσε κατάσταση');
   });
   it('the grid keeps the column count of `GRID` (the narrow rule of legacy.css lays it out) and is no wider', () => {
     const tracks = gridAll(0).split(' ');
     expect(tracks).toHaveLength(GRID.split(' ').length + 1); // + «Απαλλ.»
-    expect(gridAll(0)).not.toContain('160px');
+    expect(gridAll(0)).not.toContain('172px');
     expect(gridAll(2).split(' ')).toHaveLength(tracks.length + 2);
   });
 });

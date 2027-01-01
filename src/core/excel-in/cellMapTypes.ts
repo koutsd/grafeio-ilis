@@ -12,7 +12,9 @@
 // Covering test: test/cell-map.test.ts.
 import type { Phase } from '../model/duty';
 import type { BackItem } from './cellMapBackItems';
-import { MORE_PARTS, isMorePart, type MorePart } from './cellMapLists';
+import { MORE_PARTS, isMorePart, type MorePart, type MultiFields } from './cellMapLists';
+
+export type { MultiFields };
 import type { ColRule, RowRule } from './hkRules';
 
 /**
@@ -47,25 +49,61 @@ export type ListPart = SeatPart | MorePart;
 export const isSeatPart = (value: unknown): value is SeatPart => (SEAT_PARTS as readonly unknown[]).includes(value);
 /** True for a column a list cell can hold. */
 export const isListPart = (value: unknown): value is ListPart => isSeatPart(value) || isMorePart(value);
+/**
+ * The parts a COMBINATION cell can join (PC.2): a seat, cadre or list cell with `parts` writes these parts of the person in
+ * the order and form the user chose. All are also columns of a name list (`ListPart`).
+ */
+export const COMBO_PARTS = ['rank', 'spec', 'last', 'first', 'father', 'asm', 'phone', 'wpn', 'room', 'si'] as const;
+/** One of `COMBO_PARTS`. */
+export type ComboPart = (typeof COMBO_PARTS)[number];
+/** True for a part a combination can join. */
+export const isComboPart = (value: unknown): value is ComboPart => (COMBO_PARTS as readonly unknown[]).includes(value);
+/**
+ * The optional fields of a combination cell (PC.2, additive). `parts` = the parts in order; `fmt` = the form, `{1}` is the
+ * first part (`comboFmts`, `fillFmt` of core/reports/combo.ts; missing = the first ready form); `init` = the first name as an
+ * initial («Α.»). A cell that has them also keeps `part` (the part that gives the cell its place in the checks); a stored map
+ * has `part: 'combo'`, which a version before PC.2 cannot read, so it does not use the map (cellMapCombo.ts).
+ */
+export interface ComboFields {
+  parts?: ComboPart[];
+  fmt?: string;
+  init?: true;
+  /** PG.2: the cell is written in bold letters (only a cell with `parts`; an older version refuses such a map). */
+  bold?: true;
+}
 /** True for a column with a name in it: only these count for the question «does a person have a cell?». */
 export const isNamePart = (part: ListPart): boolean =>
   part === 'who' || part === 'name' || part === 'last' || part === 'first' || part === 'whoSpec';
+
+/**
+ * The optional fields of a text cell that holds seat words (PC.2, additive): `k` = the seat the words (`{svc}`, `{hours}`…)
+ * speak about; `hf` = how the shifts are written (`hoursForms` in cellMapHours.ts: a ready form `h1`…`h6`, or an own form
+ * with `{αρχή}` and `{τέλος}`); `hs` = the text between two shifts of an own form; `hn` = only the shifts that start in the
+ * duty day (before the change hour of the next day).
+ */
+export interface HoursFields {
+  k?: string;
+  hf?: string;
+  hs?: string;
+  hn?: true;
+}
 
 /**
  * One cell of a map. `ref` is an A1 reference («E10»); `sheet` only when the cell is on another sheet than the map's.
  * A count cell is empty when the count is 0, unless `zero` asks for a written 0. A text cell may hold the words of
  * `MAP_WORDS`; a text cell with no text empties the cell (a fixed text of the form that is not right). A list cell is
  * person number `i` (from 0) of the name list `state` (cellMapLists.ts: a state «st:NOS», the outs or the stayers of the
- * day «out:OUT» / «out:STAY», only the ΔΝ «out:DN», the outs without ΔΝ «out:EXIT», a room «room:3»); `part` = what it writes of the person, and the cells with the same `i`
+ * day «out:OUT» / «out:STAY», only the ΔΝ «out:DN», the outs without ΔΝ «out:EXIT», a room «room:3»; PC.3: `more` = more
+ * sources after `state`, one list of many states, cellMapMulti.ts); `part` = what it writes of the person, and the cells with the same `i`
  * are the row of one person (one column for each part). A back cell takes something from the back page of the ΗΚΑΙ
  * (step 5c, cellMapBack.ts): a section of the day's changes (one cell = all its lines, several cells = one text line
  * in each, `i` from top to bottom) or a single item; main gives its value (main/shared/forms/cellBack.ts).
  */
 export type MapSlot = { ref: string; sheet?: string } & (
   | { t: 'count'; row: RowRule; col: ColRule; zero?: boolean }
-  | { t: 'seat'; k: string; part: SeatPart } // `k` = `cd:<serviceId>`: the cadre member on that duty of the day
-  | { t: 'text'; text: string }
-  | { t: 'list'; state: string; i: number; part: ListPart }
+  | ({ t: 'seat'; k: string; part: SeatPart } & ComboFields) // `k` = `cd:<serviceId>`: the cadre member on that duty of the day
+  | ({ t: 'text'; text: string } & HoursFields)
+  | ({ t: 'list'; state: string; i: number; part: ListPart } & ComboFields & MultiFields)
   | { t: 'back'; item: BackItem; i: number }
 );
 
@@ -179,4 +217,6 @@ export interface SlotValue {
   sheet: string;
   ref: string;
   value: string | number | null;
+  /** PG.2: the cell takes bold letters when it holds a value (a combination with `bold`). */
+  bold?: true;
 }

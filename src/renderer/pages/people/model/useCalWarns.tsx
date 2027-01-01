@@ -22,6 +22,8 @@ export interface CalWarnState {
   on: boolean;
   setOn: (v: boolean) => void;
   next: () => void;
+  /** The row the grid must have drawn for the last jump. */
+  reach?: string;
   /** «Κελί i από N: …» of the cell «Επόμενη ⚠» showed last (main #561). */
   at: string | null;
   /** Scrolls to and flashes the cell of a line of the list. */
@@ -33,8 +35,8 @@ export interface CalWarnState {
   rootRef: React.RefObject<HTMLDivElement>;
 }
 
-/** The ⚠ of the month `base` (all platoons); the bar counts the shown `model`. */
-export function useCalWarns(base: CalModel, model: CalModel): CalWarnState {
+/** The ⚠ of the month `base` (all platoons); the bar counts the shown `model`; `rows` = those the filters leave. */
+export function useCalWarns(base: CalModel, model: CalModel, rows?: CalModel['rows']): CalWarnState {
   const { state } = useStore();
   const { prefs, set } = usePrefs();
   const on = prefs.calWarn !== false;
@@ -67,6 +69,19 @@ export function useCalWarns(base: CalModel, model: CalModel): CalWarnState {
   const groups = useMemo(() => warnGroups(model, warns), [model, warns]);
   const rootRef = useRef<HTMLDivElement>(null);
   const [listOpen, setListOpen] = useState(false);
-  const { at, next, pick } = useCalWarnJump(rootRef, model, on ? warns : null);
-  return { warns: on ? warns : null, list, groups, on, setOn: (v) => set('calWarn', v), next, at, pick, listOpen, setListOpen, rootRef };
+  const { at, reach, next, pick } = useCalWarnJump(rootRef, model, on ? warns : null, rows);
+  return {
+    warns: on ? warns : null,
+    list,
+    groups,
+    on,
+    setOn: (v) => set('calWarn', v),
+    next,
+    at,
+    reach,
+    pick,
+    listOpen,
+    setListOpen,
+    rootRef,
+  };
 }

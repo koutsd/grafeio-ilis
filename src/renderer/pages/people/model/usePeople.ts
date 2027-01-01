@@ -7,18 +7,18 @@
 // Covering test: test/screens-main.test.ts, test/perf.test.ts, test/people-page-view.test.ts.
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { addDays } from '../../../../shared/dates';
-import { platoonShort, platoonsOf, unitOf, type Person } from '../../../../shared/domain';
+import { platoonShort, platoonsOf, roomNums, unitOf, type Person } from '../../../../shared/domain';
 import { SUB_CHIPS_MAX, essoRows, isUnit, subRows } from '../../../../shared/mode';
 import { noteIndex } from '../../../../shared/notes';
 import { strengthAt } from '../../../../shared/rules';
 import { filterStatus, type RosterFilter } from '../../../../shared/rosterLists';
 import { collator, normGreek } from '../../../../shared/text';
-import { UNIT } from '../../../../shared/unit';
 import { useHeadPick } from '../../../entities/doc-head';
 import { searchPeople } from '../../../entities/person';
 import { useRowH } from '../../../shared/lib/prefs';
 import { useNowMin } from '../../../shared/lib/clock';
-import { useNav, useOpenFrom, useScope, useStore } from '../../../shared/model';
+import { useNav, useOfficeKinds, useOpenFrom, useOrg, useScope, useShownUnit, useStore } from '../../../shared/model';
+import { officeColHead, totalColHead } from '../../../shared/lib/officeWords';
 import { useMedia, useToast, useViewportHeight } from '../../../shared/ui';
 import {
   DEF_SORT,
@@ -34,7 +34,10 @@ import {
   type Filt,
   type SortState,
 } from './view';
+import { useEssoSplit } from '../../../features/esso-split';
+import { dutyShows } from '../../../shared/lib/dutyShows';
 import { peopleActions } from './peopleActions';
+import { filterOpen, hiddenCols } from './peopleShown';
 import { usePick } from './pick';
 
 /**
@@ -54,7 +57,8 @@ function usePeopleBase() {
   const unitMode = isUnit(state.settings);
   // why: a ΕΣΣΟ or sub-unit filter kept from unit mode does not apply after a switch back to a centre
   const keep = nav.params.filter && (unitMode || !/^(esso|sub):|^eke$/.test(String(nav.params.filter)));
-  const filter: string = keep ? nav.params.filter : 'all';
+  const D = dutyShows(state.settings);
+  const filter: string = keep && filterOpen(String(nav.params.filter), D) ? nav.params.filter : 'all';
   const unitP: string = nav.params.unit || 'all';
   // ουλαμός που θυμόταν η οθόνη αλλά δεν υπάρχει πια (άλλαξε όνομα στις Ρυθμίσεις): όλη η Ίλη
   const unit =
@@ -75,7 +79,34 @@ function usePeopleBase() {
   }, [nav.params.quickAdd]);
   const route = { filter, unit, room, date, sort, unitMode };
   const dialogs = { saving, setSaving, adding, setAdding, xl, setXl, hp };
-  return { state, today, run, undoMark, nav, toast, mobile, q, setQ, dq, marks, ...route, ...dialogs };
+  return {
+    D,
+    noCols: hiddenCols(D),
+    state,
+    today,
+    run,
+    undoMark,
+    nav,
+    toast,
+    mobile,
+    q,
+    setQ,
+    dq,
+    marks,
+    ...route,
+    ...dialogs,
+  };
+}
+
+const NO_OFFICES: NonNullable<ReturnType<typeof useScope>['all']> = [];
+
+/** The heading of the office column: the level below the own office (M7a); in a total, that of the offices listed. */
+function useSubHead(offices: ReturnType<typeof useScope>['all'], people: Person[]): string {
+  const self = useOrg().org?.self;
+  const names = useMemo(() => new Set(people.map((p) => p.sub ?? '')), [people]);
+  const kinds = useOfficeKinds(offices ?? NO_OFFICES);
+  if (!offices) return officeColHead(self);
+  return totalColHead(self ? [self, ...offices] : offices, names, kinds);
 }
 
 /**
@@ -84,23 +115,33 @@ function usePeopleBase() {
  * saved-list counts and the rows depend on their identity.
  */
 function useRoster(b: ReturnType<typeof usePeopleBase>) {
-  const { state, today, dq, filter, unit, room, date, sort, unitMode } = b;
-  const all = useScope().all !== null;
+  const { state, today, dq, filter, date, sort, unitMode } = b;
+  const offices = useScope().all;
+  const all = offices !== null;
+  // a platoon or room number means another room in each office, so a total has neither
+  const unit = all ? 'all' : b.unit;
+  const room = all ? null : b.room;
+  const subHead = useSubHead(offices, state.people);
+  const shown = useShownUnit();
+  const { org } = useOrg();
+  const tree = !!org && (!!org.parent || org.children.length > 0);
   // ουλαμοί από τις Ρυθμίσεις › Θάλαμοι και ουλαμοί (προεπιλογή 1–4 → 1ος, 5–8 → 2ος)
   const UNITS = useMemo(
     () => [
-      { value: 'all', label: UNIT().all },
+      { value: 'all', label: shown.all },
       ...platoonsOf(state.settings).map((u) => ({
         value: platoonShort(u.name),
         label: platoonShort(u.name),
-        tip: u.rooms.length ? `Θάλαμοι ${u.rooms.join(', ')}` : 'Χωρίς θαλάμους',
+        tip: u.rooms.length ? `Θάλαμοι ${roomNums(state.settings, u.rooms)}` : 'Χωρίς θαλάμους',
       })),
     ],
-    [state.settings.rooms],
+    [state.settings.rooms, shown.all],
   );
   const days = useMemo(() => [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(today, i)), [today]);
   const active = useMemo(() => state.people.filter((p) => p.active), [state.people]);
-  const views = state.settings.views || [];
+  const views = (state.settings.views || []).filter(
+    (v) => filterOpen(v.filter, b.D) && (!all || (v.unit === 'all' && v.room == null)),
+  );
   const lists = state.settings.lists;
   const withSt = filter === 'leave' || filter === 'pun';
   // σήμερα: όποιος γύρισε από άδεια ως τώρα είναι πάλι παρών (Michael, 20/10), με την ίδια στιγμή που μετρά το «Σήμερα»
@@ -117,7 +158,7 @@ function useRoster(b: ReturnType<typeof usePeopleBase>) {
     (f: Filt, text: string) =>
       (f.filter === 'inactive'
         ? state.people.filter((p) => !p.active).sort((a, c) => collator.compare(a.last, c.last))
-        : searchPeople(state.people, text)
+        : searchPeople(state.people, text, state.settings)
       ).filter((p) => matches(p, f)),
     [state.people, matches],
   );
@@ -139,14 +180,15 @@ function useRoster(b: ReturnType<typeof usePeopleBase>) {
   const curView = views.find(
     (v) => v.unit === unit && v.room === room && v.filter === filter && normGreek(v.q) === normGreek(dq.trim()),
   );
+  const E = useEssoSplit(); // PD.2b: «Οργανική / ΕΣΣΟ / Όλοι» cuts the rows drawn (no guests = nothing changes)
   const stOf = (p: Person) => (withSt ? filterStatus(filter as RosterFilter, ssOf.get(p.id) || []) : undefined);
-  const rows = useMemo(
-    () => sortRows(listFor({ unit, room, filter }, dq), sort, !!dq, lists, stOf),
-    [dq, filter, unit, room, sort, listFor, lists],
-  );
+  const rows = useMemo(() => {
+    const all = sortRows(listFor({ unit, room, filter }, dq), sort, !!dq, lists, stOf);
+    return E.split && E.val !== 'all' ? all.filter(E.keep) : all;
+  }, [dq, filter, unit, room, sort, listFor, lists, E.split, E.val, E.keep]);
   const total = active.length;
   const sub = { essoList, subList, withSub: subList.length > 0, subChips: subList.length <= SUB_CHIPS_MAX };
-  return { all, UNITS, days, active, total, views, lists, withSt, ssOf, counts, rooms, relList, eidList, viewN, curView, rows, stOf, ...sub };
+  return { all, unit, room, subHead, gen: shown.gen, tree, UNITS, days, active, total, views, lists, withSt, ssOf, counts, rooms, relList, eidList, viewN, curView, rows, stOf, E, ...sub };
 }
 
 /** The hooks of the «Δυναμολόγιο» list, in the order the screen always called them. */

@@ -1,32 +1,34 @@
 // biome-ignore-all format: ported from main as it is (dense lines); the checks are the same
 // Περνά όλες τις οθόνες και καρτέλες της εφαρμογής στο Electron της εφαρμογής (Chromium 108) σε 1024×768 με τρεις ρυθμίσεις δεδομένων
 // (κέντρο, πλήρη δεδομένα, μονάδα με πλήρη δεδομένα) και λίγα άτομα: γράφει σφάλματα κονσόλας, σελίδα που σκρολάρει πλάγια και κουμπιά
-// ή καρτέλες που κόβονται. Έξοδος 1 αν βρεθεί κάτι. Χρήση: xvfb-run -a node bench/ui/screens.mjs  (ΠΡΟΣ ΤΑ ΕΞΩ: --size 1366x768)
+// ή καρτέλες που κόβονται. Έξοδος 1 αν βρεθεί κάτι. Χρήση: xvfb-run -a node bench/ui/screens.mjs  (ΠΡΟΣ ΤΑ ΕΞΩ: --size 1366x768; ZOOM=1.1 = ζουμ 110% όπως το PE.3)
 import { build, preview } from 'vite';
 import react from '@vitejs/plugin-react';
+import lettersScale from '../../scripts/postcss-letters.mjs';   // PE.3: the same font-size step as vite.config.mjs
 import { createRequire } from 'module';
 import { build as esbuild } from 'esbuild';
 import fs from 'fs';
 import path from 'path';
+import { ownOffice } from '../own-office.mjs';
 const require = createRequire(import.meta.url);
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const [W, H] = arg('size', '1024x768').split('x').map(Number);
-const cfg = { root: 'bench/ui', base: './', publicDir: path.resolve('src/renderer/public'), plugins: [react()], logLevel: 'warn', build: { outDir: '../../dist/bench-ui', emptyOutDir: true, target: 'chrome108', minify: true }, preview: { port: 4181 } };
+const cfg = { root: 'bench/ui', base: './', publicDir: path.resolve('src/renderer/public'), plugins: [react()], css: { postcss: { plugins: [lettersScale()] } }, logLevel: 'warn', build: { outDir: '../../dist/bench-ui', emptyOutDir: true, target: 'chrome108', minify: true }, preview: { port: 4181 } };
 await build(cfg);
 await esbuild({ entryPoints: ['bench/state.ts'], bundle: true, platform: 'node', format: 'cjs', outfile: 'dist/bench-state.cjs', logLevel: 'warning' });
-const { benchState } = require(path.resolve('dist/bench-state.cjs'));
+const { benchState, savedSamples } = require(path.resolve('dist/bench-state.cjs'));
 const { _electron } = require(process.env.PLAYWRIGHT || '/opt/node-tools/node_modules/playwright');
 const today = new Date(); const END = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
 const CASES = [['κέντρο, 180 άτομα', { n: 180, days: 120 }], ['πλήρη δεδομένα', { n: 180, days: 120, full: true }], ['μονάδα, πλήρη δεδομένα', { n: 180, days: 120, full: true, unit: true }], ['3 άτομα', { n: 3, days: 20 }], ['40 άτομα, μονάδα', { n: 40, days: 60, unit: true }]];
 const found = [];
 for (const [name, opts] of CASES) {
-  fs.writeFileSync('dist/bench-ui/state.json', JSON.stringify(benchState({ ...opts, end: END })));
+  fs.writeFileSync('dist/bench-ui/state.json', JSON.stringify({ ...benchState({ ...opts, end: END }), tableViews: savedSamples() }));
   const srv = await preview(cfg); const url = srv.resolvedUrls.local[0];
-  const app = await _electron.launch({ executablePath: require('electron'), args: ['bench/ui/electron-main.cjs', '--no-sandbox'], env: { ...process.env, BENCH_URL: url, BENCH_SIZE: W + 'x' + H } });
+  const app = await _electron.launch({ executablePath: require('electron'), args: ['bench/ui/electron-main.cjs', '--no-sandbox'], env: { ...process.env, BENCH_URL: url, BENCH_SIZE: W + 'x' + H, ...(process.env.ZOOM ? { BENCH_ZOOM: process.env.ZOOM } : {}) } });
   const page = await app.firstWindow(); const errs = [];
   page.on('pageerror', e => errs.push('σφάλμα σελίδας: ' + String(e).slice(0, 200)));
   page.on('console', m => { if (m.type() === 'error') errs.push('κονσόλα: ' + m.text().slice(0, 200)); });
-  await page.waitForSelector('.sidenav .navbtn'); await page.waitForTimeout(300);
+  await page.waitForSelector('.sidenav .navbtn'); await ownOffice(page); await page.waitForTimeout(300);
   await page.evaluate(() => document.querySelector('.mockchip')?.remove());   // «Δοκιμαστικό»: μόνο στη δοκιμή του browser, όχι στην εφαρμογή
   const bad = () => page.evaluate(() => {
     const out = []; const vw = window.innerWidth;
@@ -49,6 +51,10 @@ for (const [name, opts] of CASES) {
     }
     return [...new Set(out)];
   });
+  // the folding menu groups are closed on a window this small: open them, so that the screens in them are checked too
+  for (let k = 0; k < 4 && (await page.$('.sidenav [aria-expanded="false"]:not(.sidenav__toggle)')); k++) {
+    await page.click('.sidenav [aria-expanded="false"]:not(.sidenav__toggle)'); await page.waitForTimeout(100);
+  }
   const navs = await page.$$eval('.sidenav .navbtn:not(.sidenav__toggle)', els => els.map((e, i) => [i, e.querySelector('.navbtn__lbl')?.textContent || '']));
   let screens = 0, tabsN = 0;
   for (const [i, nav] of navs) {

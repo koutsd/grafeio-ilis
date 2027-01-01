@@ -11,6 +11,7 @@
 import { listProfileFrom, type ListModel, type ListReq, type SvcBlockView } from '../../../../core/excel-in/listMap';
 import type { Command } from '../../../../core/commands/types';
 import { STATE_TARGETS, headsFor } from '../../../../core/excel-in/unitLists';
+import { statesOfBlock } from '../../../../core/excel-in/listMultiValue';
 import { profilesOf, type ListAdd, type TplProfile } from '../../../../core/model/tplStore';
 import type { Settings } from '../../../../core/model/settings';
 
@@ -50,20 +51,40 @@ export interface Edits {
   fit: boolean | null;
 }
 /** No choice yet. */
-export const noEdits = (): Edits => ({ posts: {}, creates: {}, cols: {}, rooms: {}, show: {}, adds: null, skip: [], name: null, fit: null });
+export const noEdits = (): Edits => ({
+  posts: {},
+  creates: {},
+  cols: {},
+  rooms: {},
+  show: {},
+  adds: null,
+  skip: [],
+  name: null,
+  fit: null,
+});
 /** What happens to a block in the form that comes out: the choice of this session, else the saved one. */
-export const showOf = (b: SvcBlockView, e: Edits): '' | 'keep' | 'remove' => (b.labelKey in e.show ? e.show[b.labelKey] : b.show);
+export const showOf = (b: SvcBlockView, e: Edits): '' | 'keep' | 'remove' =>
+  b.labelKey in e.show ? e.show[b.labelKey] : b.show;
 /** The duties to put into the form: this session's choice, else the saved ones. */
 export const addsOf = (model: ListModel, e: Edits): ListAdd[] => e.adds ?? model.svc?.adds ?? [];
 /** The values (services or states) the blocks of the file are now, and the ones already asked for. */
 const takenOf = (model: ListModel, e: Edits): Set<string> => {
   const blocks = model.svc?.blocks ?? [];
-  return new Set([...blocks.map((b) => nowOf(b, e).value).filter(Boolean), ...addsOf(model, e).map((a) => a.value)]);
+  // PG.1: a block of many states takes every one of its states
+  return new Set([
+    ...blocks.flatMap((b) => {
+      const value = nowOf(b, e).value;
+      return value ? [value, ...statesOfBlock(value)] : [];
+    }),
+    ...addsOf(model, e).map((a) => a.value),
+  ]);
 };
 /** Active duties of the app that no block of the file is and that are not asked for yet (or refused). */
 export function missingOf(model: ListModel, e: Edits): { value: string; label: string; nums: number; per: number }[] {
   const taken = takenOf(model, e);
-  return (model.svc?.targets ?? []).filter((t) => !t.kept && t.nums > 0 && !taken.has(t.value) && !e.skip.includes(t.value));
+  return (model.svc?.targets ?? []).filter(
+    (t) => !t.kept && t.nums > 0 && !taken.has(t.value) && !e.skip.includes(t.value),
+  );
 }
 /** The states (lists of people) that the form lacks and that are not asked for yet. */
 export function missingStates(model: ListModel, e: Edits): { value: string; label: string }[] {
@@ -109,7 +130,8 @@ export const finalName = (prev: TplProfile | null, e: Edits): 'short' | undefine
   (e.name ?? prev?.lst?.name ?? '') === 'short' ? 'short' : undefined;
 
 /** The final «rows and hours follow the app»: this session's choice, else the saved one. */
-export const finalFit = (prev: TplProfile | null, e: Edits): true | undefined => ((e.fit ?? prev?.lst?.fit === true) ? true : undefined);
+export const finalFit = (prev: TplProfile | null, e: Edits): true | undefined =>
+  (e.fit ?? prev?.lst?.fit === true) ? true : undefined;
 
 /** The final columns: what was saved, and on top of it what changed now (`null` removes the saved one). */
 export function finalCols(prev: TplProfile | null, e: Edits): Record<string, number> {

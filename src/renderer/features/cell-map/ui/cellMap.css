@@ -265,3 +265,143 @@
   flex-direction: column;
   gap: 1px;
 }
+/* «Συνδυασμός» of a person cell and the hours of a text cell (PC.2; ui/ComboField.tsx, ui/HoursField.tsx) */
+.cmap__combo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+.cmap__parts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cmap__partrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: 2px;
+  align-items: center;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.cmap__partname {
+  font-size: 13px;
+  font-weight: 600;
+}
+.cmap__own {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 6px;
+  margin-top: 4px;
+}
+/* The tick list of states of a name list (PC.3; ui/StatesField.tsx) */
+.cmap__states {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cmap__state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.cmap__statename {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.cmap__stateorder {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.cmap__statenum {
+  min-width: 16px;
+  text-align: center;
+  font-size: 13px;
+}
+.cmap__statehint {
+  font-size: 12px;
+  color: var(--muted-fg);
+}
+.cmap__statemore {
+  margin-top: 6px;
+  font-size: 13px;
+}
+.cmap__stateopts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.cmap__statetag {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.cmap__statesample {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+}
+.cmap__samplehead {
+  font-weight: 600;
+}
+.cmap__samplelist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cmap__samplerow {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cmap__samplewhy {
+  color: var(--muted-fg);
+}
+.cmap__statenote {
+  color: var(--warn);
+}
+/* PC.5b: the switch of the sets of the general Excel */
+.cmap__sets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.cmap__setrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.cmap__setlabel {
+  color: var(--muted-fg);
+  font-size: 12px;
+}

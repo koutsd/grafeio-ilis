@@ -21,7 +21,20 @@ import { monthOf } from '../../../../core/excel-in/sheetMonth';
 import { addDays } from '../../../../shared/dates';
 import { KIND_NAME, type AppState, type DutyKind, type Settings } from '../../../../shared/domain';
 import { postBy } from '../../../../shared/rules';
+import { aliasWords } from './aliasChoices';
 import { base } from '../../../widgets/sources-alert';
+import { fileWhere } from '../../../shared/lib/folderTail';
+
+/**
+ * The kinds in the order «Αρχεία Excel» lists them (PR 2.28, P-019): the cadre file and its statuses come right after the
+ * Δυναμολόγιο of the soldiers, not at the end of a long page; the others keep the order of `KINDS`.
+ */
+export const SOURCE_ORDER: ListKind[] = ['people', 'cadres', 'cadreAbs'];
+/** @returns the ids of `KINDS` with `SOURCE_ORDER` first */
+export const orderedKinds = (kinds: { id: ListKind }[]): ListKind[] => {
+  const ids = kinds.map((k) => k.id);
+  return [...SOURCE_ORDER.filter((k) => ids.includes(k)), ...ids.filter((k) => !SOURCE_ORDER.includes(k))];
+};
 
 /** Kinds that are also read together with the people (from the same Δυναμολόγιο), besides having their own preview. */
 export const WITH_PEOPLE: ListKind[] = ['posts', 'outside'];
@@ -60,7 +73,15 @@ export function bindingForPick(kind: ListKind, r: SourceBook, today?: string): S
   const best = kind === 'duties' ? pickDuties(thisMonthFirst(r.sheets, today)) : bestFor(kind, r.sheets);
   const unit = !!(best && 'unit' in best && best.unit); // the file of another unit: its own grid and codes
   return best
-    ? { file: r.file, sheet: best.sheet, header: best.header, cols: best.cols, write: true, scope: 'active', ...(unit ? { unit } : {}) }
+    ? {
+        file: r.file,
+        sheet: best.sheet,
+        header: best.header,
+        cols: best.cols,
+        write: true,
+        scope: 'active',
+        ...(unit ? { unit } : {}),
+      }
     : defaultBinding(kind, r.file, r.sheets[0]?.name);
 }
 
@@ -92,11 +113,11 @@ export function newFileText(kind: ListKind, r: NewFileResult): string {
       ? 'Μπήκε φύλλο «' + r.sheet + '» στο ' + base(r.file) + '. Από εδώ και πέρα κάθε αλλαγή γράφεται εκεί.'
       : kind === 'people'
         ? 'Φτιάχτηκε το ' +
-          base(r.file) +
+          fileWhere(r.file) +
           ' (' +
           ['ΣΥΝΟΛΙΚΟ', 'ΘΑΛΑΜΟΙ', ...(r.sheets || [])].join(', ') +
           '). Από εδώ και πέρα κάθε αλλαγή γράφεται εκεί.'
-        : 'Φτιάχτηκε το ' + base(r.file) + '. Από εδώ και πέρα κάθε αλλαγή γράφεται εκεί.';
+        : 'Φτιάχτηκε το ' + fileWhere(r.file) + '. Από εδώ και πέρα κάθε αλλαγή γράφεται εκεί.';
 }
 
 /**
@@ -155,7 +176,9 @@ export function aliasText(state: AppState, raw: string, v: string): string {
       ? '«δεν είναι υπηρεσία»'
       : v.startsWith('kind:')
         ? KIND_NAME[v.slice(5) as DutyKind].toLowerCase() + ' χωρίς θέση'
-        : postBy(state, v)?.label || v)
+        : v.startsWith('svc:')
+          ? aliasWords(state, v)
+          : postBy(state, v)?.label || v)
   );
 }
 
@@ -191,3 +214,25 @@ export const formList = (st: Settings): [FormKind, string][] => [
   ['outs', 'Εξοδούχοι / Παραμένοντες'],
   ['check', 'Έλεγχος υπηρεσιών (μηνιαίο)'],
 ];
+
+/**
+ * The question before «✕» of a source row (P-229): what stops and what stays.
+ * @param kind - the kind of the row
+ * @param file - the stored file path (only its name is shown)
+ */
+export const unlinkText = (kind: ListKind, file: string): string =>
+  'Η εφαρμογή θα σταματήσει να διαβάζει και να γράφει στο ' +
+  base(file) +
+  ' για «' +
+  KIND[kind].label +
+  '». Το αρχείο δεν αλλάζει και μπορείς να το διαλέξεις ξανά όποτε θες.';
+
+/**
+ * The words of the window «Νέος μήνας» of the duty check (P-163 a, P-265 a): when the file of the check is an Excel that can be
+ * opened, the app adds a SHEET to the same file, so the window says «Νέο φύλλο», not «Νέο αρχείο».
+ * @param kind - the kind the window opens for
+ * @param b - the stored binding of the kind, if any
+ * @returns `sameFile` = the name of the file the sheet goes into (the window has no name field), or null for a new file
+ */
+export const newSheetFile = (kind: ListKind, b: SourceBinding | undefined): string | null =>
+  kind === 'duties' && b && /\.xls[xm]$/i.test(b.file) ? base(b.file) : null;

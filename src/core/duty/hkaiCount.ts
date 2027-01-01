@@ -9,6 +9,8 @@
 import type { ISODate } from '../lib/dates';
 import { upper } from '../lib/text';
 import { cadreAbsOn, hkColOk, hkRankOf, rosterCol } from './indexes';
+import { classifyJoined, movedOf } from './hkaiJoined';
+import type { HkaiRow, HkClass, HkWho } from './hkaiTypes';
 import { type DutyCol, dutyColsOn, soldierCol } from './kolyomenoi';
 import { DEFAULT_HK_TIME, hkMin, notLeftYet, statusesFrom } from './statuses';
 import { hkOutDay } from '../people/leaveGroup';
@@ -17,16 +19,13 @@ import type { Cadre } from '../model/cadreRecord';
 import type { Person } from '../model/person';
 import type { AppState } from '../model/state';
 import type { Status } from '../model/status';
-import { absKeysOf, guessHk, hkRowList, isAbsCol, isKolCol, kolKeysOf } from '../people/hkRows';
+import { HK_SOLDIERS_ROW, absKeysOf, hkRowList, isAbsCol, isKolCol, kolKeysOf } from '../people/hkRows';
 import { cadreAbsOf, live } from '../people/kinds';
+import { cadreRowOf } from '../people/rankSide';
+import { guestRowKey, guestRowName, splitOf } from '../esso/guestSplit';
 export { HK_K, HK_A, HK_OFFICERS, HK_NCO } from '../people/hkRows';
-
-/** One ΗΚΑΙ row: `n` people, `attached` of them attached, `c` the people per column. */
-export interface HkaiRow {
-  n: number;
-  attached: number;
-  c: Record<string, number>;
-} // c.ab = μισθοτροφοδοτηθέντες (by hand only)
+export { movedOf };
+export type { HkaiRow, HkClass, HkWho };
 
 /** The ΗΚΑΙ columns that do not come from the app and are written by hand. */
 export const HK_MANUAL: [string, string][] = [
@@ -52,6 +51,16 @@ export interface Hkai {
   cols: Record<string, Person[]>;
   cadre: Record<string, Cadre[]>;
   rank: Record<string, HkaiRow>;
+  /**
+   * PD.2c1: the guest soldiers of each hosted series, by the label of its row («Στρατιώτες ΕΣΣΟ 2026 Δ΄»). They are ALSO
+   * counted in `rank['Στρατιώτες']`. Absent unless the unit has a guest in strength (`splitOf`).
+   */
+  guest?: Record<string, HkaiRow>;
+  /**
+   * PR 3 «Μετρά ως»: for each row, the people whose rank counts in the other group. They are ALSO counted in `rank[row]`.
+   * Absent unless somebody is moved.
+   */
+  moved?: Record<string, HkaiRow>;
   noCol: { p: Person; kind: string }[];
   kol: number;
   apo: number;
@@ -69,33 +78,33 @@ export interface Hkai {
 function cadreColumn(s: AppState, c: Cadre, date: ISODate, onDuty: Map<number, DutyCol>): string | undefined {
   const a = cadreAbsOn(s, c.id, date);
   const dk = c.pid != null ? onDuty.get(c.pid) : undefined;
-  return (
-    (a && cadreAbsOf(a.kind, s.settings.lists)?.[2]) ||
-    rosterCol(s, c.id, date) ||
-    dk?.col
-  );
+  return (a && cadreAbsOf(a.kind, s.settings.lists)?.[2]) || rosterCol(s, c.id, date) || dk?.col;
 }
 
-/** One person of the ΗΚΑΙ: the row and the column he counts in (`col` null = nowhere). */
-export interface HkWho {
-  kind: 'soldier' | 'cadre';
-  p?: Person;
-  c?: Cadre;
-  row: string;
-  col: string | null;
-  attached: boolean;
-  origin: string;
-  rank: string;
-}
-/** The classification of a day: who is in which row and column at the ΗΚΑΙ time. */
-export interface HkClass {
-  who: HkWho[];
-  rows: string[];
-  /** All the absent columns, base and own (the «Διαθέσιμοι» of the adaptive engine takes them away). */
-  absKeys: string[];
-  fixed: Record<string, number>;
-  manual: Record<string, Record<string, number>>;
-  noCol: { p: Person; kind: string }[];
+/**
+ * The cadre half of `hkaiClassify`: every active member with his ΗΚΑΙ row and column on `date` (`col` null = counts in no
+ * column = present). Split out so a screen can count the cadre of many days without classifying the soldiers (PA.3).
+ * @param onDuty `dutyColsOn(s, date)`
+ * @see test/pa3-cadre-strength.test.ts
+ */
+export function cadreClassify(s: AppState, date: ISODate, onDuty: Map<number, DutyCol>): HkWho[] {
+  const lists = s.settings.lists;
+  // status of a cadre member = a ΗΚΑΙ column: in the κωλυόμενοι (duty, ΕΥ…) or in the absent (leaves…)
+  return (s.cadreList || [])
+    .filter((c) => c.active)
+    .map((c): HkWho => {
+      const row = cadreRowOf(lists, c);
+      const col = cadreColumn(s, c, date, onDuty);
+      return {
+        kind: 'cadre',
+        c,
+        row,
+        col: col ? hkColOk(col, lists) : null,
+        attached: false,
+        origin: c.origin || '',
+        rank: c.rank,
+      };
+    });
 }
 
 /**
@@ -104,37 +113,49 @@ export interface HkClass {
  * @see test/hkai.test.ts
  */
 export function hkaiClassify(s: AppState, date: ISODate): HkClass {
+  if (s.joined) return classifyJoined(s, date, hkaiClassify);
   const onDuty = dutyColsOn(s, date);
-  // cadre: from the list with names if there is one, otherwise the numbers of the Ρυθμίσεις
   const cl = (s.cadreList || []).filter((c) => c.active);
   const lists = s.settings.lists;
   const rows = hkRowList(lists);
-  const known = new Set(rows);
   const fixed: Record<string, number> = {};
   for (const r of rows) fixed[r] = cl.length ? 0 : s.settings.cadre[r] || 0;
-  const who: HkWho[] = [];
-  // status of a cadre member = a ΗΚΑΙ column: in the κωλυόμενοι (duty, ΕΥ…) or in the absent (leaves…)
-  for (const c of cl) {
-    const hk = known.has(c.hk) ? c.hk : guessHk(c.rank, lists, c.origin);
-    const row = known.has(hk) ? hk : 'Λοχίες';
-    const col = cadreColumn(s, c, date, onDuty);
-    who.push({ kind: 'cadre', c, row, col: col ? hkColOk(col, lists) : null, attached: false, origin: c.origin || '', rank: c.rank });
-  }
+  const who: HkWho[] = cadreClassify(s, date, onDuty);
   const at = hkMin(s.rules);
   const noCol: { p: Person; kind: string }[] = [];
   const nc: Status[] = [];
+  const split = splitOf(s);
   // PR 2.1: a man who left after the ΗΚΑΙ time still counts on the day he left (`hkOutDay`)
   const hkTime = s.rules?.hkTime || DEFAULT_HK_TIME;
   const counted = s.people.filter(
-    (p) => (p.active && !notYet(p, date)) || (!p.active && !!p.outAt && (hkOutDay(p, hkTime) ?? '') > date && !notYet(p, date)),
+    (p) =>
+      (p.active && !notYet(p, date)) ||
+      (!p.active && !!p.outAt && (hkOutDay(p, hkTime) ?? '') > date && !notYet(p, date)),
   );
   for (const p of counted) {
     const row = hkRankOf(p.rank, s.settings.lists, p.origin);
     // returned by the ΗΚΑΙ time: present (Michael, 18/10); leaves after it: present until he leaves (Michael, 1/11)
     nc.length = 0;
-    const col = soldierCol(s, notLeftYet(statusesFrom(live(s), p.id, date, at), date, at), onDuty.get(p.id), date, at, nc);
+    const col = soldierCol(
+      s,
+      notLeftYet(statusesFrom(live(s), p.id, date, at), date, at),
+      onDuty.get(p.id),
+      date,
+      at,
+      nc,
+    );
     if (nc.length) noCol.push({ p, kind: upper(nc[0].kind || '') });
-    who.push({ kind: 'soldier', p, row, col, attached: !!p.attached, origin: p.origin || '', rank: p.rank });
+    const g = split && row === HK_SOLDIERS_ROW ? split.of.get(p.id) : undefined;
+    who.push({
+      kind: 'soldier',
+      p,
+      row,
+      col,
+      attached: !!p.attached,
+      origin: p.origin || '',
+      rank: p.rank,
+      ...(g ? { g: guestRowKey(g) } : {}),
+    });
   }
   return { who, rows, absKeys: absKeysOf(lists), fixed, manual: s.hkaiManual?.[date]?.cells || {}, noCol };
 }
@@ -154,6 +175,9 @@ export function hkaiCounts(s: AppState, date: ISODate): Hkai {
   const rank: Record<string, HkaiRow> = {};
   const cl = (s.cadreList || []).filter((c) => c.active);
   cls.rows.forEach((r) => (rank[r] = { n: cls.fixed[r], attached: 0, c: {} }));
+  const split = splitOf(s);
+  const guest: Record<string, HkaiRow> | undefined = split ? {} : undefined;
+  if (split) for (const g of split.series) guest![guestRowName(g)] = { n: 0, attached: 0, c: {} };
   let cadreKol = 0;
   let cadreAway = 0;
   let soldiers = 0;
@@ -168,10 +192,17 @@ export function hkaiCounts(s: AppState, date: ISODate): Hkai {
       else cadreAway++;
     } else {
       soldiers++;
-      if (w.attached) rank[w.row].attached++;
+      const gr = split && w.row === HK_SOLDIERS_ROW ? split.of.get(w.p!.id) : undefined;
+      const mine = gr ? guest![guestRowName(gr)] : undefined;
+      if (mine) mine.n++;
+      if (w.attached) {
+        rank[w.row].attached++;
+        if (mine) mine.attached++;
+      }
       if (w.col) {
         cols[w.col].push(w.p!);
         rank[w.row].c[w.col] = (rank[w.row].c[w.col] || 0) + 1;
+        if (mine) mine.c[w.col] = (mine.c[w.col] || 0) + 1;
       }
     }
   }
@@ -188,17 +219,22 @@ export function hkaiCounts(s: AppState, date: ISODate): Hkai {
       else if (isAbsCol(k, lists)) apo += v;
     }
   }
-  const cadre = cl.length || hkRowList(lists).reduce((a, r) => a + (s.settings.cadre[r] || 0), 0);
+  const moved = s.joined ? cls.moved : movedOf(lists, cls.who);
+  // a joined state has both: offices with a cadre list and offices with typed numbers
+  const typed = (s.joined || !cl.length) ? hkRowList(lists).reduce((a, r) => a + (s.settings.cadre[r] || 0), 0) : 0;
+  const cadre = cl.length + typed;
   return {
     cols,
     cadre: cadreCols,
     rank,
+    ...(guest ? { guest } : {}),
+    ...(moved ? { moved } : {}),
     noCol: cls.noCol,
     kol,
     apo,
     total: soldiers + cadre,
     avail: soldiers + cadre - apo,
-    guardsN: Object.keys(s.guards[date] || {}).length,
+    guardsN: s.joined ? (s.joined.seats[date] ?? 0) : Object.keys(s.guards[date] || {}).length,
     soldiers,
     cadreN: cadre,
   };

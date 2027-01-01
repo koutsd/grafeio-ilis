@@ -5,11 +5,15 @@
 // Covering test: test/screens-main.test.ts, test/requests.test.ts.
 import { useMemo, useState } from 'react';
 import { isWaiting, type PersonRequest } from '../../../../shared/domain';
-import { approvalPlan, personMap, planNeedsOk, type StatusPlan } from '../../../../shared/rules';
+import { approvalPlan, personMap, type StatusPlan } from '../../../../shared/rules';
 import { rkShort } from '../../../entities/person';
 import { useNav, useStore } from '../../../shared/model';
 import { useToast } from '../../../shared/ui';
-import { seatLosses } from './duties';
+import { fnShown } from '../../../shared/lib/functions';
+import { asksFirst, seatLosses } from './duties';
+import { needsHour, usualHour } from './hourAsk';
+import { gateSays } from '../../../entities/leave-limit';
+import { requestFree, requestGate } from './leaveGate';
 import { useManyApprove } from './useManyApprove';
 import { decisionToast, sortedRequests } from './view';
 
@@ -46,15 +50,17 @@ export function useRequestsCard(date: string) {
   const waitN = other.filter(isWaiting).length;
   // the answers of many at once («Έγκριση επιλεγμένων»); its rows stay where they are too
   const bulk = useManyApprove([...list, ...other], (ids) => setAnswered((a) => new Set([...a, ...ids])));
-  const [ask, setAsk] = useState<{ r: PersonRequest; plan: StatusPlan } | null>(null);
+  const [ask, setAsk] = useState<{ r: PersonRequest; plan: StatusPlan; hour?: string } | null>(null);
   const del = async (r: PersonRequest) => {
     if (await run({ t: 'deleteRequest', id: r.id }, false))
       toast({ text: 'Διαγράφηκε η αίτηση του ' + rkShort(pm.get(r.pid)!), actions: [undoMark()] });
   };
   // top: the new leave shows in the grids where it overlaps another (Michael, 28/11)
-  const decide = async (r: PersonRequest, ok: boolean | null, top?: boolean) => {
+  // `typed` = the days not charged that the window showed; an approval with no window takes the proposed number
+  const decide = async (r: PersonRequest, ok: boolean | null, top?: boolean, fromTime?: string, typed?: number) => {
     const losses = ok ? seatLosses(state, r, today) : [];
-    if (!(await run({ t: 'decideRequest', id: r.id, ok, ...(top ? { top: true } : {}) }, false))) return;
+    const free = ok ? (typed ?? requestFree(state, r)) : 0;
+    if (!(await run({ t: 'decideRequest', id: r.id, ok, ...(top ? { top: true } : {}), ...(fromTime ? { fromTime } : {}), ...(free ? { free } : {}) }, false))) return;
     setAnswered((a) => new Set(a).add(r.id));
     bulk.untick(r.id);
     if (losses.length) bulk.addLost(losses);
@@ -64,7 +70,12 @@ export function useRequestsCard(date: string) {
   // duties that become empty or days in the past ask first
   const approve = (r: PersonRequest) => {
     const plan = approvalPlan(state, r, today);
-    if (plan && planNeedsOk(plan)) setAsk({ r, plan });
+    // Q1 (P-117): a leave with no departure hour asks for it, with the usual hour (the first exit of that day) written in
+    const hour = needsHour(r) ? usualHour(state, r) : undefined;
+    // G1 part 3: a warning or a block of the limits also asks
+    const gate = requestGate(state, r, today);
+    if (plan && (hour || asksFirst(plan, fnShown(state.settings, 'guard')) || (gate && gateSays(gate))))
+      setAsk({ r, plan, hour });
     else decide(r, true);
   };
   return { ...bulk, state, today, nav, edit, setEdit, pm, list, other, waitN, ask, setAsk, del, decide, approve };

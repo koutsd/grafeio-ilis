@@ -6,6 +6,8 @@
 // Does NOT: change the form by itself (every part gets a setter).
 // Owner layer: renderer/pages/reports. Why: moved from screens/reports.ts; htm became TSX with the same markup.
 // Covering test: test/rep-page.test.ts, test/report-nohead.test.ts, test/report-titles.test.ts.
+import { fnShown } from '../../../shared/lib/functions';
+import { useStore } from '../../../shared/model';
 import type { ReactNode } from 'react';
 import { DAY_CHOICES } from '../../../../shared/dates';
 import { TAB_WIDTHS, type TabLay } from '../../../../shared/reports';
@@ -14,6 +16,7 @@ import { cx } from '../../../shared/lib/cx';
 import type { FoldState } from '../model/pageState';
 import { Segmented, Select } from '../../../shared/ui';
 import { alignSeg } from './values/ValueTableEditor';
+import { TitleField } from './TitleField';
 
 const AT_ITEMS: { value: NonNullable<TabLay['at']>; label: string }[] = [
   { value: 'left', label: 'Αριστερά' },
@@ -163,18 +166,21 @@ export interface TableHeadProps {
 
 /** «Τίτλος πάνω από τον πίνακα» and its place (left, centre, right). */
 export function TableHead({ title, ta, setTa, setTitle, n }: TableHeadProps) {
+  const hide = useStore().state.settings;
   return (
     <div className="rep-th">
       <div className="field rep-th__t">
         <label className="field__label" htmlFor={'t-title' + n}>
           Τίτλος πάνω από τον πίνακα
         </label>
-        <input
+        <TitleField
           id={'t-title' + n}
-          className="ui-input"
-          placeholder={n > 1 ? 'π.χ. ΙΑΤΡΙΚΑ (κενό: χωρίς τίτλο)' : 'π.χ. ΠΑΡΟΝΤΕΣ (κενό: χωρίς τίτλο)'}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          label="Τίτλος πάνω από τον πίνακα"
+          placeholder={
+            'π.χ. ' + (n > 1 && fnShown(hide, 'records.med') ? 'ΙΑΤΡΙΚΑ' : 'ΠΑΡΟΝΤΕΣ') + ' (κενό: χωρίς τίτλο)'
+          }
+          value={title ?? ''}
+          onChange={setTitle}
         />
         {setTa && alignSeg(ta, 'left', setTa, 'Στοίχιση τίτλου πίνακα ' + n)}
       </div>

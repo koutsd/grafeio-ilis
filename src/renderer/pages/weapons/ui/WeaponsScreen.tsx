@@ -14,6 +14,7 @@ import { SigsMenu } from '../../../widgets/export';
 import { dm, dow } from '../../../../shared/dates';
 import { outHeadTxt } from '../../../../shared/weaponView';
 import { HK } from '../../../../shared/unit';
+import { useScope } from '../../../shared/model';
 import { useWeapons } from '../model/useWeapons';
 import { askDialog } from './AskDialog';
 import { MovesView } from './MovesView';
@@ -21,14 +22,25 @@ import { RegistryView } from './registry/RegistryView';
 import { bulkBar, filtersBar, reasonStrip } from './WeaponFilters';
 import { WEAPON_COLS, weaponTable } from './WeaponTable';
 import { pickBar, weaponToolbar } from './WeaponToolbar';
+import { WeaponsOfficeRow } from './WeaponsOfficeRow';
+import { WeaponsTotal } from './WeaponsTotal';
 import { shownTabs } from '../../../shared/lib/shown';
+import { dutyShows } from '../../../shared/lib/dutyShows';
 
-/** The «Οπλισμός» page. */
+const printTip = (hkai: boolean) =>
+  'Κατάσταση οπλισμού με ' + (hkai ? 'την κεφαλίδα της ' + HK() : 'κεφαλίδα') + ' και στήλη υπογραφής';
+
+/** The «Οπλισμός» page: of a total or an office below it is counts only. */
 export function WeaponsScreen() {
+  const { office, all } = useScope();
+  return office || all ? <WeaponsTotal /> : <OwnWeapons />;
+}
+
+function OwnWeapons() {
   const s = useWeapons();
   const colsReset = useColsReset(WEAPON_COLS);
   const { nav, date, today, tomorrow, xl, exportXl, tab, armedN, secN, total, outN, awayN, info, pm, hp } = s;
-  const { outFor, setOutFor, outReason, setLastReason, setSel, setOnlySel, inFor, setInFor } = s;
+  const { outFor, setOutFor, outReason, outHint, setOutHint, setLastReason, setSel, setOnlySel, inFor, setInFor } = s;
   const tabs = (
     <Tabs
       value={tab}
@@ -42,7 +54,8 @@ export function WeaponsScreen() {
     />
   );
   // Μητρώο όπλων και Υλικό: their own one-line head, with the tabs inside (ui/registry/)
-  if (tab === 'mitroo' || tab === 'yliko') return <RegistryView mode={tab === 'yliko' ? 'material' : 'weapon'} tabs={tabs} />;
+  if (tab === 'mitroo' || tab === 'yliko')
+    return <RegistryView mode={tab === 'yliko' ? 'material' : 'weapon'} tabs={tabs} />;
   return (
     <div>
       <PageHeader
@@ -80,7 +93,7 @@ export function WeaponsScreen() {
             variant="outline"
             disabled={xl}
             onClick={() => exportXl(true)}
-            data-tip={'Κατάσταση οπλισμού με την κεφαλίδα της ' + HK() + ' και στήλη υπογραφής'}
+            data-tip={printTip(dutyShows(s.state.settings).hkai)}
             data-tip-side="left"
           >
             {Icon.print}Εκτύπωση
@@ -89,6 +102,7 @@ export function WeaponsScreen() {
           {tab !== 'moves' && <MoreMenu sections={[colsReset]} />}
         </div>
       </PageHeader>
+      <WeaponsOfficeRow />
       <div style={{ marginBottom: '12px' }}>{tabs}</div>
       {tab === 'moves' ? (
         <MovesView date={date} info={info} pm={pm} outN={outN} />
@@ -106,7 +120,11 @@ export function WeaponsScreen() {
         <WeaponOutDialog
           pids={outFor}
           reason={outReason}
-          onClose={() => setOutFor(null)}
+          hint={outHint}
+          onClose={() => {
+            setOutFor(null);
+            setOutHint('');
+          }}
           onDone={(r: string) => {
             if (r) setLastReason(r);
             setSel(new Set());

@@ -14,7 +14,8 @@ import { hdDefaultDay, hdDocOf, hdGaps } from '../../../../shared/hd';
 import { preflight, type Check } from '../../../../shared/preflight';
 import type { Report } from '../../../../shared/reports';
 import { postsOn } from '../../../../shared/rules';
-import { HK } from '../../../../shared/unit';
+import { HK, weekOfficer } from '../../../../shared/unit';
+import { isShown } from '../../../shared/lib/shown';
 import { dayItems, repCheck } from '../../../features/day-forms';
 
 /** The state of a paper: ready, wants something from the user, or cannot come out. */
@@ -69,7 +70,7 @@ function frouraState(state: AppState, date: ISODate, checks: Check[]): PaperStat
 
 /** Ημερήσια Διαταγή: the fields the user writes and are empty. */
 function hdState(state: AppState, date: ISODate): PaperState {
-  const gaps = hdGaps(hdDocOf(state, date));
+  const gaps = hdGaps(hdDocOf(state, date), weekOfficer(state.settings));
   if (!gaps.length) return READY;
   return { tone: 'warn', badge: gaps.length === 1 ? 'Λείπει: ' + gaps[0] : 'Λείπουν ' + gaps.length + ' πεδία' };
 }
@@ -106,7 +107,9 @@ export function dayPapers(
   tomorrow: ISODate,
   made: (PaperRec & { file?: string })[] = [],
 ): DayPaper[] {
-  const rows: DayPaper[] = dayItems(state, today, tomorrow).map((it) => {
+  const rows: DayPaper[] = dayItems(state, today, tomorrow)
+    .filter((it) => it.kind !== 'hd') // its own row comes below, with the `go` of its screen
+    .map((it) => {
     if (it.rep) {
       const st = checkState(repCheck(state, it.rep, it.date));
       return {
@@ -135,6 +138,7 @@ export function dayPapers(
       go: [app.view, { [app.param]: it.date }],
     };
   });
+  if (!isShown(state.settings, 'hd')) return rows;
   const hdDay = hdDefaultDay(today);
   const hd = hdState(state, hdDay);
   const hdRow: DayPaper = {
@@ -155,6 +159,8 @@ export function dayPapers(
 export function dayBanner(rows: DayPaper[]): { tone: 'ok' | 'warn'; title: string; sub: string; btn: string } {
   const wants = rows.flatMap((x) => (x.want ? [x.want] : []));
   const all = rows.length;
+  if (all === 1 && !wants.length)
+    return { tone: 'ok', title: 'Το χαρτί της μέρας είναι έτοιμο.', sub: 'Το βγάζεις από εδώ.', btn: 'Βγάλ’ το…' };
   if (!wants.length)
     return {
       tone: 'ok',

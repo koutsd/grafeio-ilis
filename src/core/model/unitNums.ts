@@ -38,8 +38,15 @@ const GROUP_WORDS = [
   'ΤΑΓΜΑΤΟΣ',
   'Τάγμα',
   'Τάγματος',
+  'ΜΟΙΡΑ',
+  'ΜΟΙΡΑΣ',
+  'Μοίρα',
+  'Μοίρας',
 ];
-const SUB_WORDS = ['ΙΛΗ', 'ΙΛΗΣ', 'Ίλη', 'Ίλης', 'ΛΟΧΟΣ', 'ΛΟΧΟΥ', 'Λόχος', 'Λόχου'];
+const SUB_WORDS = [
+  ...['ΙΛΗ', 'ΙΛΗΣ', 'Ίλη', 'Ίλης', 'ΛΟΧΟΣ', 'ΛΟΧΟΥ', 'Λόχος', 'Λόχου'],
+  ...['ΠΥΡΟΒΟΛΑΡΧΙΑ', 'ΠΥΡΟΒΟΛΑΡΧΙΑΣ', 'Πυροβολαρχία', 'Πυροβολαρχίας'],
+];
 
 // A number with an ordinal ending, a space and one of the words: «2η ΕΠΧΙΑ», «4ης ΙΛΗΣ», «2Η ΕΠΧΙΑ», «4ος ΛΟΧΟΣ».
 const numRe = (words: string[]) =>
@@ -68,11 +75,15 @@ export const unitNumsOf = (t: UnitTexts): UnitNums => ({
   sub: firstNum(SUB_RE, [...t.unit, t.unitName]),
 });
 
-/** «2η ΕΠΧΙΑ» / «2ο ΤΑΓΜΑ»: the text of a group number when no text has one yet. */
-export const groupText = (n: number, kind: UnitKind) => (kind === 'lochos' ? n + 'ο ΤΑΓΜΑ' : n + 'η ΕΠΧΙΑ');
+const GROUP_END: Record<UnitKind, string> = { ili: 'η ΕΠΧΙΑ', lochos: 'ο ΤΑΓΜΑ', pyr: 'η ΜΟΙΡΑ' };
+const SUB_END: Record<UnitKind, string> = { ili: 'η ΙΛΗ', lochos: 'ος ΛΟΧΟΣ', pyr: 'η ΠΥΡΟΒΟΛΑΡΧΙΑ' };
+const TITLE_END: Record<UnitKind, string> = { ili: 'ης ΙΛΗΣ', lochos: 'ου ΛΟΧΟΥ', pyr: 'ης ΠΥΡΟΒΟΛΑΡΧΙΑΣ' };
+
+/** «2η ΕΠΧΙΑ» / «2ο ΤΑΓΜΑ» / «2η ΜΟΙΡΑ»: the text of a group number when no text has one yet. */
+export const groupText = (n: number, kind: UnitKind) => n + GROUP_END[kind];
 /** «4η ΙΛΗ» / «4ος ΛΟΧΟΣ» (header) and «4ης ΙΛΗΣ» / «4ου ΛΟΧΟΥ» (title). */
-export const subText = (n: number, kind: UnitKind) => (kind === 'lochos' ? n + 'ος ΛΟΧΟΣ' : n + 'η ΙΛΗ');
-export const subTitle = (n: number, kind: UnitKind) => (kind === 'lochos' ? n + 'ου ΛΟΧΟΥ' : n + 'ης ΙΛΗΣ');
+export const subText = (n: number, kind: UnitKind) => n + SUB_END[kind];
+export const subTitle = (n: number, kind: UnitKind) => n + TITLE_END[kind];
 
 /**
  * A new group number in every text that has one. When the header has none, line 2 gets «2η ΕΠΧΙΑ» (an empty line 2

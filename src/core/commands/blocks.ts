@@ -29,7 +29,12 @@ export const hkColFor = (kind: string, v: unknown, lists?: UserLists): string | 
   return c && c !== svcDefault(kind) ? c : undefined;
 };
 /** Edit of a block: `hidden` (null/undefined = keep) and `hkCol` (undefined = keep; invalid or default = cleared). */
-export function setHiddenAndHkCol(b: BlockDef, hidden: boolean | null | undefined, hkCol: unknown, lists?: UserLists): void {
+export function setHiddenAndHkCol(
+  b: BlockDef,
+  hidden: boolean | null | undefined,
+  hkCol: unknown,
+  lists?: UserLists,
+): void {
   if (hidden != null) {
     if (hidden) b.hidden = true;
     else delete b.hidden;
@@ -51,7 +56,7 @@ export function cadreOnlyFor(
 ): Pick<BlockDef, 'who' | 'cadreGroup' | 'cadreAs'> | null {
   if (who !== 'cadre') return null;
   const g = dutyCfgOf(s.settings).groups.find((x) => x.id === group);
-  if (!g) throw new Error('Διάλεξε ομάδα στελεχών για την υπηρεσία «Μόνο στελέχη» (Ρυθμίσεις › Υπηρεσίες στελεχών)');
+  if (!g) throw new Error('Διάλεξε ομάδα στελεχών για την υπηρεσία «Μόνο στελέχη» (Στελέχη › Υπηρεσίες στελεχών)');
   return { who: 'cadre', cadreGroup: g.id, ...(as && g.services.some((v) => v.id === as) ? { cadreAs: as } : {}) };
 }
 /**
@@ -71,6 +76,9 @@ export function setBlockFlags(
     cadreGroup?: string;
     cadreAs?: string;
     only?: 'unarmed' | null;
+    armLoose?: true | null;
+    unarmedStrict?: true | null;
+    essoShare?: true | null;
   } & StayIn,
   list: BlockDef[] = [],
 ): void {
@@ -87,6 +95,20 @@ export function setBlockFlags(
   if (c.only === 'unarmed') nb.only = 'unarmed';
   else if (c.only === null) delete nb.only;
   if (nb.armed || nb.who === 'cadre') delete nb.only;
+  // PD.1: «Χαλαρά» / «Αυστηρά» of the seats of an armed duty; they mean nothing elsewhere, so they are dropped
+  if (c.armLoose === true) nb.armLoose = true;
+  else if (c.armLoose === null) delete nb.armLoose;
+  if (c.unarmedStrict === true) nb.unarmedStrict = true;
+  else if (c.unarmedStrict === null) delete nb.unarmedStrict;
+  if (!nb.armed || nb.who === 'cadre' || nb.kind === 'ly') {
+    delete nb.armLoose;
+    delete nb.unarmedStrict;
+  }
+  if (!nb.posts.some((p) => p.unarmed)) delete nb.unarmedStrict;
+  // PD.2a: «Μοιράζεται με την ΕΣΣΟ» means nothing for the cadre or Λ/Υ-Δ/Υ, so it goes there
+  if (c.essoShare === true) nb.essoShare = true;
+  else if (c.essoShare === null) delete nb.essoShare;
+  if (nb.who === 'cadre' || nb.kind === 'ly') delete nb.essoShare;
 }
 export const usedKeys = (st: Settings) => new Set(everyBlock(st).flatMap((b) => b.posts.map((p) => p.k)));
 /** The shape of a service as text: «N νούμερα × M άτομα» (the «× M» only when more than one person per number). */
@@ -196,7 +218,8 @@ export function setBlockStay(nb: BlockDef, stay: StayDef | null | undefined): vo
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(stay.from))) throw new Error('Η μέρα έναρξης δεν είναι σωστή');
   // «Αλλαγή στις» (Michael 3/12, main #526): HH:MM, empty = as before
   const at = String(stay.at ?? '').trim();
-  if (at && !/^([01]\d|2[0-3]):[0-5]\d$/.test(at)) throw new Error('Η ώρα αλλαγής «' + at + '» δεν διαβάζεται. Γράψε π.χ. 10:00.');
+  if (at && !/^([01]\d|2[0-3]):[0-5]\d$/.test(at))
+    throw new Error('Η ώρα αλλαγής «' + at + '» δεν διαβάζεται. Γράψε π.χ. 10:00.');
   nb.stay = { days: d, from: stay.from, ...(at ? { at } : {}) };
 }
 /**

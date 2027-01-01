@@ -13,16 +13,18 @@ import { useRowH } from '../../../shared/lib/prefs';
 import { useMedia, useToast, useViewportHeight } from '../../../shared/ui';
 import { addDays } from '../../../../shared/dates';
 import { mins } from '../../../../shared/hours';
-import { activePeople, outRoomsOn, personMap, strengthOf } from '../../../../shared/rules';
-import { dayTimes, returnsOn } from '../../../../shared/returns';
-import { shortName } from '../../../../shared/domain';
+import { activePeople, personMap, strengthOf } from '../../../../shared/rules';
+import { dayTimes } from '../../../../shared/returns';
+import { useBacks } from './useBacks';
 import { autoDayState, autoOn, autoOutsOn, withAutoOuts } from '../../../../core/outs/autoOut';
+import { outRoomsDay, hasOwnRooms } from '../../../../core/outs/dayRooms';
 import { isSat } from '../../../../shared/weekend';
 import { makeOutsHandlers } from './outsActions';
 import { useOutsDraft } from './useOutsDraft';
 import { useOutsFilter, useOutsRows } from './useOutsRows';
 import { leaveSave, leaveWords } from './leaveWords';
-import { countAuto, countOf, outCounts, outDaysOf, pendingDays, saveFacts, sunWhyOf, withChoice, type OutVal } from './view';
+import { useOutsChoice } from './useOutsChoice';
+import { countAuto, countOf, outCounts, outDaysOf, saveFacts, sunWhyOf } from './view';
 
 /**
  * Everything the screen reads and calls.
@@ -37,7 +39,7 @@ export function useOuts() {
   const mobile = useMedia('(max-width: 767px)');
   const date = nav.params.outDate || today; // always today (P-239 d); open-day rule = useShownDay(nav.params.outDate)
   const outDays = outDaysOf(today, tomorrow);
-  const rooms = outRoomsOn(state.rules, date);
+  const rooms = outRoomsDay(state, date); // the choice of this weekend, else the rule (PR 2.21)
   const people = activePeople(state);
   const sat = isSat(date);
   const dr = useOutsDraft(state, date, sat);
@@ -54,12 +56,10 @@ export function useOuts() {
   const view = useMemo(() => withAutoOuts(state, date), [state, date]);
   const autoDay = autoDayState(state, date);
   const autoIds = useMemo(() => autoOutsOn(state, date).outs, [state, date]);
-  const backs = useMemo(() => returnsOn(view, date), [view, date]);
-  // «ΔΝ» people whose return we do not know: the next day is not declared (and has no training).
-  const pendDays = useMemo(() => pendingDays(backs, shortName), [backs]);
+  const { backs, pendDays } = useBacks(view, date);
   const counts = outCounts(state, date, people, reasons, aways, draft);
   const autoN = countAuto(draft, autoIds);
-  const set = useCallback((pid: number, v: OutVal | null) => setDraft((d) => withChoice(d, pid, v)), []);
+  const { set, dnDuty } = useOutsChoice(state, date, people, draft, setDraft, setNotes);
   const setNote = useCallback((pid: number, v: string) => setNotes((d) => ({ ...d, [pid]: v })), []);
   const open = useOpenFrom(rows);
   const height = useViewportHeight(mobile ? 380 : 470);
@@ -77,7 +77,7 @@ export function useOuts() {
     sunWhy,
   );
   const rh = useRowH(mobile ? 136 : 52, mobile ? 136 : 44);
-  const facts = { nChanges, sunWhy, pendDays, set, setNote, open, height, c0, awayDelta, pmO, warns, rh };
+  const facts = { dnDuty, ownRooms: hasOwnRooms(state, date), perms: ls.perms, nChanges, sunWhy, pendDays, set, setNote, open, height, c0, awayDelta, pmO, warns, rh };
   const day = { state, nav, today, date, outDays, rooms, people, sat, sunBackOnly, sunLeave };
   const input = { state, run, undoMark, toast, today, date, rooms, people, room, reasons, aways, draft, setDraft, notes, setNotes };
   const save = { auto: autoOn(state), changes, noteChanges, warns, nChanges, sunBackOnly, sunLeave, pmO, setConfirm };
@@ -104,8 +104,8 @@ export function useOuts() {
     autoDay,
     autoIds,
     autoN,
-    backN: backs.length,
-    backEarly: backs.some((b) => b.r.duty),
+    backs,
+    outView: view,
     night: !!state.nightTraining?.[date],
     cnt: (t: string) => countOf(draft, t),
   };

@@ -14,6 +14,7 @@ import {
 import { gridKeys, gridOf } from '../src/renderer/pages/people/model/view';
 import { cadreKeys, gridAll, gridLv } from '../src/renderer/pages/cadre/model/view';
 import { GRID } from '../src/renderer/pages/weapons/model/layout';
+import { LINE_GRID, LINE_KEYS, LINE_MIN_W } from '../src/renderer/pages/vehicles/ui/VehicleLine';
 
 describe('colWidths', () => {
   it('splits a grid on the spaces outside brackets', () => {
@@ -64,6 +65,11 @@ describe('colWidths', () => {
       return gridTokens(gridOf(n, st, u, sub, noPR)[0]).length !== ks.length || new Set(ks).size !== ks.length;
     });
     expect(bad).toEqual([]);
+  });
+
+  it('has one key per column of the vehicles, and a least width that is their sum', () => {
+    expect(LINE_KEYS).toHaveLength(gridTokens(LINE_GRID).length);
+    expect(gridTokens(LINE_GRID).reduce((n, t) => n + tokenPx(t), 0)).toBe(LINE_MIN_W);
   });
 
   it('has one key per column of the cadre table; a new kind of leave moves no width', () => {

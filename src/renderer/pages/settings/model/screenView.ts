@@ -1,6 +1,6 @@
-// Pure rules of the «Ρυθμίσεις» screen: the 7 groups, their sections, the «Υπηρεσίες και αργίες» sub-tabs, what is open.
-// Purpose: `SET_GROUPS`, `SET_SECTIONS`, `DUTY_SUBS` and the functions that read the `tab` and `dsub` route parameters.
-// Does NOT: render anything or navigate (ui/SettingsScreen.tsx and ui/sections/DutySection.tsx do).
+// Pure rules of the «Ρυθμίσεις» screen: the 7 groups, their sections, what is open.
+// Purpose: `SET_GROUPS`, `SET_SECTIONS`, and `sectionOf` (reads the `tab` route parameter).
+// Does NOT: render anything or navigate (ui/SettingsScreen.tsx does).
 // Owner layer: renderer/pages/settings. Why: moved verbatim from screens/settings.ts (Phase 6, S4) so the rules are
 //   testable without a render.
 // @decision Michael 13/10: «Ρυθμίσεις σαν οθόνη»: a sub-menu on the left, one section at a time. The old `settings`
@@ -8,6 +8,7 @@
 // @decision Michael 12/11 (U11c): the overview `home` is the section of a missing `tab`.
 // @decision UX Μ4: «Υπηρεσίες και αργίες» in four parts (before, one page of 3.000 px).
 // Covering test: test/settings-screen-view.test.ts, test/screens-settings-guide.test.ts.
+import { HK } from '../../../../shared/unit';
 
 /** One group of the left menu: its office name and the sections shown as tabs inside it (route keys, in order). */
 export interface SetGroup {
@@ -52,7 +53,7 @@ const SECTION_LABELS: Record<string, string> = {
   excel: 'Γράμματα Excel',
   sigs: 'Υπογραφές',
   look: 'Εμφάνιση',
-  screens: 'Οθόνες και καρτέλες',
+  screens: 'Λειτουργίες',
   clock: 'Ώρα και ζώνη ώρας',
   backup: 'Αντίγραφα ασφαλείας',
   update: 'Ενημερώσεις',
@@ -62,14 +63,6 @@ const SECTION_LABELS: Record<string, string> = {
 export const SET_SECTIONS: [string, string][] = SET_GROUPS.flatMap((group) =>
   group.sections.map((key): [string, string] => [key, SECTION_LABELS[key] as string]),
 );
-
-/** The four parts of «Υπηρεσίες και αργίες»: [route key, label]. The two «μπαίνει ή όχι» tables sit side by side. */
-export const DUTY_SUBS: [string, string][] = [
-  ['blocks', 'Υπηρεσίες'],
-  ['si', 'Ποιος μπαίνει πού: Σ.Ι.'],
-  ['stat', 'Ποιος μπαίνει πού: ιατρικά και ποινές'],
-  ['hol', 'Αργίες'],
-];
 
 /**
  * @param tab - the `tab` route parameter (may be missing or unknown)
@@ -102,7 +95,13 @@ export const groupSummary = (group: string): string => GROUP_SUMMARIES[group] ??
  * @decision Michael 13/11: in unit mode the ΕΣΣΟ section also holds the moves of strength.
  */
 export const sectionLabel = (section: string, unit = false): string =>
-  unit && section === 'esso' ? 'ΕΣΣΟ και κινήσεις' : (SECTION_LABELS[section] ?? '');
+  unit && section === 'esso' ? 'ΕΣΣΟ και κινήσεις' : inKind(SECTION_LABELS[section] ?? '');
+
+/** A label with «ΗΚΑΙ» read as the report of the unit kind in force («ΗΚΑΛ» in a Λόχος; PR 2.24, P-217). */
+const inKind = (label: string): string => label.replace('ΗΚΑΙ', HK());
+
+/** @returns the label of a group of the left menu in the words of the unit kind («Έξοδοι και ΗΚΑΛ» in a Λόχος) */
+export const groupLabel = (group: SetGroup): string => inKind(group.label);
 
 /**
  * @param section - a section key as `sectionOf` returns it
@@ -110,10 +109,3 @@ export const sectionLabel = (section: string, unit = false): string =>
  */
 export const groupOf = (section: string): SetGroup =>
   SET_GROUPS.find((group) => group.sections.includes(section)) ?? (SET_GROUPS[0] as SetGroup);
-
-/**
- * @param dsub - the `dsub` route parameter (may be missing or unknown)
- * @returns the sub-tab to show: a known key, else `blocks`
- */
-export const dutySubOf = (dsub: string | undefined): string =>
-  DUTY_SUBS.some(([k]) => k === dsub) ? (dsub as string) : 'blocks';

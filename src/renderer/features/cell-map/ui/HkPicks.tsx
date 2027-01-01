@@ -11,26 +11,17 @@ import type { Settings } from '../../../../core/model/settings';
 import type { ISODate } from '../../../../core/lib/dates';
 import { dmy } from '../../../../core/lib/dates';
 import { upper } from '../../../../core/lib/text';
+import { guestRowKey, guestRowName } from '../../../../core/esso/guestSplit';
+import { guestsOn } from '../../../../core/esso/guests';
 import { HK, hkRowLabel } from '../../../../core/model/unit';
 import { absKeysOf, hkColLabel, hkRowList, hkRowsOf, kolKeysOf } from '../../../../core/people/hkRows';
 import type { RowRule } from '../../../../core/excel-in/hkRules';
-import { SEEN_WORDS } from '../../../../core/excel-in/cellMapSeen';
-import { MAP_WORDS, mapText } from '../../../../core/excel-in/cellMap';
+import { mapText } from '../../../../core/excel-in/cellMap';
 import { COL_PICKS, rowText, type ColPick } from '../../../../core/excel-in/cellMapHkDraft';
-import { useStore } from '../../../shared/model';
+import { useStore, useWordSample } from '../../../shared/model';
 import { SVC_PICK, svcColumns } from '../../../../core/excel-in/cellMapHkSvc';
-import { Button, GoLink, Select, type ValueEvent } from '../../../shared/ui';
+import { Button, GoLink, Select, ValueText, type ValueEvent } from '../../../shared/ui';
 import type { ColPickState } from '../model/useHkPanel';
-
-const WORD_LABEL: Record<string, string> = {
-  '{date}': 'Ημερομηνία 16/11/2026',
-  '{dateLong}': 'Ημερομηνία 16 ΝΟΕΜΒΡΙΟΥ 2026',
-  '{weekday}': 'Ημέρα (ΔΕΥΤΕΡΑ)',
-  '{out}': 'Ώρα εξόδου 17:00',
-  '{back}': 'Ώρα επιστροφής 22:00',
-  '{backDn}': 'Επιστροφή ΔΝ 06:00',
-  ...Object.fromEntries(SEEN_WORDS.map((w) => [w.word, w.label])),
-};
 
 /** «‹ Πίσω στη σύνοψη»: clears the selection. */
 export const BackBtn = ({ onBack }: { onBack: () => void }) => (
@@ -65,19 +56,24 @@ export function WhoPick({ settings, row, onRow }: WhoPickProps) {
   const all = hkRowList(settings.lists);
   const groups = hkRowsOf(settings.lists);
   const keys = row?.keys || [];
-  const set = (next: string[]) => onRow(next.length ? { keys: all.filter((k) => next.includes(k)) } : null);
+  // PF.3: one more row for each hosted series, only while the unit hosts one
+  const guests = (guestsOn(settings) || []).map((g) => ({ key: guestRowKey(g), label: guestRowName(g) }));
+  const ticks = [...all.map((k) => ({ key: k, label: hkRowLabel(k, settings) })), ...guests];
+  const gKeys = guests.map((g) => g.key);
+  const set = (next: string[]) =>
+    onRow(next.length ? { keys: ticks.map((t) => t.key).filter((k) => next.includes(k)) } : null);
   const limited = row && (row.origins || row.ranks || row.who);
   const limit = limited ? rowText(row, settings).replace(/^.*\(/, '').replace(/\)$/, '') : '';
   return (
     <div className="cmap__form">
       <div className="cmap__acts">
-        <Button size="sm" variant="outline" onClick={() => set(all)}>
+        <Button size="sm" variant="outline" onClick={() => set([...all, ...gKeys])}>
           Όλοι
         </Button>
         <Button size="sm" variant="outline" onClick={() => set(groups.off)}>
           Αξιωματικοί
         </Button>
-        <Button size="sm" variant="outline" onClick={() => set(groups.nco)}>
+        <Button size="sm" variant="outline" onClick={() => set([...groups.nco, ...gKeys])}>
           Οπλίτες
         </Button>
         <Button size="sm" variant="ghost" onClick={() => set([])}>
@@ -85,13 +81,8 @@ export function WhoPick({ settings, row, onRow }: WhoPickProps) {
         </Button>
       </div>
       <fieldset className="cmap__checks" aria-label={'Γραμμές της ' + HK() + ' που μετρά'}>
-        {all.map((k) => (
-          <Tick
-            key={k}
-            label={hkRowLabel(k, settings)}
-            on={keys.includes(k)}
-            onChange={(on) => set(toggled(keys, k, on))}
-          />
+        {ticks.map((t) => (
+          <Tick key={t.key} label={t.label} on={keys.includes(t.key)} onChange={(on) => set(toggled(keys, t.key, on))} />
         ))}
       </fieldset>
       {limit && (
@@ -166,8 +157,8 @@ function SvcPick({ settings, c }: { settings: Settings; c: ColPickState }) {
       )}
       <p className="tm__help">
         Οι άνδρες μιας υπηρεσίας μετρούν σε στήλη δική τους: φτιάξε την στις{' '}
-        <GoLink view="templates" params={{ tab: 'hkrows' }}>
-          Ρυθμίσεις › Έξοδοι και ΗΚΑΙ › Δικές μου στήλες
+        <GoLink view="hkai" params={{ hkset: 'cols' }}>
+          ΗΚΑΙ › Στήσιμο › Δικές μου στήλες
         </GoLink>{' '}
         και διάλεξέ την στη «Στήλη ΗΚΑΙ» της υπηρεσίας.
       </p>
@@ -228,25 +219,14 @@ export interface DayTextProps {
 /** A text with the day in it: the text, the three words of the day, what it writes for `date`, and «Βάλε». */
 export function DayText({ id, label, text, setText, date, onPut, onEmpty }: DayTextProps) {
   const { state } = useStore();
+  const sample = useWordSample(date);
   return (
     <div className="cmap__form">
       <div className="field">
         <label className="field__label" htmlFor={id}>
           {label}
         </label>
-        <input id={id} className="ui-input" value={text} onChange={(e) => setText(e.target.value)} />
-      </div>
-      <div className="cmap__acts">
-        {MAP_WORDS.map((word) => (
-          <Button
-            key={word}
-            size="sm"
-            variant="outline"
-            onClick={() => setText((text.replace(/\s+$/, '') + ' ' + word).trim())}
-          >
-            + {WORD_LABEL[word]}
-          </Button>
-        ))}
+        <ValueText id={id} label={label} value={text} onChange={setText} sample={sample} />
       </div>
       <p className="tm__help">
         Για τις {dmy(date)} θα γράψει: <b>{upper(mapText(text, date, state)) || '(κενό)'}</b>

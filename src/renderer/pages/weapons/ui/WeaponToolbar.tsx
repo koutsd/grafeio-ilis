@@ -9,9 +9,11 @@ import type { ChangeEvent, KeyboardEvent } from 'react';
 import { cx } from '../../../shared/lib/cx';
 import { Segmented, Select } from '../../../shared/ui';
 import { dm, dow } from '../../../../shared/dates';
-import { unitOf } from '../../../../shared/domain';
+import { roomLong, roomsOn, unitOf } from '../../../../shared/domain';
 import type { WeaponsApi } from '../model/useWeapons';
 import { PickMenu } from './PickMenu';
+import { WeaponTools } from './WeaponTools';
+import { dutyShows } from '../../../shared/lib/dutyShows';
 
 /** Search, platoon, room and «Τύπος σε όσους δεν έχουν». */
 export function weaponToolbar(s: WeaponsApi) {
@@ -37,6 +39,7 @@ export function weaponToolbar(s: WeaponsApi) {
         }
         items={UNITS}
       />
+      {roomsOn(state.settings) && (
       <Select
         className="ui-select"
         aria-label="Θάλαμος"
@@ -52,10 +55,11 @@ export function weaponToolbar(s: WeaponsApi) {
         <option value="">Όλοι οι θάλαμοι</option>
         {rooms.map(([r, n]) => (
           <option key={r} value={String(r)}>
-            Θάλαμος {r} · {n}
+            {roomLong(state.settings, r)} · {n}
           </option>
         ))}
       </Select>
+      )}
       {noType.length > 0 && (
         <Select
           className="ui-select"
@@ -78,7 +82,7 @@ export function weaponToolbar(s: WeaponsApi) {
 
 /** The scan box, the two pick menus and the message of the last pick. */
 export function pickBar(s: WeaponsApi) {
-  const { scanRef, scan, setScan, doScan, redo, duties, byIds, tick, date, today, pickMsg } = s;
+  const { scanRef, scan, setScan, doScan, redo, duties, byIds, tick, dutyOut, date, today, pickMsg } = s;
   return (
     <div className="wpick">
       <input
@@ -113,19 +117,22 @@ export function pickBar(s: WeaponsApi) {
           pick: () => tick(byIds(g.pids), g.reason + ' ' + dm(g.day) + ' ' + g.time),
         }))}
       />
-      <PickMenu
-        label="Από υπηρεσία"
-        tip={
-          'Οι υπηρεσίες ' + (date === today ? 'σήμερα' : dow(date) + ' ' + dm(date)) + ': τσεκάρει τους ανθρώπους τους'
-        }
-        empty={'Δεν υπάρχουν υπηρεσίες ' + (date === today ? 'σήμερα' : dm(date)) + '.'}
-        items={duties.map((d) => ({
-          key: d.block,
-          text: d.name,
-          sub: d.pids.length + (d.armed ? ' · ένοπλη' : ''),
-          pick: () => tick(byIds(d.pids), d.name),
-        }))}
-      />
+      {dutyShows(s.state.settings).guard && (
+        <PickMenu
+          label="Από υπηρεσία"
+          tip={
+            'Οι υπηρεσίες ' + (date === today ? 'σήμερα' : dow(date) + ' ' + dm(date)) + ': τσεκάρει τους ανθρώπους τους και ρωτά ώρα και λόγο πριν γραφτεί η έξοδος'
+          }
+          empty={'Δεν υπάρχουν υπηρεσίες ' + (date === today ? 'σήμερα' : dm(date)) + '.'}
+          items={duties.map((d) => ({
+            key: d.block,
+            text: d.name,
+            sub: d.pids.length + (d.armed ? ' · ένοπλη' : ''),
+            pick: () => dutyOut(byIds(d.pids), d.name),
+          }))}
+        />
+      )}
+      <WeaponTools />
       {pickMsg && (
         <span className={cx('wpick__msg', 'wpick__msg--' + pickMsg.tone)} role="status">
           {pickMsg.text}

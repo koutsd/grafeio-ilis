@@ -14,8 +14,10 @@ import { ownBinding } from '../../files';
 import type { ISODate } from '../../../shared/dates';
 import type { AppState } from '../../../shared/domain';
 import { phaseBase } from '../../../shared/domain';
+import { svcFileOf, type SvcFrom } from '../../../core/forms/svcSource';
 import type { ExportKind, TemplateInfo, TplStop } from '../../../shared/api';
 import { TemplateError } from '../../exports';
+import { hkOwnFormOf } from '../../../core/hkai/hkOwnForm';
 import { dnWarned } from '../../../core/excel-in/cellMapDn';
 import { goneWarned } from '../../../core/excel-in/cellMapGone';
 import { oldWarned } from '../../../core/excel-in/cellMapOld';
@@ -23,12 +25,13 @@ import { seenWarned } from '../../../core/excel-in/cellMapSeen';
 import { noCellWarned } from '../../../core/excel-in/cellMapAdvice';
 import { skipCountOf, unplacedCountOf } from '../../../core/excel-in/cellMapSkip';
 import type { FormBinding, FormKind } from '../../../shared/sources';
-import { unitKindOf, unitText } from '../../../shared/unit';
+import { hasAppForm, unitKindOf, unitText } from '../../../shared/unit';
 import { defaultOutputDir, outputDir } from '../../app/dirs';
 import { USER_TPL, tplPath } from '../../app/paths';
 import { store } from '../../app/state';
 import { FORM_FILE, TPL } from '../../app/tables';
 import { outDirFor } from './keptTpl';
+import { folderWarn, isRemovable } from './dirProblem';
 
 /**
  * Forms: which template and which folder (Αρχεία Excel). Without a choice: the app's own templates.
@@ -59,13 +62,31 @@ export function appFormTpl(f: Exclude<FormKind, 'check'>): string {
  * Path of the template file of form `f`: the chosen one, else the app's own in `templates/`.
  * @throws Error with a Greek message when the chosen or bundled file is missing.
  */
-export function formTpl(f: Exclude<FormKind, 'check'>): string {
-  const b = formBinding(f);
+export const formTpl = (f: Exclude<FormKind, 'check'>): string => formTplOf(f, formBinding(f));
+/**
+ * The same for a binding already chosen (PC.5a: a set that comes out from the general file).
+ * @throws Error with a Greek message when the chosen or bundled file is missing.
+ */
+export function formTplOf(f: Exclude<FormKind, 'check'>, b: FormBinding): string {
   if (b.file) {
     if (!fs.existsSync(b.file)) throw new MissingTplError(b.file);
     return b.file;
   }
   return appFormTpl(f);
+}
+/**
+ * The binding a services export of the set in force is filled from (PC.5a): the general file with the folder of the form,
+ * the file of its own form (as always), or none for the app's form.
+ * @returns `from` and the binding; for any form but ΦΡΟΥΡΑ the binding of the form as always
+ */
+export function exportBinding(kind: ExportKind, s: AppState): { from: SvcFrom; b: FormBinding } {
+  const form = formOf(kind, s);
+  const own = formBinding(form);
+  if (form !== 'froura' && form !== 'frouraSpen') return { from: 'own', b: own };
+  const r = svcFileOf(s.settings, s.settings.phase || 'sven');
+  if (r.from === 'app') return { from: 'app', b: { ...own, file: undefined, sheet: undefined } };
+  if (r.from === 'gen') return { from: 'gen', b: { ...own, file: r.file, sheet: r.sheet } };
+  return { from: 'own', b: own };
 }
 /**
  * The unit's form file is not on this PC and the app has no kept copy of it (P-224; with a kept copy `produce` fills
@@ -76,9 +97,36 @@ export class MissingTplError extends TemplateError {
     super(
       'Δεν βρέθηκε το αρχείο ' +
         file +
-        '. Διάλεξε το αρχείο ξανά στις Ρυθμίσεις › Αρχεία Excel, ή βγάλ\' το με το έντυπο της εφαρμογής.',
+        ". Διάλεξε το αρχείο ξανά στις Ρυθμίσεις › Αρχεία Excel, ή βγάλ' το με το έντυπο της εφαρμογής.",
     );
   }
+}
+/** What the screens say when ΗΚΑΠ has no file of the unit (PB.2b). */
+export const OWN_ONLY_TEXT = 'Η ΗΚΑΠ βγαίνει μόνο με το Excel της μονάδας. Διάλεξέ το στον Οδηγό ΗΚΑΠ.';
+/**
+ * A πυροβολαρχία has no Excel of its own for the ΗΚΑΠ and the app has no ΗΚΑΠ form (PB.2b): nothing is written. A
+ * `TemplateError`, so every caller of `produce` already handles it as a stop.
+ */
+export class OwnOnlyError extends TemplateError {
+  constructor() {
+    super(OWN_ONLY_TEXT);
+  }
+}
+/**
+ * The stop for an ΗΚΑΙ/ΗΚΑΠ export of a unit that has no form of the app and no file of its own.
+ * @returns undefined for every other kind and form, and for a πυροβολαρχία that chose its file
+ */
+export function ownOnlyStop(kind: ExportKind, s: AppState): TplStop | undefined {
+  return kind === 'hkai' && !hasAppForm(s.settings) && !ownBinding(s.settings.forms?.hkai).file && !hkOwnFormOf(s.settings)
+    ? { form: 'hkai', file: '', ownOnly: true }
+    : undefined;
+}
+/** The failed result of an export that `ownOnlyStop` stops: the window shows the text as a ✕ check and the wizard button. */
+export function ownOnlyFail(kind: ExportKind, s: AppState) {
+  const tplStop = ownOnlyStop(kind, s);
+  return tplStop
+    ? { ok: false as const, error: OWN_ONLY_TEXT, checks: [{ level: 'err' as const, text: OWN_ONLY_TEXT }], tplStop }
+    : undefined;
 }
 /**
  * The unit's services file, ΗΚΑΙ file or Εξοδούχοι file was not filled (map not finished, a row change that cannot be
@@ -91,6 +139,7 @@ export class MissingTplError extends TemplateError {
  * @see test/cell-map-stop.test.ts
  */
 export function tplStopOf(kind: ExportKind, s: AppState, e: unknown): TplStop | undefined {
+  if (e instanceof OwnOnlyError) return { form: 'hkai', file: '', ownOnly: true };
   if (e instanceof MissingTplError) {
     return MAPPED.includes(kind) ? { form: formOf(kind, s), file: path.basename(e.file), missing: true } : undefined;
   }
@@ -102,7 +151,7 @@ const MAPPED: ExportKind[] = ['froura', 'frouraPsk', 'hkai', 'outs', 'outsPsk'];
 export function mapButton(kind: ExportKind, s: AppState): TplStop | undefined {
   if (!MAPPED.includes(kind)) return undefined;
   const form = formOf(kind, s);
-  const file = formBinding(form).file;
+  const file = exportBinding(kind, s).b.file;
   return file && !/\.xls$/i.test(file) ? { form, file: path.basename(file) } : undefined;
 }
 /**
@@ -142,7 +191,9 @@ export function formDirChecked(f: FormKind, date: ISODate): { dir: string; warn?
   const b = formBinding(f);
   const month = (dir: string) => (b.monthly === false ? dir : path.join(dir, date.slice(0, 7)));
   const base = b.dir || outputDir();
-  return outDirFor(month(base), month(defaultOutputDir()), base);
+  const r = outDirFor(month(base), month(defaultOutputDir()), base);
+  // a stick that is out: «Το USB δεν είναι στη θέση του», and where the paper went instead (P-173)
+  return r.warn ? { ...r, warn: folderWarn(base, isRemovable(base), r.dir, r.warn) } : r;
 }
 /** The template list shown in Settings: the app's own or the chosen file per form, plus the generated check grid. */
 export const templates = (): TemplateInfo[] => [

@@ -23,8 +23,7 @@ import {
   canCreate,
   cellText,
   planDutiesNew,
-  roomList,
-  roomSheetNew,
+  roomSheetOf,
   isStatusKind,
   listColumns,
   locateHeader,
@@ -727,7 +726,7 @@ async function applyKind(
         ws.setNumber(at, toSerial(v.date, wb.date1904), await wb.dateStyle(ws.style(at) ?? plain ?? null));
         return;
       }
-      ws.set(at, v);
+      ws.set(at, v, kind === 'duties' && typeof v === 'string' && /\d/.test(v)); // a code («Θ1β») stays exact, a name goes in capitals (rule 2, PR 2.20 Q10)
       if (plain != null && ws.style(at) == null) ws.setStyle(at, plain);
     };
     if (!had && !create) return { error: 'Δεν υπάρχει φύλλο «' + b.sheet + '» στο ' + path.basename(b.file) };
@@ -873,13 +872,7 @@ async function applyKind(
     }
     const reps = kind === 'people' ? wb.reportSheets() : new Set<string>(); // φύλλα των Εντύπων (π.χ. «ΘΑΛΑΜΟΙ Θ1») δεν είναι το φύλλο ΘΑΛΑΜΟΙ
     if (fresh && kind === 'people' && !wb.sheetNames().some((x) => x !== b.sheet && !reps.has(x) && /ΘΑΛΑΜ/i.test(x))) {
-      const rs = roomSheetNew(
-        s.people,
-        roomList(
-          s,
-          s.people.filter((p) => p.active),
-        ),
-      );
+      const rs = roomSheetOf(s);
       if (rs.cells.length) {
         const st = { title: await wb.tableStyle('title', L), head: await wb.tableStyle('head', L), data: data! };
         const ws2 = await wb.addSheet('ΘΑΛΑΜΟΙ');

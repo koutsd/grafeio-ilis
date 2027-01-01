@@ -23,6 +23,7 @@ import { planSourceOwn } from '../core/excel-in/rosterUnitWrite';
 import { planTotals } from '../core/excel-in/totals';
 import { outSheetOf, type OtherCell } from '../core/excel-in/outsideMove';
 import { sheetTotals } from '../core/outs/strengthView';
+import { organicState } from '../core/esso/guestRoster';
 import type { AppState } from '../core/model/state';
 import type { ISODate } from '../core/lib/dates';
 import { safeWrite, type WriteReport } from './safeWrite';
@@ -43,7 +44,8 @@ export async function planForKind(
 ): Promise<FullPlan> {
   const refill = kind === 'people' && b.own ? rosterProfileOf(s.settings)?.ros?.refill || [] : [];
   const others: RawSheet[] = [];
-  for (const n of refill) if (n !== b.sheet && wb.hasSheet(n)) others.push({ name: n, rows: await wb.values(n, 2000, MAX_COLS) });
+  for (const n of refill)
+    if (n !== b.sheet && wb.hasSheet(n)) others.push({ name: n, rows: await wb.values(n, 2000, MAX_COLS) });
   if (kind === 'people' && !b.own) return planSourceOwn(kind, sheet, b, s, meta, today, await sheetsOf(wb, b.sheet));
   return planSourceOwn(kind, sheet, b, s, meta, today, others);
 }
@@ -55,7 +57,9 @@ export async function planForKind(
 async function sheetsOf(wb: Workbook, main: string): Promise<RawSheet[]> {
   const names = wb.sheetNames();
   const out = outSheetOf(names, main);
-  return Promise.all(names.map(async (name) => ({ name, rows: name === out ? await wb.values(name, 2000, MAX_COLS) : [] })));
+  return Promise.all(
+    names.map(async (name) => ({ name, rows: name === out ? await wb.values(name, 2000, MAX_COLS) : [] })),
+  );
 }
 
 /**
@@ -107,7 +111,7 @@ export function totalsFor(
   const last = tableRows(sheet, b.header, b.cols)
     .records.filter((x) => isPersonRow(cellText(x.v.last), cellText(x.v.first), cellText(x.v.father)))
     .map((x) => x.r);
-  return planTotals(sheet, sheetTotals(s, today, at), Math.max(b.header, ...last) + 1, hasFormula);
+  return planTotals(sheet, sheetTotals(organicState(s), today, at), Math.max(b.header, ...last) + 1, hasFormula);
 }
 
 /** The warnings of a plan, plus one line for the cells the safe writer refused. */

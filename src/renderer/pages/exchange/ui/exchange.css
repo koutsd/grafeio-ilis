@@ -44,6 +44,121 @@
 .ex-row__act {
   text-align: right;
 }
+/* L6.6: «Φτιάξε το Excel…» is wider than the 110 px column at 1024 px: the words wrap inside it */
+.ex-row__act > .ui-btn {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--btn-h);
+  padding-block: var(--gap-1);
+  white-space: normal;
+}
 .ex-folder {
   margin: 0 0 var(--gap-2);
+}
+
+/* L2.8: the five columns, the cells, the lines after a take and the note under the table */
+.ex-row {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1.1fr) 110px;
+}
+.ex-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gap-1);
+  min-width: 0;
+}
+/* a chip may wrap: at 1024 px «ζητά πλήρες πακέτο» is wider than its column */
+.ex-cell__chip {
+  max-width: 100%;
+  white-space: normal;
+}
+.ex-cell small {
+  color: var(--muted-fg);
+  font-size: var(--t-sm);
+}
+.ex-take {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+  align-items: flex-start;
+}
+.ex-take__line {
+  margin: 0;
+  padding: var(--gap-2) var(--gap-3);
+  border-radius: var(--radius);
+  align-self: stretch;
+}
+.ex-take__line--ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.ex-take__line--info {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.ex-take__line--warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.ex-take__line--bad {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+/* L3.3c: the block «Γραφεία του γραφείου» */
+.ex-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1.2fr));
+  align-items: center;
+  gap: var(--gap-3);
+  padding: var(--gap-2) 0;
+  border-top: 1px solid var(--border);
+}
+.ex-desk__full {
+  color: var(--bad);
+}
+.ex-desk__note {
+  grid-column: 1 / -1;
+  color: var(--muted-fg);
+}
+
+/* L3.5b: the sixth column «Εντολές» (an office with offices below) */
+.ex-row--ord {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 110px;
+}
+.ex-row--ord.ex-row--ext {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) 110px;
+}
+.ex-cell--btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* «Στείλε κοινές ρυθμίσεις»: a group of ticks with no frame; a note sits under its label */
+.ex-common__group {
+  border: 0;
+  margin: 0 0 var(--gap-3);
+  padding: 0;
+  display: grid;
+  gap: var(--gap-2);
+}
+.ex-common__row {
+  align-items: flex-start;
+  white-space: normal;
+}
+.ex-common__note {
+  display: block;
+}
+
+/* «Συγκρούσεις» (L3.6): the buttons of one clash sit under its sentence */
+.ex__clash-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 6px;
 }

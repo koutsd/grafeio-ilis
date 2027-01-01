@@ -7,8 +7,9 @@ import { useState } from 'react';
 import { blocksOf, type Person, type Post } from '../../../../shared/domain';
 import { personMap, postsOf } from '../../../../shared/rules';
 import { PersonPicker, RkName } from '../../../entities/person';
+import { dutyShows } from '../../../shared/lib/dutyShows';
 import { useStore } from '../../../shared/model';
-import { Button, Dialog, useToast } from '../../../shared/ui';
+import { Button, Dialog, Switch, useToast } from '../../../shared/ui';
 
 /** Props of {@link FixedDialog}: `block` is the id of the service. */
 export interface FixedDialogProps {
@@ -26,6 +27,8 @@ export function FixedDialog({ onClose, block }: FixedDialogProps) {
   const b = blocksOf(state.settings).find((x) => x.id === block);
   const ps = postsOf(state.settings).filter((x) => x.block === block);
   const [f, setF] = useState<Fixed>({ ...(state.settings.fixed || {}) });
+  // PR 2.19 (Q9): posts whose permanent person does NOT come on a weekend or a holiday (missing = comes, as before)
+  const [noWk, setNoWk] = useState<Record<string, true | undefined>>({ ...(state.settings.fixedNoWk || {}) });
   const taken = (k: string, id: number) => Object.entries(f).some(([q, v]) => q !== k && v === id);
   const row = (x: Post) => (
     <div className="field" key={x.k}>
@@ -40,6 +43,17 @@ export function FixedDialog({ onClose, block }: FixedDialogProps) {
           <Button size="sm" variant="ghost" onClick={() => setF({ ...f, [x.k]: undefined })}>
             Κανένας
           </Button>
+          <Switch
+            checked={!noWk[x.k]}
+            label={'Και ΣΚ / αργίες: ' + x.label}
+            onChange={(on) => setNoWk({ ...noWk, [x.k]: on ? undefined : true })}
+            tip={
+              'Αν το κλείσεις, δεν μπαίνει μόνος του Σάββατο, Κυριακή και αργίες' +
+              (dutyShows(state.settings).outs ? '· αν βγει έξοδο τότε, δεν υπάρχει προειδοποίηση.' : '.')
+            }
+          >
+            Και ΣΚ / αργίες
+          </Switch>
         </div>
       ) : (
         <PersonPicker
@@ -52,7 +66,7 @@ export function FixedDialog({ onClose, block }: FixedDialogProps) {
     </div>
   );
   const save = async () => {
-    if (await run({ t: 'setFixed', block, fixed: f }, false)) {
+    if (await run({ t: 'setFixed', block, fixed: f, noWk }, false)) {
       onClose();
       toast({ text: lastText?.() || 'Αποθηκεύτηκε.', actions: [undoMark()] });
     }
@@ -60,7 +74,7 @@ export function FixedDialog({ onClose, block }: FixedDialogProps) {
   return (
     <Dialog
       title={'Μόνιμο άτομο: ' + (b?.name || '')}
-      description="Μπαίνει μόνο του στις κενές θέσεις του, από σήμερα και για 30 μέρες μπροστά, και δεν μπαίνει στη σειρά για άλλες υπηρεσίες. Αν λείπει, η θέση μένει κενή και γεμίζει με το «Συμπλήρωσε αυτόματα». Για μία μέρα, άλλαξέ τον με «Αλλαγή» στη θέση."
+      description="Μπαίνει μόνο του στις κενές θέσεις του, από σήμερα και για 30 μέρες μπροστά, και δεν μπαίνει στη σειρά για άλλες υπηρεσίες. Αν λείπει, η θέση μένει κενή και γεμίζει με το «Συμπλήρωσε αυτόματα». Για μία μέρα, άλλαξέ τον με «Άλλαξε» στη θέση."
       onClose={onClose}
       footer={
         <>

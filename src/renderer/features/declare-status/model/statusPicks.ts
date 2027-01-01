@@ -6,6 +6,10 @@
 //   stay under the size limit.
 // Covering test: test/screens-dialogs-forms.test.ts (step 2 snapshot), test/status-fix.test.ts.
 import type { ListItem } from '../../../../core/model/lists';
+import { itemKey } from '../../../../core/people/ranks';
+import { DIA_MOVE } from '../../../../core/people/readyItems';
+import type { ReadyKind } from '../../../entities/leave-limit';
+import { PUN_KINDS } from '../../../../core/model/status';
 import { TYPES, TYPE_KEYS, type Status, type TypeKey } from '../../../../shared/domain';
 import { punApplyNote, punLbl } from '../../../../shared/punish';
 import { leavePhrase } from '../../../../shared/ranks';
@@ -48,6 +52,12 @@ export interface StatusPick {
   short: string;
   long: string;
   help: string;
+  /** Under the heading «Σπάνιες» of its group. */
+  rare?: boolean;
+  /** At the end of its group («Άτυπη»). */
+  last?: boolean;
+  /** Under the heading «Άλλη ποινή»: not a main penalty of this category. */
+  other?: boolean;
 }
 
 /** A line of help under a status: what it does in practice (from `statSummary`). */
@@ -65,6 +75,20 @@ const ownMedPick = (m: ListItem, sum: PickSummary): StatusPick => ({
     : sum({ type: m.like as TypeKey, kind: m.name }) + (m.warn ? ' · προειδοποίηση όταν μπαίνει σε υπηρεσία' : ''),
 });
 
+// the main penalties of each category, in the order they show (ΠΔ 48/2022, άρθρα 42 and 43)
+const MAIN_CON = ['Στέρηση εξόδου', 'Κράτηση', 'Φυλάκιση'];
+const MAIN_PRO = ['Επίπληξη', 'Περιορισμός', 'Κράτηση', 'Φυλάκιση'];
+const BUILT_IN = [...PUN_KINDS, 'Επίπληξη'];
+
+/** The penalty kinds with the main ones first (the user's own always with them), the rest marked `other`. */
+function punRows(kinds: string[], pro: boolean): { name: string; other: boolean }[] {
+  const main = pro ? MAIN_PRO : MAIN_CON;
+  const rank = (n: string) => (main.includes(n) ? main.indexOf(n) : BUILT_IN.includes(n) ? main.length + 1 : main.length);
+  return [...kinds]
+    .sort((a, b) => rank(a) - rank(b))
+    .map((name) => ({ name, other: BUILT_IN.includes(name) && !main.includes(name) }));
+}
+
 /** A move reason that keeps the man in the strength, as a status: the secondment `APS` with the reason as its kind. */
 const movePick = (name: string, sum: PickSummary): StatusPick => ({
   key: 'APS:' + name,
@@ -72,7 +96,7 @@ const movePick = (name: string, sum: PickSummary): StatusPick => ({
   type: 'APS',
   kind: name,
   short: name,
-  long: name + ' (απόσπαση)',
+  long: itemKey(name) === itemKey(DIA_MOVE.name) ? name : name + ' (απόσπαση)',
   help: sum({ type: 'APS', kind: name }),
 });
 
@@ -84,6 +108,9 @@ const movePick = (name: string, sum: PickSummary): StatusPick => ({
  * @param meds - the user's own medical kinds (Ρυθμίσεις › Υπηρεσίες και αργίες)
  * @param sum - the one-line help of a status
  * @param moves - the move reasons that keep the man in the strength («ΣΧΟΛΕΙΟ»…): each is a secondment with that reason (PR 2.5, P-058)
+ * @param ready - the ready leave kinds: their badge; «Άτυπη» goes last and the rare ones under «Σπάνιες»
+ * @param pro - every chosen man is an ΕΠΟΠ: the main penalties are those of άρθρο 42
+ * @decision Michael 23/12: the nine other leaves of the ΚΥΑ.
  * @decision Michael 18/10: the own medical kinds come after the last built-in medical status.
  * @decision Michael 4/11: «Μόνο σημείωση».
  */
@@ -93,36 +120,47 @@ export function statusPicks(
   meds: ListItem[],
   sum: PickSummary,
   moves: string[] = [],
+  ready: ReadyKind[] = [],
+  pro = false,
 ): StatusPick[] {
   const lastMed = TYPE_KEYS.filter((x) => TYPES[x].cat === 'med').slice(-1)[0];
-  return CATS.flatMap(([c]) =>
+  const leaveOf = (n: string, c: string): StatusPick => {
+    const r = ready.find((x) => x.name === n);
+    const away = r?.away && !r.rare;
+    return {
+      key: 'LEAVE:' + n,
+      cat: c,
+      type: 'LEAVE',
+      kind: n,
+      short: r ? r.badge : n === 'Κανονική' ? TYPES.LEAVE.label : n,
+      long: leavePhrase({ type: 'LEAVE', kind: n }),
+      help: away
+        ? 'Λείπει, αλλά στην ' + HK() + ' μετρά παρών · Δεν χρεώνεται πουθενά'
+        : sum({ type: 'LEAVE', kind: n }),
+      ...(r?.rare ? { rare: true } : {}),
+      ...(away ? { last: true } : {}),
+    };
+  };
+  const weight = (x: StatusPick) => (x.rare || x.other ? 2 : x.last ? 1 : 0);
+  const all = CATS.flatMap(([c]) =>
     TYPE_KEYS.filter((x) => TYPES[x].cat === c).flatMap((k): StatusPick[] => {
       const t = TYPES[k];
       const own = c === 'med' && k === lastMed ? meds.map((m) => ownMedPick(m, sum)) : [];
-      if (k === 'LEAVE') {
-        return [
-          ...leaveKinds.map((n) => ({
-            key: 'LEAVE:' + n,
-            cat: c,
-            type: k,
-            kind: n,
-            short: n === 'Κανονική' ? t.label : n,
-            long: leavePhrase({ type: k, kind: n }),
-            help: sum({ type: k, kind: n }),
-          })),
-          ...own,
-        ];
-      }
+      if (k === 'LEAVE') return [...leaveKinds.map((n) => leaveOf(n, c)), ...own];
       if (k === 'PUN') {
         return [
-          ...punKinds.map((n) => ({
+          ...punRows(punKinds, pro).map(({ name: n, other }) => ({
             key: 'PUN:' + n,
             cat: c,
             type: k,
             kind: n,
             short: 'Ποινή',
             long: punLbl(n),
-            help: sum({ type: k, kind: n }) + ' · ' + punApplyNote(),
+            help:
+              (n === 'Επίπληξη' ? 'Μόνο καταγραφή: δεν αλλάζει υπηρεσίες, έξοδο και Δύναμη' : sum({ type: k, kind: n })) +
+              ' · ' +
+              punApplyNote(),
+            ...(other ? { other } : {}),
           })),
           ...own,
         ];
@@ -136,4 +174,6 @@ export function statusPicks(
       return [{ key: k, cat: c, type: k, short: t.label, long: t.long, help }, ...moveOwn, ...own];
     }),
   );
+  // a stable sort: only «Άτυπη» and the rare ones move, to the end of their group
+  return all.sort((a, b) => (a.cat === b.cat ? weight(a) - weight(b) : 0));
 }

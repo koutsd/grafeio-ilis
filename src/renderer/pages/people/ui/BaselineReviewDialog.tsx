@@ -9,6 +9,7 @@ import { KIND_LBL, KIND_NAME, type DutyKind } from '../../../../shared/domain';
 import { baseTotal, personMap } from '../../../../shared/rules';
 import { collator } from '../../../../shared/text';
 import { rkShort } from '../../../entities/person';
+import { dutyShows } from '../../../shared/lib/dutyShows';
 import { useStore } from '../../../shared/model';
 import { Button, Dialog, useToast } from '../../../shared/ui';
 import { BASE_KINDS } from '../model/view';
@@ -48,6 +49,8 @@ export function BaselineReviewDialog({ onClose }: BaselineReviewDialogProps) {
       toast({ text });
     }
   };
+  // «Υπηρεσίες» closed: the question waits; the stored numbers stay as they are
+  if (!dutyShows(state.settings).guard) return null;
   return (
     <Dialog
       size="lg"
@@ -80,7 +83,9 @@ export function BaselineReviewDialog({ onClose }: BaselineReviewDialogProps) {
             <tr>
               <th>Άτομο</th>
               {cols.map((k) => (
-                <th key={k}>{k === 'hol' ? 'ΣΚ/αργ.' : KIND_LBL[k as DutyKind]}</th>
+                <th key={k} className="basegrid__n">
+                  {k === 'hol' ? 'ΣΚ/αργ.' : KIND_LBL[k as DutyKind]}
+                </th>
               ))}
             </tr>
           </thead>
@@ -91,7 +96,7 @@ export function BaselineReviewDialog({ onClose }: BaselineReviewDialogProps) {
                 <tr key={id}>
                   <td>{p ? rkShort(p) : `Άτομο ${id}`}</td>
                   {cols.map((k) => (
-                    <td key={k}>
+                    <td key={k} className="basegrid__n">
                       <input
                         className="ui-input"
                         type="number"

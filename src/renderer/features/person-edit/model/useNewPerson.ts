@@ -7,7 +7,9 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import type { Person } from '../../../../shared/domain';
 import { isUnit, newEssoOf } from '../../../../shared/mode';
-import { useNav, useStore } from '../../../shared/model';
+import { newServe } from '../../../../core/leaves/service';
+import { upper } from '../../../../core/lib/text';
+import { useNav, useReadOnly, useStore } from '../../../shared/model';
 import { missingOf } from '../../../shared/lib/missingOf';
 import { useToast } from '../../../shared/ui';
 
@@ -51,11 +53,18 @@ export function useNewPerson(onClose: () => void) {
   const { run, state, undoMark, today } = useStore();
   const toast = useToast();
   const nav = useNav();
+  const readOnly = useReadOnly();
   const unit = isUnit(state.settings);
   const essos = useMemo(() => newEssoOf(state.settings, state.people, today), [state.settings, state.people, today]);
   // unit mode: also the date in (today) and «Ήρθε από»
+  // the months of service a new man starts with (`newServe`); the clerk can change them in the form
+  const serve = newServe(state.settings);
   const blank = (c: Partial<Person> = {}) =>
-    blankPerson(essos, { ...(unit ? { inOn: today, came: '', sub: undefined } : {}), ...c });
+    blankPerson(essos, {
+      ...(unit ? { inOn: today, came: '', sub: undefined } : {}),
+      ...(unit && serve !== 12 ? { serve } : {}),
+      ...c,
+    });
   const [x, setX] = useState<Person>(blank);
   const [done, setDone] = useState<string[]>([]); // όσοι μπήκαν με «Προσθήκη και επόμενος»
   const [gen, setGen] = useState(0);
@@ -76,7 +85,8 @@ export function useNewPerson(onClose: () => void) {
       after?.();
     }
   };
-  const name = x.last.trim().toUpperCase() + ' ' + x.first.trim().toUpperCase();
+  // P-005: capitals with no accents, like the list (`upper`, not `toUpperCase`)
+  const name = upper(x.last.trim()) + ' ' + upper(x.first.trim());
   const toExcel = () => {
     const b = state.settings.sources?.people;
     return !!b && b.write !== false;
@@ -86,6 +96,7 @@ export function useNewPerson(onClose: () => void) {
     const next = await run({ t: 'addPerson', person: x }, false);
     if (!next) return;
     onClose();
+    if (readOnly) return; // L3.5c: an order to an office below; no new soldier here to open (the order dialog said it)
     nav.openPerson(next.people.reduce((a: number, y: Person) => Math.max(a, y.id), 0)); // ο νέος έχει τον μεγαλύτερο αριθμό
     toast({
       text: 'Προστέθηκε ο ' + name + (toExcel() ? '. Γράφεται και στο Δυναμολόγιο.' : '.'),
@@ -97,7 +108,8 @@ export function useNewPerson(onClose: () => void) {
     if (!(await run({ t: 'addPerson', person: x }, false))) return;
     setDone((d) => [...d, name]);
     const keep = unit ? { inOn: x.inOn, came: x.came, sub: x.sub } : {};
-    setX(blank({ rank: x.rank, origin: x.origin, spec: x.spec, room: x.room, essos: x.essos, ...keep }));
+    // PR 2.28 (P-008): the next form starts empty: rank, Ο/Σ and room of the soldier before do not stay
+    setX(blank({ essos: x.essos, ...keep }));
     setGen((g) => g + 1);
   };
   useEffect(() => {

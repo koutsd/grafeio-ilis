@@ -5,17 +5,22 @@
 // Owner layer: renderer/pages/cadre. Why: moved verbatim from screens/cadre.ts (Phase 6); htm became TSX with the same
 //   markup, text nodes, keys and hook order.
 // Covering test: test/screens-main.test.ts, test/layout-fit.test.ts, test/cadre-page-view.test.ts.
+import { OfficeRow, cadreCounts } from '../../../widgets/office-row';
 import type { ChangeEvent } from 'react';
 import type { Sig } from '../../../../shared/sigs';
 import { CADRE_FILTERS } from '../../../../shared/cadre';
 import { dayName } from '../../../../shared/dates';
 import { HK } from '../../../../shared/unit';
 import { CadreDialog, StatusDialog } from '../../../features/cadre-edit';
+import { NewRanks, newRanksSection } from '../../../features/new-ranks';
+import { OwnFieldsDialog, ownSection } from '../../../features/own-fields';
+import { cx } from '../../../shared/lib/cx';
 import {
   ActiveFilter,
   Button,
   ColResizer,
   MoreMenu,
+  type MoreSection,
   PageHeader,
   Select,
   Strip,
@@ -29,19 +34,25 @@ import { COLS, colsStyle } from '../../../shared/lib/colWidths';
 import { SigsMenu } from '../../../widgets/export';
 import { pickTab, shownTabs } from '../../../shared/lib/shown';
 import { useStore, Writable } from '../../../shared/model';
-import { CADRE_VIEWS, cadreKeys } from '../model/view';
+import { cadreKeys, cadreTabs } from '../model/view';
 import { useCadre } from '../model/useCadre';
+import { useMeasuresCount } from '../model/useMeasuresCount';
 import { cadreRow } from './CadreRow';
+import { CadreEmpty } from './CadreEmpty';
 import { CadreAltView } from './CadreAltView';
+import { cadreShows } from '../model/cadreShows';
 
 type CadreModel = ReturnType<typeof useCadre>;
+
+/** «Φέρε τα στελέχη από Excel…»: Ρυθμίσεις › Αρχεία Excel starts the import of the cadre file (the one reader, `srcGo`). */
+const bringCadre = (nav: CadreModel['nav']) => nav.go('templates', { tab: 'files', srcGo: 'cadres' });
 
 /** The minimum width of the cadre table in px (legacy.css `.cadre-tbl`). */
 const CADRE_MIN = 960;
 
 /** The header row of the roster table: the shown day (`dateLbl`, empty for today), the leave columns of `year` and, in «Όλη η Μονάδα», «Λόχος/Ίλη». */
 function rosterHead(m: CadreModel, cw: ColWidths) {
-  const { dateLbl, year, lvCols, withOffice } = m;
+  const { dateLbl, year, lvCols, withOffice, subHead } = m;
   return (
     <>
       {/* biome-ignore lint/a11y/useFocusableInteractive: frozen DOM, the header row is not focusable */}
@@ -56,7 +67,7 @@ function rosterHead(m: CadreModel, cw: ColWidths) {
         <span>ΑΜ</span>
         <span>Τηλέφωνο</span>
         <span>Θέση</span>
-        {withOffice && <span>Λόχος/Ίλη</span>}
+        {withOffice && <span>{subHead}</span>}
         <span>{'Κατάσταση' + (dateLbl ? ' · ' + dateLbl : '')}</span>
         {lvCols.map((q) => (
           <span key={q.id} className="cadre-lv" data-tip={q.name + ': μένουν από όσες δικαιούται το ' + year}>
@@ -73,6 +84,50 @@ function rosterHead(m: CadreModel, cw: ColWidths) {
   );
 }
 
+// The «⋯» menu: bring people, the ranks of 2027, own fields, the papers
+function menuSections(m: CadreModel, colsReset: MoreSection): MoreSection[] {
+  const { xl, all, exportXl, xlLv, exportLeave, nav } = m;
+  return [
+    {
+      key: 'bring',
+      title: 'Φέρε άτομα',
+      rows: [
+        {
+          key: 'import',
+          label: 'Φέρε τα στελέχη από Excel…',
+          tip: 'Από το Excel των στελεχών: οι στήλες βρίσκονται από τις επικεφαλίδες τους (Ρυθμίσεις › Αρχεία Excel › Στελέχη)',
+          onClick: () => bringCadre(nav),
+        },
+      ],
+    },
+    newRanksSection(() => nav.set({ ranks: '1' })),
+    ownSection('c', () => nav.set({ ownf: '1' })),
+    {
+      key: 'paper',
+      title: 'Τα χαρτιά των στελεχών',
+      rows: [
+        {
+          key: 'xl',
+          label: xl ? 'Δημιουργία…' : 'Αποθήκευση σε Excel',
+          disabled: xl || !all.length,
+          why: !all.length ? 'Δεν υπάρχουν στελέχη' : undefined,
+          tip: 'Ένα Excel: στελέχη με την κατάσταση της μέρας, όλες οι καταστάσεις από τη μέρα αυτή και μετά, εκτός δύναμης',
+          onClick: () => exportXl(),
+        },
+        {
+          key: 'leave',
+          label: xlLv ? 'Δημιουργία…' : 'Άδειες σε Excel',
+          disabled: xlLv || !all.length,
+          why: !all.length ? 'Δεν υπάρχουν στελέχη' : undefined,
+          tip: 'Νέο Excel: πόσες μέρες άδειας και απαλλαγές μένουν σε κάθε στέλεχος',
+          onClick: exportLeave,
+        },
+      ],
+    },
+    colsReset,
+  ];
+}
+
 /** Id of the cadre table in `grafeio.prefs` `colW`: «Όλη η Μονάδα» has other columns, so its own widths. */
 const cadreCols = (withOffice: boolean) => (withOffice ? 'cadreAll' : 'cadre');
 
@@ -85,7 +140,7 @@ function CadreTable({ m }: { m: CadreModel }) {
     // biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with role="table" as before
     <div className="ptable ptable--roster" role="table" aria-rowcount={rows.length}>
       <div style={{ overflowX: 'auto' }}>
-        <div className="cadre-tbl" style={cw.changed ? { ...style, minWidth: cw.min } : style}>
+        <div className={cx('cadre-tbl', withOffice && 'cadre-tbl--all')} style={cw.changed ? { ...style, minWidth: cw.min } : style}>
           {rosterHead(m, cw)}
           {rows.map((c, i) => cadreRow(c, i, m))}
         </div>
@@ -99,29 +154,51 @@ export function CadreScreen() {
   const m = useCadre();
   const colsReset = useColsReset(cadreCols(m.withOffice));
   const { today, q, setQ, filter, date, days, edit, setEdit, stFor, setStFor, xl, all, counts, rows, active } = m;
-  const { setFilter, clear, dateLbl, exportXl, sub, parts, nav, xlLv, exportLeave } = m;
+  const { setFilter, clear, dateLbl, exportXl, sub, parts, nav } = m;
   // three views (Michael 17/11): the list, the monthly leave plan and the duties of the cadre; the choice stays like the
   // other screens (nav param `cview`); a hidden tab opens the first shown one (main #421)
   const st = useStore().state.settings;
+  const { hkai } = cadreShows(st);
+  const measuresN = useMeasuresCount(); // the number in the last tab (PA.4)
+  // the benefit measures are the own lists of each office: no tab for them in a total of several offices
+  const total = !!useStore().state.joined;
+  const asked = nav.params.cview;
   const view: string = pickTab(
     st,
     'cadre',
-    nav.params.cview === 'plan' ? 'plan' : nav.params.cview === 'duty' ? 'duty' : 'list',
+    asked === 'plan' || asked === 'duty' || (asked === 'measures' && !total) ? asked : 'list',
   );
   const tabs = (
-    <Tabs
-      value={view}
-      onChange={(v: string) => nav.set({ cview: v === 'list' ? undefined : v })}
-      items={shownTabs(st, 'cadre', CADRE_VIEWS)}
-    />
+    <>
+      <OfficeRow count={cadreCounts} />
+      <Tabs
+        value={view}
+        onChange={(v: string) => nav.set({ cview: v === 'list' ? undefined : v })}
+        items={shownTabs(st, 'cadre', cadreTabs(measuresN)).filter((t) => !total || t.value !== 'measures')}
+      />
+    </>
   );
-  if (view !== 'list') return <CadreAltView view={view} tabs={tabs} />;
+  // «Νέοι βαθμοί 2027» (route param `ranks`, from «⋯», «Σήμερα» and Ctrl+K) opens over any tab
+  const ranks = nav.params.ranks === '1' && (
+    <Writable>
+      <NewRanks onClose={() => nav.set({ ranks: undefined })} />
+    </Writable>
+  );
+  if (view !== 'list')
+    return (
+      <>
+        <CadreAltView view={view} tabs={tabs} />
+        {ranks}
+      </>
+    );
   return (
     <div>
       <PageHeader title="Στελέχη" sub={sub}>
+        <Writable order>
+          <Button onClick={() => setEdit({ hk: 'Λοχίες' })}>+ Νέο στέλεχος</Button>
+        </Writable>
         <Writable>
         {m.hp.node}
-        <Button onClick={() => setEdit({ hk: 'Λοχίες' })}>+ Νέο στέλεχος</Button>
         <SigsMenu
           form="cadre"
           date={date}
@@ -131,32 +208,8 @@ export function CadreScreen() {
           headId={m.hp.headId}
           go={(_: boolean, sigs?: Sig[], hid?: string) => exportXl(sigs, hid)}
         />
-        <MoreMenu
-          sections={[
-            {
-              key: 'paper',
-              title: 'Τα χαρτιά των στελεχών',
-              rows: [
-                {
-                  key: 'xl',
-                  label: xl ? 'Δημιουργία…' : 'Αποθήκευση σε Excel',
-                  disabled: xl || !all.length,
-                  why: !all.length ? 'Δεν υπάρχουν στελέχη' : undefined,
-                  tip: 'Ένα Excel: στελέχη με την κατάσταση της μέρας, όλες οι καταστάσεις από τη μέρα αυτή και μετά, εκτός δύναμης',
-                  onClick: () => exportXl(),
-                },
-                {
-                  key: 'leave',
-                  label: xlLv ? 'Δημιουργία…' : 'Άδειες σε Excel',
-                  disabled: xlLv || !all.length,
-                  why: !all.length ? 'Δεν υπάρχουν στελέχη' : undefined,
-                  tip: 'Νέο Excel: πόσες μέρες άδειας και απαλλαγές μένουν σε κάθε στέλεχος',
-                  onClick: exportLeave,
-                },
-              ],
-            },            colsReset,
-          ]}
-        />
+        <MoreMenu sections={menuSections(m, colsReset)} />
+        {nav.params.ownf === '1' && <OwnFieldsDialog onClose={() => nav.set({ ownf: undefined })} />}
         </Writable>
       </PageHeader>
       {tabs}
@@ -192,7 +245,7 @@ export function CadreScreen() {
               className="ui-chip"
               aria-pressed={filter === k}
               data-tip={
-                k === 'kol' || k === 'apo'
+                hkai && (k === 'kol' || k === 'apo')
                   ? 'Στην ' + HK() + ' ' + (dateLbl ? dateLbl.toLowerCase() : 'σήμερα')
                   : undefined
               }
@@ -209,29 +262,11 @@ export function CadreScreen() {
         </span>
       </div>
       {rows.length === 0 ? (
-        <div className="ui-card empty">
-          {!all.length ? (
-            <>
-              Δεν έχουν μπει στελέχη. Αν δεν τα περάσεις, η {HK()} παίρνει τους αριθμούς ανά βαθμό που γράφεις στην
-              οθόνη της.{' '}
-              <Writable>
-                <Button variant="link" onClick={() => setEdit({ hk: 'Λοχίες' })}>
-                  Πέρασε το πρώτο
-                </Button>
-              </Writable>
-            </>
-          ) : (
-            <>
-              Κανείς δεν ταιριάζει.{' '}
-              <Button variant="link" onClick={clear}>
-                Καθάρισε αναζήτηση και φίλτρα
-              </Button>
-            </>
-          )}
-        </div>
+        <CadreEmpty none={!all.length} clear={clear} bring={() => bringCadre(nav)} onNew={() => setEdit({ hk: 'Λοχίες' })} />
       ) : (
         <CadreTable m={m} />
       )}
+      {ranks}
       {edit && <CadreDialog c={edit} onClose={() => setEdit(null)} />}
       {stFor && <StatusDialog c={stFor.c} abs={stFor.abs} onClose={() => setStFor(null)} />}
     </div>

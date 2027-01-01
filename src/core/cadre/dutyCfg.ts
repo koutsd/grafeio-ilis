@@ -11,8 +11,12 @@ import { weekday, type ISODate } from '../lib/dates';
 import type { Cadre, CadreDutyCfg, CadreDutyGroup, CadreDutyPerson, CadreService } from '../model/cadreRecord';
 import type { AppState } from '../model/state';
 import type { Settings } from '../model/settings';
-import { hkRowsOf } from '../people/hkRows';
+import { sideOfListed } from '../people/rankSide';
 import { daysOfMonth } from './plan';
+import { groupsOf } from './groupsOf';
+import { readMemberMeasures } from './measureRead';
+
+export { groupsOf, inGroup, withGroups } from './groupsOf';
 
 /** Defaults: no group, 3 (+1) duties a month for officers, 4 (+1) for the others, 1 day of rest, carry and holiday fairness on. */
 export const DEFAULT_DUTY: CadreDutyCfg = {
@@ -30,8 +34,12 @@ const cleanDays = (v: unknown): number[] | undefined => {
     : [];
   return a.length ? a : undefined;
 };
+/** The own monthly limit of a service (PR 2.18): a whole number from 0 up, else undefined (no own limit). */
+export const svcLimitOf = (v: Pick<CadreService, 'limit'> | undefined): number | undefined =>
+  typeof v?.limit === 'number' && Number.isFinite(v.limit) && v.limit >= 0 ? Math.floor(v.limit) : undefined;
 const serviceClean = (v: CadreService): CadreService => {
   const days = cleanDays(v.days);
+  const limit = svcLimitOf(v);
   return {
     id: String(v.id),
     name: String(v.name || v.id),
@@ -41,6 +49,7 @@ const serviceClean = (v: CadreService): CadreService => {
     hkCol: String(v.hkCol || ''),
     ...(v.offOnly ? { offOnly: true } : {}),
     ...(days ? { days } : {}),
+    ...(limit != null ? { limit } : {}),
   };
 };
 /** The settings of the duties of the cadre with every missing or wrong value replaced by the default. Cached per object. */
@@ -101,9 +110,8 @@ const NO_PERSON: CadreDutyPerson = {};
 /** The options of one member (group, limit, restrictions); empty when none. */
 export const personOf = (s: Pick<AppState, 'cadreDutyOf'>, cid: string): CadreDutyPerson =>
   s.cadreDutyOf?.[cid] || NO_PERSON;
-/** Is the member an officer (row of the officers in the «ΗΚΑΙ»)? */
-export const isOff = (s: Pick<AppState, 'settings'>, c: Cadre): boolean =>
-  hkRowsOf(s.settings.lists).off.includes(c.hk);
+/** Is the member an officer (the officer rows of the «ΗΚΑΙ», or «Μετρά ως» of his rank)? */
+export const isOff = (s: Pick<AppState, 'settings'>, c: Cadre): boolean => sideOfListed(s.settings.lists, c) === 'off';
 /** The category of the member for the monthly limit. */
 export const catOf = (s: Pick<AppState, 'settings'>, c: Cadre): 'off' | 'nco' => (isOff(s, c) ? 'off' : 'nco');
 /** Does a setting with «until» still hold on day `d`? */
@@ -111,7 +119,9 @@ export const live = (u: { until?: ISODate }, d: ISODate): boolean => !u.until ||
 /** The options of a member without empty parts; null when nothing is left. */
 export function cleanPerson(p: CadreDutyPerson): CadreDutyPerson | null {
   const o: CadreDutyPerson = {};
-  if (p.group) o.group = p.group;
+  const gs = groupsOf(p);
+  if (gs.length) o.group = gs[0];
+  if (gs.length > 1) o.more = gs.slice(1);
   if (typeof p.limit === 'number' && Number.isFinite(p.limit) && p.limit >= 0) o.limit = Math.floor(p.limit);
   if (p.none) o.none = p.none.until ? { until: p.none.until } : {};
   if (p.only?.services?.length)
@@ -123,6 +133,10 @@ export function cleanPerson(p: CadreDutyPerson): CadreDutyPerson | null {
     };
   const dw = cleanDays(p.noDow);
   if (dw) o.noDow = dw;
+  const ms = readMemberMeasures(p.measures); // PA.4: the own measures of the unit stay when the card is saved
+  if (ms.length) o.measures = [...ms];
+  const sk = [...new Set((p.skip || []).filter((x): x is string => typeof x === 'string' && x !== ''))]; // PA.5
+  if (sk.length) o.skip = sk;
   return Object.keys(o).length ? o : null;
 }
 /** Is there a restriction that holds on some day of the month `ym`? */

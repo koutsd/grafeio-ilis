@@ -1,0 +1,425 @@
+/*
+ * «Πρώτο άνοιγμα» (BEM block `fs`): the line of steps, the tiles, the boxes, the small paper, the list of rooms.
+ *
+ * Purpose: the look of features/first-start/ui/*.tsx (mockups A1-A9).
+ * Does NOT: style the shared Dialog, Button or inputs.
+ * Owner layer: renderer/features/first-start. Imported by features.css into layer(features).
+ * Why: PB.1a; tokens only, no nesting, no !important, no colour literals, no :has().
+ * Covering test: test/contrast.test.ts, bench:styles.
+ */
+
+.fs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-4);
+  width: 100%; /* else the box takes the width of each step and the step line moves */
+  max-width: 1120px; /* Michael 16/12: bigger papers are easier to understand */
+  margin: 0 auto;
+}
+.fs-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fs-steps__item button {
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted-fg);
+  border-radius: var(--radius);
+  padding: 4px 10px;
+  font-size: var(--t-sm);
+  cursor: pointer;
+}
+.fs-steps__item[data-state="on"] button {
+  background: var(--selected);
+  color: var(--foreground);
+  border-color: var(--primary);
+  font-weight: 600;
+}
+.fs-steps__item[data-state="done"] button {
+  color: var(--ok);
+}
+.fs-steps__item button:disabled {
+  cursor: default;
+}
+.fs-q {
+  font-size: var(--t-xl);
+  font-weight: 600;
+}
+.fs-help {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--muted-fg);
+}
+.fs-note {
+  margin: 0;
+  padding: var(--gap-3);
+  border-radius: var(--radius);
+  background: var(--info-bg);
+  color: var(--info);
+  font-size: var(--t-sm);
+}
+.fs-bad {
+  margin: 0;
+  padding: var(--gap-2) var(--gap-3);
+  border-radius: var(--radius);
+  background: var(--bad-bg);
+  color: var(--bad);
+  font-size: var(--t-sm);
+}
+.fs-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+.fs-step--wide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  gap: var(--gap-5);
+  align-items: start;
+}
+.fs-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+.fs-tiles {
+  display: grid;
+  gap: var(--gap-3);
+}
+.fs-tiles--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.fs-tiles--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.fs-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gap-2);
+  text-align: left;
+  padding: var(--gap-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.fs-tile[aria-pressed="true"] {
+  background: var(--selected);
+  border-color: var(--primary);
+}
+.fs-tile--box {
+  cursor: default;
+}
+.fs-tile--box[data-first] {
+  border-color: var(--primary);
+}
+.fs-tile__help {
+  font-size: var(--t-sm);
+  color: var(--muted-fg);
+}
+.fs-tile__tag {
+  font-size: var(--t-xs);
+  padding: 1px 8px;
+  border-radius: var(--radius);
+  background: var(--secondary);
+  color: var(--secondary-fg);
+}
+.fs-tile__badge {
+  position: absolute;
+  top: var(--gap-2);
+  right: var(--gap-2);
+  font-size: var(--t-xs);
+  padding: 1px 8px;
+  border-radius: var(--radius);
+  background: var(--secondary);
+  color: var(--secondary-fg);
+}
+.fs-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+  align-items: flex-start;
+  padding: var(--gap-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+.fs-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-2);
+}
+.fs-card__title {
+  margin: 0;
+  font-size: var(--t-card);
+}
+.fs-kv {
+  display: grid;
+  gap: var(--gap-2);
+  margin: 0;
+  width: 100%;
+}
+.fs-kv__row {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr) auto;
+  gap: var(--gap-3);
+  align-items: center;
+  padding-bottom: var(--gap-2);
+  border-bottom: 1px solid var(--border);
+}
+.fs-kv__row:last-child {
+  border-bottom: 0;
+}
+.fs-kv dt {
+  font-weight: 600;
+}
+.fs-kv dd {
+  margin: 0;
+}
+.fs-bring {
+  margin-top: var(--gap-2);
+}
+.fs-done {
+  display: flex;
+  gap: var(--gap-3);
+  align-items: center;
+}
+.fs-done__mark {
+  color: var(--ok-bg);
+  background: var(--ok);
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+}
+.fs-foot__sp {
+  flex: 1;
+}
+.fs-paper {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+.fs-paper__sheet {
+  background: var(--paper, var(--card));
+  border: 1px solid var(--border);
+  padding: var(--gap-4);
+  font-size: var(--t-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+  /* the sheet stays light in the dark theme too, so its text is the dark text of a paper, never the screen's light text */
+  color: var(--paper-fg, var(--foreground));
+}
+.fs-paper__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-3);
+}
+.fs-paper__line {
+  display: block;
+}
+.fs-paper__title {
+  text-align: center;
+  font-weight: 700;
+}
+.fs-paper__lines {
+  display: grid;
+  gap: var(--gap-2);
+}
+.fs-paper__lines i {
+  display: block;
+  height: 8px;
+  background: var(--paper-grid, var(--muted));
+}
+.fs-paper__sig {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-3);
+}
+.fs-rooms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+.fs-rooms__fill {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+}
+.fs-rooms__fill b {
+  flex: 1;
+}
+.fs-rooms__n {
+  width: 64px;
+}
+.fs-rooms__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--gap-2);
+  max-height: 40vh;
+  overflow: auto;
+}
+.fs-rooms__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--gap-2);
+  align-items: center;
+}
+.fs-rooms__move {
+  display: flex;
+  gap: var(--gap-1);
+}
+.fs-rooms__move button,
+.fs-rooms__del {
+  border: 0;
+  background: transparent;
+  color: var(--muted-fg);
+  cursor: pointer;
+  font-size: var(--t-sm);
+}
+.fs-heads {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--gap-4);
+  align-items: start;
+}
+.fs-heads__edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+  min-width: 0;
+}
+.fs-heads__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-2);
+}
+.fs-where {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.fs-where__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-2) var(--gap-3);
+}
+.fs-where__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-1);
+}
+.fs-live {
+  display: grid;
+  /* each paper at least 400 px wide, so a unit line of the header is read whole (Michael 16/12: bigger papers) */
+  grid-template-columns: repeat(auto-fill, minmax(min(400px, 100%), 1fr));
+  gap: var(--gap-2);
+  align-items: start;
+}
+.fs-mini {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+  min-width: 0;
+  padding: var(--gap-3);
+  background: var(--paper, var(--card));
+  border: 1px solid var(--border);
+  color: var(--paper-fg, var(--foreground));
+  font-size: var(--t-sm);
+}
+/* the word under a small paper is on the sheet, so it takes the dark text of a paper in the dark theme too */
+.fs-mini__cap {
+  margin-top: var(--gap-1);
+  padding-top: var(--gap-1);
+  border-top: 1px solid var(--paper-grid, var(--border));
+  color: var(--paper-fg, var(--foreground));
+  font-size: var(--t-xs);
+}
+.fs-mini__head {
+  display: grid;
+  /* the two sides take the width of their text first (a unit line is long), the middle keeps a place for a picture */
+  grid-template-columns: minmax(0, max-content) minmax(15%, 1fr) minmax(0, max-content);
+  gap: var(--gap-1);
+}
+.fs-mini__zone {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+/* a small paper is a picture of the places: a line stays one line (cut with «…»), never a letter per line */
+.fs-mini__piece {
+  display: block;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fs-mini__piece.is-edit {
+  outline: 2px solid var(--warn);
+  background: var(--warn-bg);
+}
+.fs-mini__img {
+  display: block;
+  margin: 0 auto;
+  height: calc(var(--ih, 2) * 6px);
+  max-width: 100%;
+  object-fit: contain;
+}
+.fs-mini__img--none {
+  width: calc(var(--ih, 2) * 6px);
+  background: var(--paper-grid, var(--muted));
+}
+.fs-mini__gap {
+  display: block;
+  height: 6px;
+}
+.fs-mini__ttl {
+  text-align: center;
+  font-weight: 700;
+}
+.fs-mini__body {
+  display: grid;
+  gap: var(--gap-1);
+}
+.fs-mini__row,
+.fs-mini__txt {
+  display: block;
+  height: 6px;
+  background: var(--paper-grid, var(--muted));
+}
+.fs-mini__txt {
+  width: 80%;
+}
+/* below 1280 px the three papers go under the designer, each wide enough to read */
+@media (max-width: 1279px) {
+  .fs-heads {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  .fs-heads,
+  .fs-step--wide,
+  .fs-tiles--3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

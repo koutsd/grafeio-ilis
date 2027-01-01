@@ -7,6 +7,7 @@
 //   puts it across the full width above the two columns (the «Σύνοψη» tab on a phone).
 // Covering test: test/screens-main.test.ts, test/hkai-view.test.ts.
 import { KpiStrip } from '../../../shared/ui';
+import { WITH_CADRE } from '../../../../core/analytics/withCadre';
 import { HK } from '../../../../shared/unit';
 import type { useHkai } from '../model/useHkai';
 import { hkaiBalanced } from '../model/view';
@@ -14,25 +15,28 @@ import { hkaiBalanced } from '../model/view';
 /** The strip and, muted under it, the sum of the strength; `s` is the result of `useHkai()`. */
 export function hkaiStrip(s: ReturnType<typeof useHkai>) {
   const { state, h } = s;
-  const hkTime = state.rules?.hkTime || '08:00';
+  // a total: each office counts at its own hour
+  const hours = state.joined ? [...new Set(state.joined.parts.map((p) => p.hkTime))] : [];
+  const hkTime = hours[0] || state.rules?.hkTime || '08:00';
+  const own = hours.length > 1;
   return (
     <div className="hkai__strip">
       <KpiStrip
         cells={[
           {
             key: 'total',
-            label: 'Δύναμη',
+            label: 'Δύναμη' + WITH_CADRE,
             value: h.total,
             tip:
               'Η δύναμη της ' +
               HK() +
-              ': στρατιώτες και στελέχη, με τον κανόνα των ' +
-              hkTime +
+              ': στρατιώτες και στελέχη, με τον κανόνα ' +
+              (own ? 'της ώρας κάθε γραφείου' : 'των ' + hkTime) +
               '. Το Σήμερα και η Δύναμη μετρούν μόνο στρατιώτες, τώρα.',
           },
-          { key: 'kol', label: 'Κωλυόμενοι', value: h.kol },
-          { key: 'apo', label: 'Απόντες', value: h.apo },
-          { key: 'avail', label: 'Διαθέσιμοι', value: h.avail, tone: 'ok' },
+          { key: 'kol', label: 'Κωλυόμενοι' + WITH_CADRE, value: h.kol },
+          { key: 'apo', label: 'Απόντες' + WITH_CADRE, value: h.apo },
+          { key: 'avail', label: 'Διαθέσιμοι' + WITH_CADRE, value: h.avail, tone: 'ok' },
         ]}
         check={{
           label: 'Έλεγχος',
@@ -53,8 +57,8 @@ export function hkaiStrip(s: ReturnType<typeof useHkai>) {
         }}
       />
       <p className="hkai__formula">
-        Δύναμη = <b>{h.soldiers}</b> στρατιώτες + <b>{h.cadreN}</b> στελέχη · μετρά με τις {hkTime} (όποιος γυρίσει ως
-        τότε είναι παρών).
+        Δύναμη = <b>{h.soldiers}</b> στρατιώτες + <b>{h.cadreN}</b> στελέχη ·{' '}
+        {own ? 'κάθε γραφείο μετρά με τη δική του ώρα' : 'μετρά με τις ' + hkTime} (όποιος γυρίσει ως τότε είναι παρών).
       </p>
     </div>
   );

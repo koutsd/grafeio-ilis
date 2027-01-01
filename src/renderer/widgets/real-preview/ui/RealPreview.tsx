@@ -9,14 +9,26 @@
 // Why: ported from main (#377, src/renderer/realPreview.ts), @decision Michael 24/11: «πάντα να αντικατοπτρίζεται το σωστό
 //   έντυπο». The pages live in a shadow root so the CSS of the print engine does not touch the app.
 // Covering test: test/real-preview.test.ts, test/cell-map-stop.test.ts.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormPv, FormPvReq } from '../../../../shared/api';
-import { PAGE_CSS } from '../../../shared/lib/pageCss';
 import { cx } from '../../../shared/lib/cx';
-import { useMapOpen } from '../../../shared/model';
-import { Alert, Button, Segmented } from '../../../shared/ui';
+import { isShown } from '../../../shared/lib/shown';
+import { useMapOpen, useNav, useStore } from '../../../shared/model';
+import { Alert, Button, pagesIn, PvPager, Segmented, usePvPages } from '../../../shared/ui';
 import { useRealPreview } from '../model/useRealPreview';
-import { markCss, pagesIn } from '../model/view';
+import { markCss } from '../model/view';
+
+/** «Οδηγός ΗΚΑΠ…», only while the page ΗΚΑΙ is open. */
+function HkWizardButton() {
+  const nav = useNav();
+  const { settings } = useStore().state;
+  if (!isShown(settings, 'hkai')) return null;
+  return (
+    <Button size="sm" onClick={() => nav.go('hkai', { hkwiz: '1' })}>
+      Οδηγός ΗΚΑΠ…
+    </Button>
+  );
+}
 
 /**
  * Props of `RealPreview`.
@@ -34,82 +46,11 @@ export interface RealPreviewProps {
   className?: string;
 }
 
-/** The pages of one sheet in a shadow root, in the full width of the frame (the numbers of the print engine are px of the page). */
-function usePages(pv: FormPv | null, i: number, pg: number) {
-  const host = useRef<HTMLDivElement>(null);
-  const root = useRef<ShadowRoot | null>(null);
-  const cur = pv?.sheets[i];
-  const fit = useCallback(() => {
-    const r = root.current;
-    const el = host.current;
-    if (!r || !el) return;
-    const w = r.querySelector('.wrap') as HTMLElement | null;
-    const p = r.querySelector('.pg:not([hidden])') as HTMLElement | null;
-    if (w)
-      (w.style as unknown as { zoom: string }).zoom = p
-        ? String(Math.min(1, (el.clientWidth - 4) / p.offsetWidth))
-        : '1';
-  }, []);
-  // `cur` follows `pv` and `i`
-  useEffect(() => {
-    const el = host.current;
-    if (!el) return;
-    if (!root.current) root.current = el.attachShadow({ mode: 'open' });
-    root.current.innerHTML =
-      '<style>' +
-      PAGE_CSS +
-      (pv?.css || '') +
-      markCss(pv?.marks || []) +
-      '</style><div class="wrap">' +
-      (cur?.html || '') +
-      '</div>';
-    const all = [...root.current.querySelectorAll<HTMLElement>('.pg')];
-    for (const [k, p] of all.entries()) p.hidden = all.length > 1 && k !== pg - 1;
-    fit();
-  }, [pv, i, pg, fit]);
-  useEffect(() => {
-    const el = host.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [fit]);
-  return host;
-}
-
-/** The pager «‹ Σελίδα 1 από 3 ›». */
-function Pager({ pg, pages, set }: { pg: number; pages: number; set(n: number): void }) {
-  return (
-    <span className="rep-pvbar__pg">
-      <Button
-        size="icon"
-        variant="ghost"
-        aria-label="Προηγούμενη σελίδα"
-        data-tip="Προηγούμενη σελίδα"
-        disabled={pg <= 1}
-        onClick={() => set(pg - 1)}
-      >
-        ‹
-      </Button>
-      <span role="status">{'Σελίδα ' + pg + ' από ' + pages}</span>
-      <Button
-        size="icon"
-        variant="ghost"
-        aria-label="Επόμενη σελίδα"
-        data-tip="Επόμενη σελίδα"
-        disabled={pg >= pages}
-        onClick={() => set(pg + 1)}
-      >
-        ›
-      </Button>
-    </span>
-  );
-}
-
 /** The preview. */
 export function RealPreview({ req, watch, sheet, initial, onLoad, className }: RealPreviewProps) {
   const { pv, busy, err, stop, again, key } = useRealPreview(req, watch, initial, onLoad);
   const openMap = useMapOpen();
+  const nav = useNav();
   const [tab, setTab] = useState(0);
   const [page, setPage] = useState(1);
   const i = Math.min(sheet ?? tab, Math.max(0, (pv?.sheets.length || 1) - 1));
@@ -120,7 +61,7 @@ export function RealPreview({ req, watch, sheet, initial, onLoad, className }: R
   useEffect(() => {
     setPage(1);
   }, [i, key]);
-  const host = usePages(pv, i, pg);
+  const host = usePvPages(pv, i, pg, markCss(pv?.marks || []));
   return (
     <div className={cx('realpv', className)}>
       <div className="rep-pvbar">
@@ -137,16 +78,17 @@ export function RealPreview({ req, watch, sheet, initial, onLoad, className }: R
             Ενημερώνεται…
           </span>
         )}
-        {pages > 1 && <Pager pg={pg} pages={pages} set={setPage} />}
+        {pages > 1 && <PvPager pg={pg} pages={pages} set={setPage} />}
       </div>
       {err && (
         <Alert tone="bad">
           <span>{err}</span>
-          {stop && !stop.missing && (
+          {stop && !stop.missing && !stop.ownOnly && (
             <Button size="sm" onClick={() => openMap(stop.form)}>
               Άνοιξε τον χάρτη…
             </Button>
           )}
+          {stop?.ownOnly && !nav.params.hkwiz && <HkWizardButton />}
           <Button size="sm" variant="outline" onClick={again}>
             Ξαναδοκίμασε
           </Button>

@@ -14,11 +14,16 @@ import type { Person } from '../model/person';
 import type { AppState } from '../model/state';
 import { apalLeft, quotaBalances } from '../cadre/balance';
 import { dutyCfgOf, serviceOf } from '../cadre/dutyCfg';
+import { dischargeDay } from '../leaves/discharge';
+import { leaveFacts } from '../leaves/facts';
+import { isUnit } from '../model/mode';
 import { dischargeLabel, personDischarge } from '../people/unitMode';
 import type { Row } from './rowTypes';
+import { isOwnKey, ownCell } from './ownCols';
 
-/** The field `f` of a soldier (`sub`, `inOn`, `disch`) or of a cadre member (`cduty`, `cleave`, `capal`) on day `d`; `null` for any other. */
+/** The field `f` of a soldier (`sub`, `inOn`, `disch`) or of a cadre member (`cduty`, `cleave`, `capal`, `csex`) on day `d`; `null` for any other. */
 export function extraField(s: AppState, isCadre: boolean, x: Row, f: string, d: ISODate): string | number | null {
+  if (isOwnKey(f)) return ownCell(s, (isCadre ? 'c:' : 'p:') + (x as Person | Cadre).id, f) || null; // L3.8: an own field of the card
   if (isCadre) {
     const c = x as Cadre;
     switch (f) {
@@ -29,9 +34,11 @@ export function extraField(s: AppState, isCadre: boolean, x: Row, f: string, d: 
           .filter(Boolean)
           .join(', ');
       case 'cleave':
-        return quotaBalances(s, c.id, +d.slice(0, 4)).reduce((a, b) => a + b.left, 0);
+        return quotaBalances(s, c.id, +d.slice(0, 4), undefined, d).reduce((a, b) => a + b.left, 0);
       case 'capal':
         return apalLeft(s, c, +d.slice(0, 4), d);
+      case 'csex':
+        return c.sex || '';
     }
     return null;
   }
@@ -45,6 +52,14 @@ export function extraField(s: AppState, isCadre: boolean, x: Row, f: string, d: 
       const g = personDischarge(p);
       return g ? upper(dischargeLabel(g)) : '';
     }
+    case 'dischDay': {
+      const g = isUnit(s.settings) ? dischargeDay(s, p) : null;
+      return g ? dmy(g.on) : '';
+    }
+    case 'lvKan':
+    case 'lvTap':
+    case 'bMonths':
+      return leaveFacts(s, p, d)[f] ?? '';
     case 'ekeFrom':
       return p.eke?.from ? dmy(p.eke.from) : '';
     case 'ekeTo':

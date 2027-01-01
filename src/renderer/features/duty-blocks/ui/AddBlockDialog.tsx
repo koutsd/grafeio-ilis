@@ -1,16 +1,19 @@
 // The «Νέα υπηρεσία» dialog.
-// Purpose: `AddBlockDialog` adds a service block to a ΦΡΟΥΡΑ form in 4 steps with a review (`BlockSteps`, UX v2 step 4).
+// Purpose: `AddBlockDialog` adds a service block to a ΦΡΟΥΡΑ form in 4 steps with a review (`BlockSteps`, UX v2 step 4) and the optional step «Στο χαρτί» (PC.4a).
 // Does NOT: edit an existing block (`EditBlockDialog` does) or pick the form (the caller passes `phase`).
 // Owner layer: renderer/features/duty-blocks. Why: moved verbatim from screens/guard.ts (Phase 6, Ρυθμίσεις S3);
 //   the «Υπηρεσίες» screen and Ρυθμίσεις › Υπηρεσίες both open it.
 // Covering test: test/status-fix.test.ts, test/ux-names.test.ts, test/screens-dialogs-forms.test.ts.
 import { useState } from 'react';
 import { blocksOf, phaseName, type Phase } from '../../../../shared/domain';
-import { useNav, useStore } from '../../../shared/model';
-import { Button, Dialog, Why, useDirty, useToast } from '../../../shared/ui';
-import { FROM_DEFAULT, NEW_STEPS, fromDayOf, fromWhy, stepWhy, type StepKey, type WhenPick } from '../model/steps';
+import { useStore } from '../../../shared/model';
+import { Button, Dialog, Why, useDirty } from '../../../shared/ui';
+import { FROM_DEFAULT, fromDayOf, fromWhy, stepsOf, stepWhy, type StepKey, type WhenPick } from '../model/steps';
+import { SKIP_NOTE } from '../model/place';
+import { usePlace } from '../model/usePlace';
+import { useSaveAgain, useSaveNew } from '../model/useSaveNew';
 import { useBlockForm } from '../model/useBlockForm';
-import { addedToastText } from '../model/view';
+import type { BlockF } from '../model/view';
 import { BlockSteps } from './BlockSteps';
 
 /** Props of `AddBlockDialog`. */
@@ -20,34 +23,57 @@ export interface AddBlockDialogProps {
   phase?: Phase;
 }
 
-/** «Νέα υπηρεσία»: the toast says where the service shows, and offers «Άνοιξε» when it was added inactive. */
-export function AddBlockDialog({ onClose, phase: ph }: AddBlockDialogProps) {
-  const { state, run, today, tomorrow } = useStore();
-  const toast = useToast();
-  const nav = useNav();
+/** «Νέα υπηρεσία»; after «Φτιάξε άλλη μία σαν αυτή…» the dialog opens again on a copy of the saved service. */
+export function AddBlockDialog(props: AddBlockDialogProps) {
+  const [again, setAgain] = useState<{ n: number; initial?: BlockF }>({ n: 0 });
+  return (
+    <AddOne
+      key={again.n}
+      {...props}
+      initial={again.initial}
+      onAgain={(initial) => setAgain((a) => ({ n: a.n + 1, initial }))}
+    />
+  );
+}
+
+interface AddOneProps extends AddBlockDialogProps {
+  initial?: BlockF;
+  onAgain: (like: BlockF) => void;
+}
+
+/** «Παράλειψη» of the step «Στο χαρτί»: no place, no map. */
+function SkipPlace({ place, onDone }: { place: ReturnType<typeof usePlace>; onDone: () => void }) {
+  return (
+    <Button
+      variant="outline"
+      title={SKIP_NOTE}
+      onClick={() => {
+        place.skip();
+        onDone();
+      }}
+    >
+      Παράλειψη
+    </Button>
+  );
+}
+
+/** One «Νέα υπηρεσία» dialog: the toast says where the service shows, and offers «Άνοιξε» when it was added inactive. */
+function AddOne({ onClose, phase: ph, initial, onAgain }: AddOneProps) {
+  const { state, today, tomorrow } = useStore();
   const phase: Phase = ph || state.settings.phase || 'sven';
-  const now = phase === (state.settings.phase || 'sven');
-  const form = useBlockForm(undefined, phase);
+  const form = useBlockForm(undefined, phase, initial);
+  const place = usePlace(phase);
+  const steps = stepsOf(true);
   const { f } = form;
   const [step, setStep] = useState<StepKey>('name');
   const [when, setWhen] = useState<WhenPick>(FROM_DEFAULT); // «Από πότε;»: a new service starts tomorrow (P-177)
   const from = fromDayOf(when, today, tomorrow);
   const why = form.why || fromWhy(when);
-  const at = NEW_STEPS.findIndex(([k]) => k === step);
+  const at = steps.findIndex(([k]) => k === step);
   const nextWhy = stepWhy(step, f);
   const dirty = useDirty([f]);
-  const save = async () => {
-    const c = form.cmd();
-    if (await run(c.t === 'addBlock' && from ? { ...c, from } : c, false)) {
-      onClose();
-      toast({
-        text: addedToastText(f, now, phaseName(state.settings, phase), from),
-        ...(!f.active
-          ? { actions: [{ label: 'Άνοιξε', fn: () => nav.go('templates', { tab: 'duty', dsub: 'blocks' }) }] }
-          : {}),
-      });
-    }
-  };
+  const save = useSaveNew({ form, place, phase, from, onClose });
+  const again = useSaveAgain({ form, place, phase, from, onClose }, onAgain, why);
   return (
     <Dialog
       title="Νέα υπηρεσία"
@@ -65,8 +91,14 @@ export function AddBlockDialog({ onClose, phase: ph }: AddBlockDialogProps) {
             Άκυρο
           </Button>
           {at > 0 && (
-            <Button variant="outline" onClick={() => setStep(NEW_STEPS[at - 1][0])}>
+            <Button variant="outline" onClick={() => setStep(steps[at - 1][0])}>
               ‹ Πίσω
+            </Button>
+          )}
+          {step === 'place' && <SkipPlace place={place} onDone={() => setStep('review')} />}
+          {step === 'review' && (
+            <Button variant="ghost" disabled={!!again.why} why={again.why} onClick={again.save}>
+              Φτιάξε άλλη μία σαν αυτή…
             </Button>
           )}
           {step === 'review' ? (
@@ -74,7 +106,7 @@ export function AddBlockDialog({ onClose, phase: ph }: AddBlockDialogProps) {
               Προσθήκη
             </Button>
           ) : (
-            <Button disabled={!!nextWhy} why={nextWhy} onClick={() => setStep(NEW_STEPS[at + 1][0])}>
+            <Button disabled={!!nextWhy} why={nextWhy} onClick={() => setStep(steps[at + 1][0])}>
               Επόμενο ›
             </Button>
           )}
@@ -92,6 +124,7 @@ export function AddBlockDialog({ onClose, phase: ph }: AddBlockDialogProps) {
         onWhen={setWhen}
         from={from}
         tomorrow={tomorrow}
+        place={place}
       />
     </Dialog>
   );

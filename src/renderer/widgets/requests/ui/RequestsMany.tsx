@@ -9,12 +9,16 @@
 import { dm } from '../../../../shared/dates';
 import type { PersonRequest } from '../../../../shared/domain';
 import { rkShort } from '../../../entities/person';
+import { LeaveLines, OverOkDialog } from '../../../entities/leave-limit';
+import { fnShown } from '../../../shared/lib/functions';
 import { Alert, Button, Dialog } from '../../../shared/ui';
+import { useState } from 'react';
+import { blockedRequests, chargedNote, requestGate } from '../model/leaveGate';
 import type { RequestsCardModel } from '../model/useRequestsCard';
 
 /** Tick all the waiting requests, and approve the ticked ones with one press. */
 export function ManyBar({ m }: { m: RequestsCardModel }) {
-  const { waiting, many, tickAll, approveMany } = m;
+  const { waiting, many, tickAll, approveMany, hourFor, hourText, setHourText, badHour } = m;
   if (waiting.length < 2) return null;
   const all = many.length === waiting.length;
   return (
@@ -24,12 +28,24 @@ export function ManyBar({ m }: { m: RequestsCardModel }) {
       </Button>
       <Button
         size="sm"
-        disabled={!many.length}
+        disabled={!many.length || badHour}
         data-tip="Διάλεξε πρώτα τις αιτήσεις με το τικ δίπλα στο όνομα"
         onClick={approveMany}
       >
         {'Έγκριση επιλεγμένων' + (many.length ? ' (' + many.length + ')' : '')}
       </Button>
+      {hourFor && (
+        <label className="req-many__hour" data-tip="Η ώρα που φεύγουν όσοι δεν έχουν ώρα αναχώρησης. Χωρίς ώρα δεν δουλεύει ο έλεγχος πριν από άδεια.">
+          Ώρα αναχώρησης{' '}
+          <input
+            className="ui-input"
+            size={6}
+            aria-label="Ώρα αναχώρησης"
+            value={hourText ?? hourFor}
+            onChange={(e) => setHourText(e.target.value)}
+          />
+        </label>
+      )}
     </div>
   );
 }
@@ -66,6 +82,10 @@ export function ManyAsk({ m }: { m: RequestsCardModel }) {
   const { manyAsk, setManyAsk, goMany, pm } = m;
   if (!manyAsk) return null;
   const rs: PersonRequest[] = manyAsk;
+  const charged = (r: PersonRequest) => {
+    const words = chargedNote(m.state, r);
+    return words ? ' · ' + words : '';
+  };
   return (
     <Dialog
       role="alertdialog"
@@ -87,15 +107,62 @@ export function ManyAsk({ m }: { m: RequestsCardModel }) {
         </>
       }
     >
-      <p>Κάποιες από αυτές τις άδειες πέφτουν πάνω σε άλλη άδεια ή σε μέρες που πέρασαν. Εγκρίνονται όλες μαζί:</p>
+      <p>
+        Κάποιες από αυτές τις άδειες πέφτουν πάνω σε άλλη άδεια
+        {fnShown(m.state.settings, 'guard') && ' ή σε μέρες που πέρασαν'}. Εγκρίνονται όλες μαζί:
+      </p>
       <ul>
         {rs.map((r) => (
           <li key={r.id}>
             {pm.has(r.pid) ? rkShort(pm.get(r.pid)!) : '—'}
             {r.leave ? ' · άδεια ' + dm(r.leave.from) + (r.leave.to === r.leave.from ? '' : '–' + dm(r.leave.to)) : ''}
+            {charged(r)}
           </li>
         ))}
       </ul>
+    </Dialog>
+  );
+}
+
+/**
+ * G1 part 3: before many approvals, the leaves that go over a limit of a man with no permission are named. The others are
+ * approved with «Έγκριση των υπολοίπων»; «Επίτρεψέ του…» gives the permission, and the list is made again from the new state.
+ */
+export function ManyBlock({ m }: { m: RequestsCardModel }) {
+  const { manyBlock, setManyBlock, proceed, pm, state, today } = m;
+  const [permit, setPermit] = useState<number | null>(null);
+  if (!manyBlock) return null;
+  const blocked = blockedRequests(state, manyBlock, today);
+  const rest = manyBlock.filter((r) => !blocked.includes(r));
+  return (
+    <Dialog
+      role="alertdialog"
+      title="Κάποιες άδειες περνούν το όριο"
+      description="Οι υπόλοιπες μπορούν να εγκριθούν. Αυτές δεν εγκρίνονται χωρίς άδεια να περάσει ο στρατιώτης το όριο."
+      onClose={() => setManyBlock(null)}
+      footer={
+        <>
+          <Button variant="outline" data-autofocus="" onClick={() => setManyBlock(null)}>
+            Άκυρο
+          </Button>
+          <Button
+            disabled={!rest.length}
+            why="Καμία άδεια δεν μπορεί να εγκριθεί"
+            onClick={() => {
+              setManyBlock(null);
+              proceed(rest);
+            }}
+          >
+            {'Έγκριση ' + (blocked.length ? 'των υπολοίπων' : 'όλων') + ' (' + rest.length + ')'}
+          </Button>
+        </>
+      }
+    >
+      {blocked.map((r) => {
+        const g = requestGate(state, r, today);
+        return g && pm.has(r.pid) ? <LeaveLines key={r.id} gate={g} onPermit={setPermit} /> : null;
+      })}
+      {permit !== null && <OverOkDialog pid={permit} onClose={() => setPermit(null)} />}
     </Dialog>
   );
 }

@@ -2,17 +2,21 @@
 // Με το ελαφρύ xlsx.ts, όπως η ΦΡΟΥΡΑ και η ΗΚΑΙ: αλλάζουν μόνο οι τιμές, η μορφοποίηση του προτύπου μένει όπως είναι.
 // Η πρώτη γραμμή κάτω από τις επικεφαλίδες είναι η «γραμμή-πρότυπο»: κάθε άτομο παίρνει τη μορφή της και ό,τι είναι
 // από κάτω (υπογραφές, σύνολα) κατεβαίνει όσο μεγαλώνει η λίστα.
-import { hkDate } from '../shared/dates';
-import { NOHEAD_MARK, Workbook, colName, colNum, sheetSafe, toSerial, type Sheet, type XlValue } from './xlsx';
+import { NOHEAD_MARK, Workbook, colName, colNum, toSerial, type Sheet, type XlValue } from './xlsx';
 import { TemplateError, unitWords } from './exports';
 import { signReport } from './shared/forms/reportHead';
 import type { LayoutSheet } from '../shared/layout';
 import { preparedRows } from './reportRows'; import { clearStaleOf } from './reportStale';
-import { SIG_TAG } from './sigs';
+import { SIG_TAG } from './sigs'; import { saveClean, sigNamesOf } from './reportOldSig';
 import { renderBook, type PrintOpts } from './print';
 import { renderReportPage } from './features/print/formPreview';
-import { cutSample, type PvCount } from '../shared/repPage';
+import { type PvCount } from '../shared/repPage';
 import { normGreek, upper } from '../shared/text';
+import { withMoreGroups, uniqueSheets } from './reportGroups';
+import { resolveAna } from '../core/reports/anaResolve';
+import { resolveHk } from '../core/reports/hkResolve';
+import { type OwnColDef, ownGuess } from '../core/reports/ownCols';
+import { hkCut, hkPut } from './reportHkPut'; import { writeSignatures } from './reportSigBlock';
 import {
   FILLS,
   TAB_WIDTHS,
@@ -23,11 +27,10 @@ import {
   gridOn,
   metricFn,
   TAG_RE,
-  byGroup,
   byIds,
   cellValue,
   DATE_FIELDS,
-  fieldOf,
+  fieldOf as baseFieldOf,
   fieldValue,
   groupOf,
   groupsOf,
@@ -67,9 +70,16 @@ import {
 } from '../shared/values';
 import { MAIN, bandIndex, bandsOf, isDefault } from '../shared/repBands';
 import { nowMin, today as todayISO, type ISODate } from '../shared/dates';
+import { wordsFor } from './reportWords';
 import type { TplInspect } from '../shared/api';
 
 export const MAX_ROWS = 2000;
+// L25.8a: the tables of «Αναλύσεις» of the form get their cells for the day d (the same object when it has none)
+const withAna = (s: AppState, r: Report, d: ISODate, clock: { today: ISODate; now: number }) => {
+  const a = resolveAna(s, r, d, clock);
+  const h = resolveHk(s, a.r, d); // PC.6d1: the «ΗΚΑΙ» tables of the form (the same object when it has none)
+  return { r: h.r, ids: h.ids ?? a.ids ?? undefined, warnings: [...a.warnings, ...h.warnings] };
+};
 export const GTITLE = '#title'; // το κελί του τίτλου σε φτιαγμένο πρότυπο (όχι στοιχείο που διαλέγεις)
 const SCAN_ROWS = 80,
   SCAN_COLS = 40,
@@ -119,7 +129,7 @@ function findHead(rows: XlValue[][], kind: RepKind): { head: number; guessed: bo
   return { head: 1, guessed: false, score: 0 };
 }
 // Οι επικεφαλίδες κάθε στήλης (από τη γραμμή head ως πριν τα δεδομένα: η πιο κάτω που έχει κείμενο)
-function headersOf(ws: Sheet, rows: XlValue[][], head: number, data: number, kind: RepKind) {
+function headersOf(ws: Sheet, rows: XlValue[][], head: number, data: number, kind: RepKind, own: OwnColDef[] = []) {
   const inMerge = new Set<string>();
   for (const m of ws.merges())
     if (m.r1 >= head && m.r1 < data) for (let c = m.c1 + 1; c <= m.c2; c++) inMerge.add(m.r1 + ':' + c);
@@ -142,7 +152,7 @@ function headersOf(ws: Sheet, rows: XlValue[][], head: number, data: number, kin
     const tag = str(rows[data - 1]?.[c - 1]);
     const tm = /^\{([^{}]+)\}$/.exec(tag);
     if (!text && !tm) continue;
-    out.push({ c, text: text || tag, f: guessField(kind, tm ? tm[1] : text) ?? (tm ? null : guessField(kind, text)) });
+    out.push({ c, text: text || tag, f: guessField(kind, tm ? tm[1] : text) ?? (tm ? null : guessField(kind, text)) ?? ownGuess(own, tm ? tm[1] : text) });
   }
   // με δική του στήλη «Προέλευση», ο «Βαθμός» είναι μόνο ο βαθμός (αλλιώς ΕΠΟΠ ΛΧΙΑΣ, με την προέλευση μπροστά)
   if (out.some((h) => h.f === 'origin'))
@@ -194,6 +204,7 @@ export async function inspectTemplate(
   kind: RepKind,
   sheet?: string,
   head?: number,
+  own: OwnColDef[] = [],
 ): Promise<TplInspect> {
   const wb = await Workbook.open(buf);
   const sheets = wb.sheetNames();
@@ -217,7 +228,7 @@ export async function inspectTemplate(
   const found = head ? { head, guessed: false } : findHead(rows, kind);
   found.head = headTop(ws, found.head);
   const data0 = dataRowOf(ws, found.head);
-  const headers = headersOf(ws, rows, found.head, data0, kind);
+  const headers = headersOf(ws, rows, found.head, data0, kind, own);
   const data = dataRowOf(
     ws,
     found.head,
@@ -230,7 +241,7 @@ export async function inspectTemplate(
     data,
     headers,
     tags: tagsOf(rows, data),
-    unknown: unknownTags(rows, data),
+    unknown: unknownTags(rows, data), sigNames: sigNamesOf(rows),
     prepared: preparedRows(
       ws,
       data,
@@ -296,8 +307,8 @@ export interface PvOpts {
 export async function fillReport(
   tpl: Buffer | Uint8Array,
   s: AppState,
-  r: Report,
-  ids: (number | string)[],
+  r0: Report,
+  ids0: (number | string)[],
   d: ISODate,
   o: FillOpts = {},
   pv?: PvOpts,
@@ -312,13 +323,13 @@ export async function fillReport(
 }> {
   // «Σταθερό μέγεθος γραμμάτων» (Michael, 4/11): οι στήλες μένουν όσο είναι στο πρότυπο και ό,τι δεν χωρά αναδιπλώνεται (ψηλώνει η γραμμή),
   // χωρίς να μικραίνει· αν φάρδαιναν οι στήλες, ο πίνακας θα ξέφευγε από τη σελίδα και η εκτύπωση θα μίκραινε όλα τα γράμματα
+  const clock = o.clock || { today: todayISO(), now: nowMin() };
+  const { r, ids = ids0, warnings } = withAna(s, r0, d, clock);
   const wb = await Workbook.open(tpl);
   wb.widen = !r.fixed && !r.fixsz;
   wb.keepSize = !!r.fixsz;
-  const warnings: string[] = [];
   await unitWords(wb, s);
   // πίνακες τιμών: υπολογίζονται μία φορά και γράφονται σε κάθε φύλλο, κάτω από τους πίνακες
-  const clock = o.clock || { today: todayISO(), now: nowMin() };
   const vo = valsUsed(r.vals).length
     ? evalTables(s, d, atOf(s, r.at, d, clock.today, clock.now), r.vals, clock.today)
     : [];
@@ -336,27 +347,7 @@ export async function fillReport(
   const extra = moreRows(s, r, d).map((x) => x.slice(0, MAX_ROWS));
   const split = !!r.split && r.split !== 'none' && splitOk(r.kind) && !(vo.length && !r.cols.length);
   let groups = groupsOf(s, r.kind, rows, r.split);
-  if (split) {
-    // ένας θάλαμος που έχει μόνο π.χ. καταστάσεις στον 2ο πίνακα παίρνει κι αυτός φύλλο
-    const keys = new Set(groups.map((g) => g.key));
-    let added = false;
-    more.forEach((t, i) => {
-      if (splitOk(t.kind))
-        for (const x of extra[i]) {
-          const g = groupOf(s, x, r.split!);
-          if (!keys.has(g.key)) {
-            keys.add(g.key);
-            groups.push({ ...g, rows: [] });
-            added = true;
-          }
-        }
-    });
-    if (added) groups.sort(byGroup);
-    groups = [
-      ...groups,
-      ...(o.stale || []).filter((x) => !groups.some((g) => g.key === x.key)).map((x) => ({ ...x, rows: [] })),
-    ];
-  }
+  if (split) groups = withMoreGroups(s, r, groups, extra, o.stale);
   if (!groups.length) groups = [{ key: '', label: '', short: '', rows: [] }];
   // οι πίνακες ενός φύλλου: ο πρώτος με τα άτομα της ομάδας, οι άλλοι με όσους από αυτούς είναι στην ομάδα (τα στελέχη όλα)
   // (πίνακας χωρίς στήλες σε έντυπο με πίνακες τιμών = έντυπο χωρίς άτομα: καμία γραμμή)
@@ -381,10 +372,10 @@ export async function fillReport(
     ].map((t) => (vo.length && !t.cols.length ? { ...t, rows: [] } : t));
   const names: string[] = [];
   const layout: LayoutSheet[] = [];
-  const cut = (t: Tab[]): Tab[] => (pv ? t.map((x) => ({ ...x, rows: cutSample(x.rows, pv.sample) })) : t);
+  const cut = (t: Tab[]): Tab[] => (pv ? t.map((x) => ({ ...x, rows: hkCut(x.rows, x.cols, pv.sample) })) : t);
   const t0 = pv ? tabs(split ? groups[0] : null) : null;
   const counts = t0
-    ? t0.map((x) => ({ shown: cutSample(x.rows, pv!.sample).length, total: x.rows.length }))
+    ? t0.map((x) => ({ shown: hkCut(x.rows, x.cols, pv!.sample).length, total: x.rows.length }))
     : undefined;
   const fill = (sh: string, t: Tab[], label: string) =>
     fillSheet(wb, sh, s, r, cut(t), d, label, warnings, vo, mv, o.headId);
@@ -393,18 +384,7 @@ export async function fillReport(
     names.push(sheet);
   } else {
     // πρώτα τα αντίγραφα (από το άδειο πρότυπο), μετά συμπλήρωση· το πρώτο φύλλο του προτύπου παίρνει την πρώτη ομάδα
-    const want = groups.map(
-      (g) =>
-        (o.prefix ? o.prefix.slice(0, Math.max(1, 30 - g.short.length)).trim() + ' ' + g.short : g.label) || 'ΦΥΛΛΟ',
-    );
-    const used = new Set(wb.sheetNames().filter((x) => x !== sheet));
-    const uniq = want.map((w) => {
-      let x = sheetSafe(w),
-        i = 2;
-      while (used.has(x)) x = sheetSafe(w.slice(0, 27) + ' ' + i++);
-      used.add(x);
-      return x;
-    });
+    const uniq = uniqueSheets(groups, o.prefix, new Set(wb.sheetNames().filter((x) => x !== sheet)));
     for (let i = 1; i < groups.length; i++) await wb.cloneSheet(sheet, uniq[i]);
     const first = wb.renameSheet(sheet, uniq[0]);
     for (let i = 0; i < groups.length; i++) {
@@ -416,7 +396,7 @@ export async function fillReport(
   const name = repFileName(r, d, s.settings);
   return {
     name,
-    data: await wb.save({ lowerOrd: true }),
+    data: await saveClean(wb, names, r, s, warnings),
     warnings: [...new Set(warnings)],
     sheets: names,
     groups: split ? groups.map(({ key, label, short }) => ({ key, label, short })) : [],
@@ -450,7 +430,7 @@ async function fillSheet(
   const ws = await wb.sheet(sheet);
   const tagScan = await wb.values(sheet, TAG_ROWS, SCAN_COLS);
   const scan = tagScan.slice(0, SCAN_ROWS);
-  const colsOf = tabs.map((t) => t.cols.filter((c) => c.c >= 1 && fieldOf(t.kind, c.f)));
+  const colsOf = tabs.map((t) => t.cols.filter((c) => c.c >= 1 && baseFieldOf(t.kind, c.f)));
   // θέσεις πινάκων (Φάση 3, Report.bands): ο καθένας με το id του (ο 1ος 'main') και οι πίνακες τιμών με το δικό τους. Χωρίς bands (ή με την
   // προεπιλεγμένη διάταξη) όλα γίνονται όπως πριν: οι πίνακες ατόμων ο ένας κάτω από τον άλλον, οι πίνακες τιμών στο τέλος
   const rmore = r.more || [];
@@ -560,13 +540,9 @@ async function fillSheet(
   };
   const seenTags = new Set<string>(),
     unknown = new Set<string>();
-  // {ΗΜΕΡΟΜΗΝΙΑ ΠΙΝΑΚΑ} (του 1ου πίνακα) ή {ΗΜΕΡΟΜΗΝΙΑ ΠΙΝΑΚΑ 2}: η μέρα του πίνακα, όπως 26 ΟΚΤ 26
-  const tday = (x: string) =>
-    x.replace(/\{\s*ΗΜΕΡΟΜΗΝΙΑ\s+ΠΙΝΑΚΑ(?:\s+(\d+))?\s*\}/gi, (_m, n?: string) =>
-      hkDate(tabs[Math.max(0, Math.min(tabs.length, Number(n || 1)) - 1)]?.day || d),
-    );
   for (const t0 of tags) {
-    const t = { ...t0, text: tday(t0.text) };
+    // {ΗΜΕΡΟΜΗΝΙΑ ΠΙΝΑΚΑ N} and the value words ({date}…), each for the day of its table (reportWords.ts)
+    const t = { ...t0, text: wordsFor(t0.text, s, d, rmore, tabs) };
     if (t.text !== t0.text) {
       ws.set(t.ref, t.text);
       if (!/\{[^{}]+\}/.test(t.text)) continue;
@@ -785,7 +761,7 @@ async function fillSheet(
           // «Κενός πίνακας»: κελί με {ΕΤΙΚΕΤΑ}· όλα τα άλλα κελιά όπως πριν
           const raw0 =
             j < t.rows.length && t.kind === 'blank' && c.f !== 'aa' ? c.o?.vals?.[blankIdx(t.rows[j], j)] : undefined;
-          const raw = raw0 && tday(raw0);
+          const raw = raw0 && wordsFor(raw0, s, d, rmore, tabs);
           if (raw && raw.includes('{')) {
             const b = blankFill(raw, bx, badB);
             ws.set(ref, b.v);
@@ -805,7 +781,7 @@ async function fillSheet(
               toSerial(dm[3] + '-' + dm[2] + '-' + dm[1], wb.date1904),
               await wb.dateStyle(ws.style(ref)),
             );
-          else ws.set(ref, v);
+          else await hkPut(wb, ws, ref, v, c, cols, D, j);
         }
       }
     }
@@ -1077,6 +1053,7 @@ export async function buildTemplate(
   o: BuildOpts,
   kind: RepKind,
   look: XlLook = XL_LOOK,
+  fieldOf: typeof baseFieldOf = baseFieldOf, // L3.8: `ownFieldOf` gives an own field its width by kind
 ): Promise<BuiltOut & { data: Buffer }> {
   const sheet = 'ΚΑΤΑΣΤΑΣΗ';
   const wb = await Workbook.blank(sheet);
@@ -1133,11 +1110,8 @@ export async function buildTemplate(
     t.cols.map((c) => {
       const f = fieldOf(t.kind, c.f);
       const h = (c.h || f?.head || '').trim() || ' ';
-      return (
-        Math.round(
-          Math.max(4, Math.max(f?.w || 12, Math.min(40, h.length * 1.1 + 2)) * WMUL[c.w || 'auto'] * (sz / 11)) * 10,
-        ) / 10
-      );
+      const w = Math.max(f?.w || 12, Math.min(40, h.length * 1.1 + 2)) * WMUL[c.w || 'auto'] * (sz / 11);
+      return Math.round(Math.max(4, w) * 10) / 10;
     });
   const W = o.land ? 140 : 96;
   // «Κενός πίνακας» χωρίς δικό του πλάτος (Michael, 30/10: «δεν πιάνει το πλάτος του εντύπου»): πιάνει όλο το πλάτος της σελίδας όπως οι άλλοι πίνακες, οι στήλες
@@ -1326,7 +1300,8 @@ export async function buildTemplate(
       }
       next++;
     }
-    const head = next;
+    const hb = tabs.some((t) => t.cols.some((c) => c.band)) ? 1 : 0; // PC.6d: a row of bands above the headings
+    const head = next + hb;
     data = head + 1;
     for (const t of tabs) {
       const at = placeOf(t);
@@ -1345,6 +1320,13 @@ export async function buildTemplate(
         if (b > a) {
           ws.addMerge(L(a) + head + ':' + L(b) + head);
           ws.addMerge(L(a) + data + ':' + L(b) + data);
+        }
+        if (hb && c.band) {
+          for (let x = a; x <= b; x++) ws.setStyle(L(x) + (head - 1), st.head);
+          let k = i; // the same band text next to each other is ONE merged cell
+          while (t.cols[k + 1]?.band === c.band) k++;
+          if (t.cols[i - 1]?.band !== c.band) ws.set(L(a) + (head - 1), c.band);
+          if (t.cols[i - 1]?.band !== c.band && at[k][1] > a) ws.addMerge(L(a) + (head - 1) + ':' + L(at[k][1]) + (head - 1));
         }
         if (!grid) widths[a] = Math.max(widths[a] || 0, nat[i]);
         // «Κενό»: τα κελιά της στήλης (όσα έγραψες, μέχρι τις γραμμές του πίνακα) πάνε στην αναφορά της στήλης· τα κενά στο τέλος φεύγουν
@@ -1376,40 +1358,12 @@ export async function buildTemplate(
   });
   if (grid) for (let c = 1; c <= N; c++) widths[c] = Math.round((W / GRID) * 10) / 10;
   ws.setColWidths(widths);
-  if (o.sig === 'list') {
-    // μία γραμμή για όλες: γεμίζει όταν βγαίνει, με τις υπογραφές του εντύπου ή των Ρυθμίσεων
-    const sr = data + 2;
-    ws.set('A' + sr, SIG_TAG).setStyle('A' + sr, st.sig);
-    if (n > 1) {
-      for (let c = 2; c <= n; c++) ws.setStyle(L(c) + sr, st.sig);
-      ws.addMerge('A' + sr + ':' + L(n) + sr);
-    }
-  } else if (o.sig !== 'none') {
-    const sr = data + 2;
-    const half = Math.max(1, Math.floor(n / 2));
-    const left = n > 1 ? 'A' + sr + ':' + L(half) + sr : null;
-    ws.set('A' + sr, 'Ο ΛΟΧΙΑΣ').setStyle('A' + sr, st.sig);
-    ws.set('A' + (sr + 3), '{ΛΟΧΙΑΣ}').setStyle('A' + (sr + 3), st.sigName);
-    if (left && half > 1) {
-      ws.addMerge(left);
-      ws.addMerge('A' + (sr + 3) + ':' + L(half) + (sr + 3));
-    }
-    if (o.sig === 'both') {
-      const c1 = n > 1 ? half + 1 : 1,
-        rr = n > 1 ? sr : sr + 5;
-      ws.set(L(c1) + rr, 'Ο ΔΙΟΙΚΗΤΗΣ').setStyle(L(c1) + rr, st.sig);
-      ws.set(L(c1) + (rr + 3), '{ΔΙΟΙΚΗΤΗΣ}').setStyle(L(c1) + (rr + 3), st.sigName);
-      if (n > c1) {
-        ws.addMerge(L(c1) + rr + ':' + L(n) + rr);
-        ws.addMerge(L(c1) + (rr + 3) + ':' + L(n) + (rr + 3));
-      }
-    }
-  }
+  writeSignatures(ws, st, o.sig, n, data);
   ws.setPrintFit(!!o.land);
   ws.setFooter('ΣΕΛΙΔΑ &P ΑΠΟ &N');
   const main = placed.find((x) => !x.id)!;
   const more = placed.filter((x) => x.id);
-  if (!more.length && !nop && !besideMain) wb.setPrintTitles(sheet, main.head, main.head);
+  if (!more.length && !nop && !besideMain) wb.setPrintTitles(sheet, main.head - (tables[0]?.cols.some((c) => c.band) ? 1 : 0), main.head);
   // οι ετικέτες μένουν μέσα στο αρχείο: αν το ανοίξεις στο Excel και το αλλάξεις, η εφαρμογή τις ξαναβρίσκει
   return {
     data: await wb.save({ lowerOrd: true }),

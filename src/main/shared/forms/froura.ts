@@ -10,6 +10,7 @@
 //   4.9a). `fillFroura` is longer than 80 lines and stays one function in this PR.
 // Covering test: test/exports.test.ts, test/shifts.test.ts, test/own-phases.test.ts, test/service-edit.test.ts and the
 //   golden hashes of `npm run bench:golden`.
+import { noReprimands } from '../../../core/people/reprimand';
 import { dm, type ISODate } from '../../../shared/dates';
 import { norm } from '../../../shared/text';
 import { backBy } from '../../../shared/hours';
@@ -50,7 +51,7 @@ import { frouraName } from '../../../shared/fileNames';
 
 /** The penalties (status PUN, not pending) that cover day `d`: the "ΤΙΜΩΡΗΜΕΝΟΙ" of the ΦΡΟΥΡΑ. */
 export function punishedOn(s: AppState, d: ISODate): Status[] {
-  return s.statuses.filter((x) => x.type === 'PUN' && !x.pending && coversDay(x, d));
+  return noReprimands(s.statuses, s.settings.lists).filter((x) => x.type === 'PUN' && !x.pending && coversDay(x, d));
 }
 
 /**
@@ -181,7 +182,7 @@ export async function fillFroura(
     const ob = x && blocks.find((b) => b.id === x.block);
     warnings.push(
       ob?.hidden
-        ? 'Η υπηρεσία ' + x!.label + (ob.gone ? ' έχει διαγραφεί' : ' είναι ανενεργή') + ' (Ρυθμίσεις › Υπηρεσίες) και δεν γράφτηκε'
+        ? 'Η υπηρεσία ' + x!.label + (ob.gone ? ' έχει διαγραφεί' : ' είναι ανενεργή') + ' (Υπηρεσίες › Ρύθμιση) και δεν γράφτηκε'
         : 'Η θέση ' + (x?.label || k) + ' δεν ανήκει στη ΦΡΟΥΡΑ ' + phaseName(s.settings, phase) + ' και δεν γράφτηκε',
     );
   }

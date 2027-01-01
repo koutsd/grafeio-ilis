@@ -5,6 +5,7 @@
 // Owner layer: renderer/pages/settings. Why: moved verbatim from screens/sources.ts (Phase 6) so the plans are
 //   testable without a render.
 // Covering test: test/settings-sources-view.test.ts, test/sources.test.ts.
+import { fnShown } from '../../../shared/lib/functions';
 import type { Command } from '../../../../shared/commands';
 import type { ISODate } from '../../../../shared/dates';
 import { shortName, type AppState } from '../../../../shared/domain';
@@ -24,7 +25,9 @@ import {
   type SheetPerson,
   type SourceBinding,
 } from '../../../../shared/sources';
+import { mergeDutyPlans, otherMonthSheets, readSheetsText } from '../../../../core/excel-in/dutyMonths';
 import { hkRowLabel } from '../../../../shared/unit';
+import { hkCadreRows } from '../../../../core/people/hkRows';
 
 /** The part of the sheet people every plan has and the dialog reads. */
 export interface SheetPeople {
@@ -41,6 +44,12 @@ export interface SheetRes {
   tiles: [number, string][];
   lists: { title: string; items: string[] }[];
   notes: string[];
+  /** Unknown cadre ranks that wait for an answer (only for `cadres`, P-013): the rank and who has it. */
+  askRanks?: { rank: string; who: string[] }[];
+  /** The ΗΚΑΙ rows a cadre member can go to (only for `cadres`, with `askRanks`). */
+  rowChoices?: string[];
+  /** Why the button stays closed (an unknown rank has no row yet). */
+  blocked?: string;
   /** Cadre absences removed from the Excel (only for `cadreAbs`). */
   removed?: string[];
   /** The duty-check plan (only for `duties`). */
@@ -66,6 +75,10 @@ export interface PlanEnv {
   meta: { keys: string[]; base: Record<string, string> };
   /** Whether cadre absences removed from the Excel are removed from the app too. */
   del: boolean;
+  /** The ΗΚΑΙ row the user chose for each unknown cadre rank (rank → row). */
+  rankRows?: Record<string, string>;
+  /** Duty check: every sheet of the file; the other month sheets are read with the saved one (PR 2.20b). */
+  sheets?: RawSheet[];
 }
 
 const EMPTY_SP: SheetPeople = { unmatched: [], dup: 0 };
@@ -125,20 +138,40 @@ function capsPlan(sheet: RawSheet, e: PlanEnv): SheetRes {
   };
 }
 
+/** The unknown ranks of the new members with who has each one (P-013). */
+function askedRanks(adds: { who: string; ask?: string }[]): { rank: string; who: string[] }[] {
+  const by = new Map<string, string[]>();
+  for (const a of adds) if (a.ask) by.set(a.ask, [...(by.get(a.ask) || []), a.who]);
+  return [...by].map(([rank, who]) => ({ rank, who }));
+}
+
 /** Cadre members: new ones, changed ones and the skipped rows. */
 function cadresPlan(sheet: RawSheet, e: PlanEnv): SheetRes {
   const p = planCadres(sheet, e.b, e.state, e.meta);
+  const lists = e.state.settings.lists;
+  const chosen = e.rankRows || {};
+  const asked = askedRanks(p.adds);
+  const answered = asked.filter((x) => chosen[x.rank]);
   const cmd: Command = {
     t: 'importCadres',
-    adds: p.adds.map((a) => a.cadre),
+    // P-013: a member whose rank the app does not know goes to the row the user chose for it
+    adds: p.adds.map((a) => (a.ask && chosen[a.ask] ? { ...a.cadre, hk: chosen[a.ask] } : a.cadre)),
     updates: p.updates.map((u) => ({ id: u.id, patch: u.patch })),
     source: e.bookName,
+    ...(answered.length ? { rankRows: Object.fromEntries(answered.map((x) => [x.rank, chosen[x.rank]])) } : {}),
   };
+  const open = asked.filter((x) => !chosen[x.rank]);
+  const hkai = fnShown(e.state.settings, 'hkai');
   const n = p.adds.length + p.updates.length;
   return {
     sp: EMPTY_SP,
     n,
     cmd,
+    // with the ΗΚΑΙ closed there is no question: a new rank goes to the row the app guesses, as before the question
+    ...(asked.length && hkai ? { askRanks: asked, rowChoices: hkCadreRows(lists) } : {}),
+    ...(open.length && hkai
+      ? { blocked: 'Διάλεξε γραμμή ΗΚΑΙ για ' + open.map((x) => '«' + x.rank + '»').join(', ') }
+      : {}),
     tiles: [
       [n, 'Αλλαγές'],
       [p.adds.length, 'Νέα στελέχη'],
@@ -222,8 +255,22 @@ function cadreAbsPlan(sheet: RawSheet, e: PlanEnv): SheetRes {
 
 /** The duty check: days that pass, days written back to the Excel, and the notes about rows and bare letters. */
 function dutiesPlan(sheet: RawSheet, e: PlanEnv): SheetRes {
-  const p = planDuties(sheet, e.b, e.state, e.month, e.today, e.choices, e.synced);
-  const cmd: Command = { t: 'importDuties', ...dutiesCmd(p), source: e.bookName };
+  const p0 = planDuties(sheet, e.b, e.state, e.month, e.today, e.choices, e.synced);
+  // PR 2.20b: the other month sheets of the file, each with ITS month and the same columns; the others are not asked
+  // about unknown names (the choices are rows of the saved sheet)
+  const more = otherMonthSheets(e.sheets || [], e.b, e.today, e.month);
+  const others = more.use.map((m) => ({
+    name: m.sheet.name,
+    plan: planDuties(m.sheet, m.b, e.state, m.month, e.today, {}, e.synced),
+  }));
+  const p = mergeDutyPlans(p0, others);
+  const read = [sheet.name, ...others.map((x) => x.name)];
+  const cmd: Command = {
+    t: 'importDuties',
+    ...dutiesCmd(p),
+    source: e.bookName,
+    ...(others.length || more.skipped.length ? { sheets: read, skipped: more.skipped } : {}),
+  };
   const pm = seatMap(e.state);
   const notes = [
     p.noRow.length
@@ -231,6 +278,7 @@ function dutiesPlan(sheet: RawSheet, e: PlanEnv): SheetRes {
         p.noRow.map((id) => (pm.get(id) ? shortName(pm.get(id)!) : '?')).join(', ') +
         '.'
       : '',
+    readSheetsText(read, more.skipped, p.changes),
     p.days.some((d) => d.adds.some((a) => !a.k))
       ? 'Το σκέτο γράμμα (Θ, Μ, Σ…), ή θέση που έχει ήδη άλλος στην εφαρμογή, περνά ως υπηρεσία χωρίς θέση: μετρά στα σύνολα, στην ανάπαυση και στις αργίες, όχι στον κανόνα του ίδιου νούμερου.'
       : '',

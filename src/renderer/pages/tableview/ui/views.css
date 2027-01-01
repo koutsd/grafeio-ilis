@@ -1,0 +1,15 @@
+/* Saved views: the changed row under the title, the windows and the line about a column that is gone.
+ * Owner layer: renderer/pages/tableview. Imported by pages/pages.css into layer(pages), after headmenu.css. */
+.tv__changed {
+  align-items: center;
+}
+.tv__err {
+  margin: 4px 0 0;
+  color: var(--bad);
+  font-size: 13px;
+}
+.tv__gone {
+  margin: 0 0 4px;
+  color: var(--warn);
+  font-size: 13px;
+}

@@ -132,8 +132,18 @@ describe('the host table', () => {
     writeGroup: true,
     dutyCheck: true,
     mirrorState: true,
+    applyChanges: true,
+    orderTry: true,
+    ordersDone: true,
+    journalPeek: true,
     officeRows: true,
+    orgClashes: true,
+    orgPool: true,
+    makeFacts: true,
+    staleFacts: true,
     mergedState: true,
+    tableRun: true,
+    tableWho: true,
   };
   it('has exactly the names of WorkerFns', () => {
     expectTypeOf<keyof typeof FNS>().toEqualTypeOf<keyof WorkerFns>();

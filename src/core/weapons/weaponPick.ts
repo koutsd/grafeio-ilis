@@ -14,6 +14,7 @@ import type { AppState } from '../model/state';
 import type { Person } from '../model/person';
 import type { WeaponMove } from '../model/records';
 import { postBy, postsOn } from '../duty/posts';
+import { looseNoWeapon } from '../duty/unarmed';
 import { posKey, rackKey, weaponKey } from './weaponKeys';
 import { isOut, type WeaponInfo } from './weaponInfo';
 
@@ -112,11 +113,12 @@ export function dutyPicks(s: Pick<AppState, 'guards' | 'dutyLog' | 'settings'>, 
   const g = s.guards?.[d] || {};
   for (const k in g) {
     const x = postBy(s as AppState, k);
-    if (x && g[k] != null) add(x.block, x.armed, g[k]);
+    if (x && g[k] != null && !(x.armed && looseNoWeapon(s as AppState, d, g[k], x))) add(x.block, x.armed, g[k]);
   }
   const posts = postsOn(s.settings, d);
   for (const e of s.dutyLog?.[d] || []) {
-    const x = posts.find((y) => y.kind === e.kind);
+    // a duty from the unit above never matches a block of this office by kind (L4.5)
+    const x = e.x ? undefined : posts.find((y) => y.kind === e.kind);
     if (x) add(x.block, x.armed, e.pid);
   }
   return [...by.values()].sort((a, b) => Number(b.armed) - Number(a.armed));

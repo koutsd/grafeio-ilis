@@ -5,11 +5,14 @@
 // Owner layer: renderer/pages/vehicles. Why: ported from main (screens/vehicles.ts VehiclesScreen, #383, Michael 24/11).
 // Covering test: test/oximata-redesign.test.ts.
 import { cx } from '../../../shared/lib/cx';
-import { Button, Icon } from '../../../shared/ui';
+import { Button, Icon, useColsReset } from '../../../shared/ui';
 import { HelpPop, MenuBtn, type MenuItem } from '../../../widgets/registry-kit';
 import { HK } from '../../../../shared/unit';
 import type { VehiclesModel } from '../model/useVehicles';
 import type { VehicleFilter } from '../model/view';
+import { useStore } from '../../../shared/model';
+import { fnShown } from '../../../shared/lib/functions';
+import { VEHICLE_COLS } from './VehicleLine';
 
 /** The explanation behind the «?». */
 function Help() {
@@ -23,10 +26,12 @@ function Help() {
         Η λωρίδα πάνω δείχνει πόσα είναι διαθέσιμα, σε ακινησία, προς επισκευή ή κοντά σε συντήρηση· πατώντας ένα κουτί
         φιλτράρεις τον πίνακα. Κατηγορίες, τύποι και παρελκόμενα αλλάζουν από Ρυθμίσεις › Μητρώο οπλισμού και υλικού.
       </p>
-      <p>
-        Η ενότητα «Κατάσταση οχημάτων» της {HK()} μπορεί να γεμίζει από εδώ (Ρυθμίσεις {HK()} › Ενότητες › «Από το
-        μητρώο οχημάτων»): το έντυπο μένει ίδιο.
-      </p>
+      {fnShown(useStore().state.settings, 'hkai') && (
+        <p>
+          Η ενότητα «Κατάσταση οχημάτων» της {HK()} μπορεί να γεμίζει από εδώ ({HK()} › Στήσιμο › Πίσω σελίδα › «Από το
+          μητρώο οχημάτων»): το έντυπο μένει ίδιο.
+        </p>
+      )}
     </HelpPop>
   );
 }
@@ -43,6 +48,7 @@ const summary = (m: VehiclesModel): string =>
 /** The one-line head. */
 export function VehicleTop({ m }: { m: VehiclesModel }) {
   const { xl, exportXl } = m;
+  const [widths] = useColsReset(VEHICLE_COLS).rows;
   const printItems: MenuItem[] = [
     {
       label: 'Εκτύπωση (προεπισκόπηση)',
@@ -65,6 +71,12 @@ export function VehicleTop({ m }: { m: VehiclesModel }) {
       tip: 'Ρυθμίσεις › Μητρώο οπλισμού και υλικού',
     },
     { label: 'Καθάρισε αναζήτηση και φίλτρα', fn: m.clear },
+    {
+      label: widths.label,
+      fn: widths.onClick,
+      disabled: widths.disabled,
+      tip: widths.disabled ? widths.why : widths.tip,
+    },
   ];
   return (
     <div className="op__top">
@@ -107,16 +119,13 @@ function Tile(p: { m: VehiclesModel; f: VehicleFilter; label: string; n: number;
   );
 }
 
-/** The strip of counts. */
+/** The strip of counts: what needs a service first (PR 2.34). */
 export function VehicleKpis({ m }: { m: VehiclesModel }) {
   const { kpis: k, cfg } = m;
   const warn = cfg.warnDays;
   return (
     // biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with an ARIA role as in the other filter rows
     <div className="op__kpis" role="group" aria-label="Μετρήσεις">
-      <Tile m={m} f="" label="Σύνολο" n={k.total} tip="Όλα τα οχήματα του μητρώου" />
-      <Tile m={m} f="avail" label="Διαθέσιμα" n={k.avail} tone="ok" tip="Λειτουργικά, όχι σε ακινησία ή επισκευή" />
-      <Tile m={m} f="immobile" label="Σε ακινησία" n={k.immobile} tone="bad" />
       <Tile m={m} f="repair" label="Προς επισκευή" n={k.repair} tone="bad" />
       <Tile
         m={m}
@@ -126,6 +135,9 @@ export function VehicleKpis({ m }: { m: VehiclesModel }) {
         tone="warn"
         tip={'Επόμενη συντήρηση σε ' + warn + ' μέρες ή στα χιλιόμετρα, και όσα έχουν περάσει το όριο'}
       />
+      <Tile m={m} f="avail" label="Διαθέσιμα" n={k.avail} tone="ok" tip="Λειτουργικά, όχι σε ακινησία ή επισκευή" />
+      <Tile m={m} f="immobile" label="Σε ακινησία" n={k.immobile} tone="bad" />
+      <Tile m={m} f="" label="Σύνολο" n={k.total} tip="Όλα τα οχήματα του μητρώου" />
     </div>
   );
 }

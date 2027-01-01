@@ -6,7 +6,7 @@
 //   sections that return their rows in the order the one literal had them.
 // Covering test: test/unit.test.ts.
 import { hkOn, fullName, type AppState } from '../../../../shared/domain';
-import { seatMap, postsOn, type Hkai } from '../../../../shared/rules';
+import { seatMap, postsOn, hkaiCounts, type Hkai } from '../../../../shared/rules';
 import { absKeysOf, hkColShortOf, hkRowsOf, kolKeysOf, rankTxt } from '../../../../shared/ranks';
 import { formText, hkHeadOf, hkRowLabel } from '../../../../shared/unit';
 import { hkDate, type ISODate } from '../../../../shared/dates';
@@ -15,14 +15,20 @@ import {
   hkaiDiaLines,
   hkaiEgrLines,
   hkaiLeaveLines,
-  hkaiPunLines,
   hkaiReqLines,
   linesText,
   type Line,
 } from '../../../../shared/hkaiText';
-import { hkOffText } from '../../../../shared/cadre';
+import { hkPunLines } from '../../../../core/hkai/hkaiCadreChanges';
+import { hkOffLine } from '../../../../core/cadre/hkOff';
+import { hkOwnLines } from '../../../../core/hkai/hkOwnParts';
 import { hkaiVeh } from '../../../../core/assets/vehicles';
+import { dutyNcos } from '../../../../core/cadre/dutyNcos';
 import { E, type Cell, type SheetModel } from './model';
+import { withGuestRows } from '../../../../core/hkai/hkGuestRows';
+import { baseRow, withMovedRows } from '../../../../core/hkai/hkMovedRows';
+import { apartViews } from '../../../../core/hkai/hkApart';
+import { type PoolOffice, withBelowNames } from '../../../../core/org';
 import { sigRows } from './sigRows';
 
 /** The counts block of ΗΚΑΙ front: one line per rank row, then the three totals (ΑΞΚΩΝ, ΟΠΛΙΤΩΝ, ΓΕΝΙΚΟ). */
@@ -51,35 +57,43 @@ function hkaiFrontCounts(s: AppState, h: Hkai, rows: (Cell | null)[][]) {
       E(c.ab || '', st),
     ];
   };
+  // PD.2c1: with a guest ΕΣΣΟ in, the screen shows the same rows and numbers as the paper
+  const guests = withGuestRows(hkRowsOf(s.settings.lists), h);
+  // PR 3: a rank that «Μετρά ως» the other group has its rows there, as on the paper
+  const { R, rank } = withMovedRows(guests.R, guests.rank, h.moved);
   const sum = (list: string[]) => {
     const c: Record<string, number> = {};
     let n = 0,
       att = 0;
     for (const r of list) {
-      const x = h.rank[r];
+      const x = rank[r];
       n += x.n;
       att += x.attached;
       for (const k in x.c) c[k] = (c[k] || 0) + x.c[k];
     }
     return { n, att, c };
   };
-  const R = hkRowsOf(s.settings.lists);
-  rows.push(
-    ...R.off.map((r) => line(hkRowLabel(r, s.settings), h.rank[r].n, h.rank[r].attached, h.rank[r].c, false, pv[r])),
-  );
+  const rowLine = (r: string) =>
+    line(hkRowLabel(baseRow(r), s.settings), rank[r].n, rank[r].attached, rank[r].c, false, pv[r]);
+  rows.push(...R.off.map(rowLine));
   let x = sum(R.off);
   rows.push(line('ΣΥΝΟΛΟ ΑΞΚΩΝ', x.n, x.att, x.c, true, pvOf(R.off)));
-  rows.push(
-    ...R.nco.map((r) => line(hkRowLabel(r, s.settings), h.rank[r].n, h.rank[r].attached, h.rank[r].c, false, pv[r])),
-  );
+  rows.push(...R.nco.map(rowLine));
   x = sum(R.nco);
   rows.push(line('ΣΥΝΟΛΟ ΟΠΛΙΤΩΝ', x.n, x.att, x.c, true, pvOf(R.nco)));
-  x = sum([...R.off, ...R.nco]);
-  rows.push(line('ΓΕΝΙΚΟ ΣΥΝΟΛΟ', x.n, x.att, x.c, true, pvOf([...R.off, ...R.nco])));
+  // civilians (own rows of the group `civ`): after «ΣΥΝΟΛΟ ΟΠΛΙΤΩΝ», inside only «ΓΕΝΙΚΟ ΣΥΝΟΛΟ»
+  rows.push(...R.civ.map(rowLine));
+  const all = [...R.off, ...R.nco, ...R.civ];
+  x = sum(all);
+  rows.push(line('ΓΕΝΙΚΟ ΣΥΝΟΛΟ', x.n, x.att, x.c, true, pvOf(all)));
 }
 
 // ΗΚΑΙ μπροστινό (δείγμα 15)
-export function hkaiFront(s: AppState, date: ISODate, h: Hkai): SheetModel {
+export function hkaiFront(s0: AppState, date: ISODate, h0: Hkai): SheetModel {
+  // PD.2c2: with «Χωριστή ΗΚΑΛ για την ΕΣΣΟ» the screen shows the UNIT paper (sheet 1 of the file)
+  const apart = apartViews(s0, date);
+  const s = apart ? apart.unit : s0;
+  const h = apart ? hkaiCounts(s, date) : h0;
   // the columns of the ΗΚΑΙ: the base ones, then the user's own at the end of their group (Michael 17/11)
   const lists = s.settings.lists,
     KK = kolKeysOf(lists),
@@ -203,16 +217,18 @@ function hkaiBackOrgans({ s, date, L, name, og, tx, egr, dia, leaves, puns, reqs
   return [
     [E('Όργανα υπηρεσίας', 'bold', 6), E('Αποφάσεις Διοικητή', 'ttl', 8)],
     [E('Αξιωματικοί:', '', 6), ...L(1, 'ΕΓΓΡΑΦΕΣ', egr)],
-    [E(hkOffText(s, date), 'w', 6), ...L(2, 'ΔΙΑΓΡΑΦΕΣ', dia)],
+    [E(hkOffLine(s, date), 'w', 6), ...L(2, 'ΔΙΑΓΡΑΦΕΣ', dia)],
     [E('Υπαξιωματικοί:', '', 6), ...L(3, 'ΑΔΕΙΕΣ', leaves)],
     [E(og.ly ? 'Λ/Υ: ' + name(og.ly) : '', 'w', 6), ...L(4, 'ΠΟΙΝΕΣ', puns)],
     [E(og.dy ? 'Δ/Υ: ' + name(og.dy) : '', 'w', 6), ...L(5, 'ΑΙΤΗΣΕΙΣ', reqs)],
-    [E('', '', 6), ...L(6, 'ΛΟΙΠΑ', tx.loi || '')],
+    [E(dutyNcos(s, date), 'w', 6), ...L(6, 'ΛΟΙΠΑ', [tx.loi, ...hkOwnLines(s, date)].filter(Boolean).join('\n'))],
   ];
 }
 
 // ΗΚΑΙ πίσω: ίδιοι κανόνες με την εξαγωγή (main/exports.ts)
-export function hkaiBack(s: AppState, date: ISODate): SheetModel {
+export function hkaiBack(s00: AppState, date: ISODate, pools: readonly PoolOffice[] = []): SheetModel {
+  const s0 = withBelowNames(s00, pools, date); // L4.3b: a company soldier on Λ/Υ or Δ/Υ has his name, like the paper
+  const s = apartViews(s0, date)?.unit ?? s0; // PD.2c2: the unit paper, as the front
   const g = s.guards[date] || {};
   const pm = seatMap(s);
   const posts = postsOn(s.settings, date);
@@ -231,7 +247,7 @@ export function hkaiBack(s: AppState, date: ISODate): SheetModel {
   const egr = hkaiEgrLines(s, date),
     dia = hkaiDiaLines(s, date),
     leaves = hkaiLeaveLines(s, date),
-    puns = hkaiPunLines(s, date),
+    puns = hkPunLines(s, date),
     reqs = hkaiReqLines(s, date);
   // ενότητες που η Ίλη έκλεισε: κενές, όπως στο έντυπο
   const grd = hkOn(s.settings, 'grd'),

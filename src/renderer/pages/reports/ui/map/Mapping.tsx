@@ -23,6 +23,9 @@ import { RepSigs, SignerFields } from '../RepSigs';
 import { DayField, NoHead } from '../TableParts';
 import { ColMap } from './ColMap';
 import { MapCells } from './MapCells';
+import { OldSigBox } from './OldSigBox';
+import { oldSigRows } from '../../model/oldSig';
+import { valsTip } from '../../model/repShown';
 
 /** Props of `Mapping`. */
 export interface MappingProps {
@@ -196,7 +199,7 @@ function oneTable(k: MapCtx, m: RepTable) {
 }
 
 // a form with one table has no line «Πίνακες της σελίδας»: the two «+» buttons are here
-function addRow({ r, vals, setPicking, onAddVal }: MapCtx) {
+function addRow({ r, vals, setPicking, onAddVal, st }: MapCtx) {
   return (
     <div className="reprows__one">
       <div className="reprows__txt">
@@ -218,7 +221,7 @@ function addRow({ r, vals, setPicking, onAddVal }: MapCtx) {
           variant="outline"
           disabled={(vals || []).length >= MAX_VALS}
           why={'Ως ' + MAX_VALS + ' πίνακες με αριθμούς'}
-          data-tip="Γραμμές όπως «Παρόντες» ή «Ενεργές άδειες», με αριθμούς από την εφαρμογή."
+          data-tip={valsTip(st)}
           onClick={onAddVal}
         >
           + Πίνακας με αριθμούς
@@ -263,6 +266,7 @@ function sigsPart({ r, upd, insp, signers, setSigners, onLayout, st }: MapCtx) {
   return (
     <div className="stack repmap">
       <RepSigs r={r} upd={upd} upload={true} bare />
+      <OldSigBox rows={oldSigRows(insp, r, st, signers)} r={r} upd={upd} />
       {(keys.has('sgtName') || keys.has('cmdName')) && (
         <SignerFields signers={signers} setSigners={setSigners} both={keys.has('cmdName')} />
       )}

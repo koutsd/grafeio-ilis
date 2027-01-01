@@ -1,0 +1,52 @@
+/*
+ * A cadre service as a row (BEM block `cdset`, elements `row`, `sum`, `txt`, `sentence`, `change`).
+ *
+ * Purpose: the look of ui/sections/CadreService.tsx (UX v2 step 4 left-over, mockup 45): a line with the name, one sentence
+ *   and «Άλλαξε»; the form opens under it.
+ * Does NOT: style the form of the service (legacy.css `.cdset__svc`) or the shared Button.
+ * Owner layer: renderer/features/cadre-duty-set. Imported by pages/pages.css into layer(pages).
+ * Why: tokens only, no nesting, no !important, no colour literals.
+ * Covering test: test/contrast.test.ts, bench:styles.
+ */
+
+.cdset__row {
+  border-top: 1px solid var(--border);
+  padding: var(--gap-2) 0;
+}
+.cdset__sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-3);
+  cursor: pointer;
+  list-style: none;
+}
+.cdset__sum::-webkit-details-marker {
+  display: none;
+}
+.cdset__txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.cdset__sentence {
+  color: var(--muted-fg);
+  font-size: var(--t-xs);
+}
+.cdset__change {
+  flex: 0 0 auto;
+}
+
+/* PR 2.18 (P-030): the list of members of a group, with tick boxes */
+.cdset__members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--gap-1);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.cdset__members .check {
+  padding: var(--gap-1) var(--gap-2);
+}

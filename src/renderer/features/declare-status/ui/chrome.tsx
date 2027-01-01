@@ -9,8 +9,11 @@ import { TYPES } from '../../../../shared/domain';
 import { Badge, Button } from '../../../shared/ui';
 import { statusLbl } from '../../../../shared/ranks';
 import { rkFull } from '../../../entities/person';
+import { fnShown } from '../../../shared/lib/functions';
+import { openLong } from '../../../shared/lib/openSide';
 import type { Declare } from '../model/useDeclare';
 import { STEPS } from '../model/statusPicks';
+import { underDays } from './awayLines';
 import { declareWarning } from './warning';
 
 /** The pieces every step puts into its dialog. */
@@ -29,6 +32,8 @@ export interface StepChrome {
   sum: JSX.Element;
   /** The error text, or the written-out warning; null when there is none. */
   errNode: ReactNode;
+  /** G1 part 3: the lines of the leave check (step 3); null for a status that is not a leave. */
+  leave: ReactNode;
 }
 
 /** «Δήλωση κατάστασης», «Άλλαξε: …» for a correction or «Παράταση: …» (P-137: no word about a mistake). */
@@ -80,7 +85,7 @@ export function stepChrome(d: Declare): StepChrome {
         <Badge tone={TYPES[cur.type].tone}>{cur.short}</Badge> {cur.long}
       </>
     ) : (
-      t.long
+      openLong(state.settings, t.long)
     );
   // τι διάλεξες στα προηγούμενα βήματα, με «Αλλαγή» για να γυρίσεις
   const sum = (
@@ -118,6 +123,6 @@ export function stepChrome(d: Declare): StepChrome {
       )}
     </div>
   );
-  const errNode = err && typeof err !== 'string' ? declareWarning(err, pm, state.settings.lists, today, { from: cmd.from, to: open ? '9999-12-31' : cmd.to, asks: ovAsk.length > 0 }) : err;
-  return { ttl, desc, who, dirty, stBadges, sum, errNode };
+  const errNode = err && typeof err !== 'string' ? declareWarning(err, pm, state.settings.lists, today, { from: cmd.from, to: open ? '9999-12-31' : cmd.to, asks: ovAsk.length > 0 }, fnShown(state.settings, 'outs')) : err;
+  return { ttl, desc, who, dirty, stBadges, sum, errNode, leave: underDays(d) };
 }

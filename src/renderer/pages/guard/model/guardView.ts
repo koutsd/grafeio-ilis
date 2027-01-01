@@ -7,6 +7,7 @@
 // Covering test: test/guard-page-view.test.ts.
 import type { ISODate } from '../../../../shared/dates';
 import { parseD, pskDays } from '../../../../shared/dates';
+import { seatName } from './seatNames';
 import {
   blocksOf,
   shortName,
@@ -23,6 +24,7 @@ import {
   dutyMin,
   isEpop,
   offDayBlock,
+  postsOn,
   seatPeople,
   statusesFrom,
   type CapCol,
@@ -110,20 +112,35 @@ export const afWhyOf = (locked: boolean, nPeople: number, nEmpty: number): strin
 export const pskOf = (date: ISODate): ISODate[] | null =>
   [5, 6, 0].includes(parseD(date).getDay()) ? pskDays(date) : null;
 
-/** Number of empty seats on a day. */
-export const emptyOn = (state: AppState, posts: Post[], d: ISODate): number => {
+/**
+ * Number of empty seats on a day.
+ * @decision PR 2.20 (P-142): the seats are those OF THAT DAY (`postsOn`), not of the open day: a service that starts or
+ *   ends between the days of the strip must not give a full day «5 κενές».
+ */
+export const emptyOn = (state: AppState, d: ISODate): number => {
   const gd = state.guards[d] || {};
-  return posts.filter((x) => !gd[x.k]).length;
+  return postsOn(state.settings, d).filter((x) => !gd[x.k]).length;
 };
 
 /** Exceptions («Εξαιρέσεις») that are in force today or come. */
 export const skipCount = (people: Person[], today: ISODate): number =>
   people.reduce((n, p) => n + (p.skips?.filter((k) => k.to >= today).length || 0), 0);
 
-/** The names of those placed in a block, for the closed block: «Α, Β, Γ». */
-export const blockNames = (ps: Post[], g: Record<string, number | null | undefined>, pm: Map<number, Person>): string =>
+/**
+ * The names of those placed in a block, for the closed block: «Α, Β, Γ». A seat whose man the state does not know (a soldier of an
+ * office below before its pool is loaded, L4.3) adds no name.
+ */
+export const blockNames = (
+  ps: Post[],
+  g: Record<string, number | null | undefined>,
+  pm: Map<number, Person>,
+  twins?: ReadonlySet<string>,
+): string =>
   ps
-    .map((x) => (g[x.k] ? shortName(pm.get(g[x.k] as number)!) : null))
+    .map((x) => {
+      const p = g[x.k] ? pm.get(g[x.k] as number) : undefined;
+      return p ? (twins ? seatName(p, twins) : shortName(p)) : null;
+    })
     .filter(Boolean)
     .join(', ');
 
@@ -160,5 +177,8 @@ export function guardTabs(nEmpty: number, skipN: number, mobile: boolean) {
     { value: 'check', label: mobile ? 'Έλεγχος' : 'Έλεγχος υπηρεσιών' },
     { value: 'who', label: 'Ποιος κάνει τι' },
     { value: 'skips', label: 'Εξαιρέσεις' + (skipN ? ' (' + skipN + ')' : '') },
+    // PA.6b: the setup of the duties moved here from Ρυθμίσεις › Υπηρεσίες
+    { value: 'sistat', label: 'Σ.Ι. και καταστάσεις' },
+    { value: 'setup', label: 'Ρύθμιση' },
   ].concat(mobile ? [{ value: 'xl', label: 'Excel' }] : []);
 }

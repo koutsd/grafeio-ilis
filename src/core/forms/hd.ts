@@ -12,7 +12,6 @@
 // Covering tests: test/hd.test.ts, test/audit-1811-phase6.test.ts.
 import { addDays, type ISODate } from '../lib/dates';
 import {
-  hkaiCadreLeaveLines,
   hkaiDiaLines,
   hkaiEgrLines,
   hkaiPunLines,
@@ -22,6 +21,8 @@ import {
 } from '../hkai/hkaiText';
 import { hkOffText, orderedCadre } from '../cadre/cadre';
 import { rankTxt } from '../people/ranks';
+import { sideOfSoldier } from '../people/rankSide';
+import type { Person } from '../model/person';
 import { mondayOf } from '../statuses/imer';
 import { normGreek, upper } from '../lib/text';
 import { dutyCfgOf, serviceOf } from '../cadre/dutyCfg';
@@ -31,6 +32,11 @@ import type { Settings } from '../model/settings';
 import type { Sig } from './sigs';
 import { sigsFor } from './sigs';
 import type { HdDoc } from '../model/documents';
+import {
+  cadreDiaBare,
+  cadrePunBare,
+  officerOrCivilian,
+} from '../hkai/hkaiCadreChanges';
 import { type HdHeadView, hdHeadHtml } from './hdHead';
 export { type HdHeadView, hdHeadHtml };
 export type { HdDoc } from '../model/documents';
@@ -102,23 +108,76 @@ export function hdRosterOn(
   return out;
 }
 
-/** The order of day `d` filled from the data; `aydm`, `t2`, `t3` carry over from the previous order. */
+/** Where the value of ΑΥΔΜ and ΙΛΧΟΣ comes from in `hdAuto`: today's cadre services, an earlier order, or nothing. */
+export type HdSource = 'roster' | 'prev' | 'none';
+// Δ/Ν of the day: the duty officers of the ΗΚΑΙ, else the name typed in the newest earlier order (M7c).
+function dnOf(s: AppState, d: ISODate): { dn: string; from?: ISODate } {
+  const own = hkOffText(s, d);
+  if (own) return { dn: own };
+  const day = [...before(s, d)].reverse().find((x) => s.hd?.[x]?.dn);
+  return day ? { dn: s.hd![day].dn, from: day } : { dn: '' };
+}
+/** Where Δ/Ν came from (`dnFrom` = the day of the earlier order when 'prev'); separate from `hdSources`, whose shape is pinned. */
+export const hdDnSource = (s: AppState, d: ISODate): { dn: HdSource; dnFrom?: ISODate } => {
+  const r = dnOf(s, d);
+  return r.from ? { dn: 'prev', dnFrom: r.from } : { dn: r.dn ? 'roster' : 'none' };
+};
+/**
+ * The same choice `hdAuto` makes for `aydm` and `ilxos`, as words for the screen (P-115 a, P-255 f). Never changes what
+ * `hdAuto` writes.
+ */
+export function hdSources(s: AppState, d: ISODate): { aydm: HdSource; ilxos: HdSource } {
+  const prev = before(s, d);
+  const last = prev.length ? s.hd![prev[prev.length - 1]] : undefined;
+  const wk = prev.filter((x) => mondayOf(x) === mondayOf(d));
+  const lastWk = wk.length ? s.hd![wk[wk.length - 1]] : undefined;
+  const ro = hdRosterOn(s, d);
+  return {
+    aydm: ro.aydm ? 'roster' : last?.aydm ? 'prev' : 'none',
+    ilxos: ro.ilxos ? 'roster' : lastWk?.ilxos ? 'prev' : 'none',
+  };
+}
+
+/**
+ * The soldiers in two views of the state, by the side of the order their lines go to: `up` with the officers (a soldier
+ * `sideOfSoldier` does not call an οπλίτης, e.g. a ΔΕΑ), `down` with the οπλίτες. The free texts of the ΗΚΑΙ stay with
+ * the οπλίτες only, so they are not written two times.
+ */
+function soldierSides(s: AppState): { up: AppState; down: AppState } {
+  const low = (p: Person) => sideOfSoldier(s.settings.lists, p) === 'nco';
+  return {
+    up: { ...s, people: s.people.filter((p) => !low(p)), hkaiManual: {} },
+    down: { ...s, people: s.people.filter(low) },
+  };
+}
+
+/** The order of day `d` filled from the data; `aydm`, `dn` (when the day has no duty officers), `t2`, `t3` carry over from the previous order. */
 export function hdAuto(s: AppState, d: ISODate): HdDoc {
   const prev = before(s, d);
   const last = prev.length ? s.hd![prev[prev.length - 1]] : undefined;
   const wk = prev.filter((x) => mondayOf(x) === mondayOf(d));
   const lastWk = wk.length ? s.hd![wk[wk.length - 1]] : undefined;
   const ro = hdRosterOn(s, d); // the programme of the cadre of the day beats the copy of the previous order; what was written by hand in the order of the day (s.hd) does not come through here
+  // ranks below Ανθυπασπιστής are written with the οπλίτες, as the ΗΚΑΙ counts them
+  const officer = officerOrCivilian(s.settings.lists);
+  const nco = (c: Cadre) => !officer(c);
+  const { up, down } = soldierSides(s);
   return {
     aydm: ro.aydm || last?.aydm || '',
-    dn: hkOffText(s, d),
+    dn: dnOf(s, d).dn,
     ilxos: ro.ilxos || lastWk?.ilxos || '',
-    ax: [[], [], texts(hkaiCadreLeaveLines(s, d)), [], []],
+    ax: [
+      texts(hkaiEgrLines(up, d)),
+      texts(hkaiDiaLines(up, d, cadreDiaBare(s, d, officer))),
+      texts(hkaiSoldierLeaveLines(up, d, officer)),
+      texts(hkaiPunLines(up, d, cadrePunBare(s, d, officer))),
+      [],
+    ],
     op: [
-      texts(hkaiEgrLines(s, d)),
-      texts(hkaiDiaLines(s, d)),
-      texts(hkaiSoldierLeaveLines(s, d)),
-      texts(hkaiPunLines(s, d)),
+      texts(hkaiEgrLines(down, d)),
+      texts(hkaiDiaLines(down, d, cadreDiaBare(s, d, nco))),
+      texts(hkaiSoldierLeaveLines(down, d, nco)),
+      texts(hkaiPunLines(down, d, cadrePunBare(s, d, nco))),
       [],
     ],
     t2: last?.t2 || '',
@@ -129,13 +188,13 @@ export function hdAuto(s: AppState, d: ISODate): HdDoc {
 export const hdDocOf = (s: AppState, d: ISODate): HdDoc => s.hd?.[d] || hdAuto(s, d);
 /**
  * The fields of an order the app could not fill and the user must write: the three organs of the service
- * («ΑΥΔΜ», «Δ/Ν», «ΙΛΧΟΣ ΕΒΔΟΜΑΔΟΣ»). Empty when all three have a text.
+ * («ΑΥΔΜ», «Δ/Ν», «ΙΛΧΟΣ / ΛΓΟΣ ΕΒΔΟΜΑΔΟΣ» = `week`, `weekOfficer`). Empty when all three have a text.
  */
-export const hdGaps = (doc: Pick<HdDoc, 'aydm' | 'dn' | 'ilxos'>): string[] =>
+export const hdGaps = (doc: Pick<HdDoc, 'aydm' | 'dn' | 'ilxos'>, week = 'ΙΛΧΟΣ ΕΒΔΟΜΑΔΟΣ'): string[] =>
   [
     ['ΑΥΔΜ', doc.aydm],
     ['Δ/Ν', doc.dn],
-    ['ΙΛΧΟΣ ΕΒΔΟΜΑΔΟΣ', doc.ilxos],
+    [week, doc.ilxos],
   ].flatMap(([k, v]) => (v?.trim() ? [] : [k]));
 
 // cleaning before saving: CAPITALS, no empty lines, always 5 sections
@@ -146,7 +205,12 @@ const clean = (t: unknown) =>
     .slice(0, 4000);
 const cleanLines = (x: unknown): string[] => (Array.isArray(x) ? x : []).map(clean).filter(Boolean).slice(0, 60);
 /** The order cleaned for saving: CAPITALS, no empty lines, always 5 sections, bounded lengths. */
-export const cleanHd = (d: HdDoc): HdDoc => ({
+export const cleanHd = (d: HdDoc): HdDoc => {
+  const free = clean(d.free).slice(0, 400);
+  // the key exists only when filled: an order with no free line keeps its saved shape and its golden hashes
+  return { ...cleanBase(d), ...(free ? { free } : {}) };
+};
+const cleanBase = (d: HdDoc): HdDoc => ({
   aydm: clean(d.aydm).slice(0, 160),
   dn: clean(d.dn).slice(0, 160),
   ilxos: clean(d.ilxos).slice(0, 160),
@@ -166,6 +230,11 @@ export const cleanHd = (d: HdDoc): HdDoc => ({
     .slice(0, 4000),
 });
 
+/**
+ * The word of the free line of the commander in an own Word. No space in it: the reader of `{…}` words stops at spaces.
+ * @decision Michael (PR 2.26): the line is written on the paper only when filled.
+ */
+export const FREE_TAG = 'ΕΛΕΥΘΕΡΗ_ΓΡΑΜΜΗ';
 /** The {…} tags of the Word template; several lines are joined with \n and become paragraphs. */
 export const HD_TAGS = [
   'ΜΟΝΑΔΑ',
@@ -188,6 +257,8 @@ export const HD_TAGS = [
   'ΤΜΗΜΑ3',
   'ΥΠΟΓΡΑΦΗ',
 ];
+/** The words an own Word may hold, as «{ΗΜΕΡΟΜΗΝΙΑ}, {ΑΥΔΜ}, …»: the tags of `HD_TAGS`, the header place and the free line. */
+export const hdWordsList = (): string => [...HD_TAGS, 'ΚΕΦΑΛΙΔΑ', FREE_TAG].map((w) => '{' + w + '}').join(', ');
 const or0 = (t: string) => t.trim() || 'Ø';
 /** The signature lines: «- Ο -», post, name (whatever is set in Settings › Υπογραφές). */
 export const hdSigLines = (st: Pick<Settings, 'unitKind'>, sigs: Sig[]): string[] =>
@@ -216,6 +287,7 @@ export function hdTags(
     ΤΜΗΜΑ3: or0(x.t3),
     ΥΠΟΓΡΑΦΗ: hdSigLines(st, sigs).join('\n'),
   };
+  if (x.free) t[FREE_TAG] = x.free; // only when filled: the other orders keep the same tags
   // for an own Word template: the place of the header; a designed header replaces it
   t['ΚΕΦΑΛΙΔΑ'] = t['ΜΟΝΑΔΑ'];
   x.ax.forEach((ls, i) => {
@@ -229,13 +301,18 @@ export function hdTags(
 
 /**
  * The page as HTML, for the preview on screen and for printing without Word. `fs`: letter size in px (everything else
- * is in em). The sheet takes the tone of the app's paper (`--paper`: white in the light theme, a soft off-white in the
+ * is in em). `week`: the title of the officer of the week (`weekOfficer`). The sheet takes the tone of the app's paper (`--paper`: white in the light theme, a soft off-white in the
  * dark one) and is white wherever that variable does not exist, as in a print window.
  * @decision Michael 12/11: the paper is not #fff in the dark theme, it burns the eyes.
  */
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const ml = (s: string) => s.split('\n').map(esc).join('<br>');
-export function hdPageHtml(t: Record<string, string>, fs: number, head?: HdHeadView | null): string {
+export function hdPageHtml(
+  t: Record<string, string>,
+  fs: number,
+  head?: HdHeadView | null,
+  week = 'ΙΛΧΟΣ ΕΒΔΟΜΑΔΟΣ',
+): string {
   const row = (a: string, b: string) =>
     `<tr><td class="l"></td><td class="a">${a}</td><td class="c">:</td><td class="v">${ml(b)}</td></tr>`;
   const mid = (h: string, cls = '') => `<tr><td class="l"></td><td colspan="3" class="m ${cls}">${h}</td></tr>`;
@@ -251,9 +328,9 @@ export function hdPageHtml(t: Record<string, string>, fs: number, head?: HdHeadV
 <h1>ΗΜΕΡΗΣΙΑ ΔΙΑΤΑΓΗ ΤΗΣ ${esc(t['ΗΜΕΡΟΜΗΝΙΑ'])}</h1><table><colgroup><col style="width:12%"><col style="width:20%"><col style="width:3%"><col></colgroup>
 <tr class="h"><td class="l" style="width:12%;border-bottom:1px solid #000">ΣΥΝΟΠΤΙΚΗ ΠΕΡΙΓΡΑΦΗ</td><td colspan="3" style="border-bottom:1px solid #000">ΑΝΑΛΥΤΙΚΗ ΠΕΡΙΓΡΑΦΗ</td></tr>
 ${mid('ΤΜΗΜΑ 1°', 'u')}${mid('1° ΓΡΑΦΕΙΟ - ΣΤΡΑΤΟΛΟΓΙΑ', 'u')}${mid('ΟΡΓΑΝΑ ΥΠΗΡΕΣΙΑΣ', 'ul')}
-${row('ΑΥΔΜ', t['ΑΥΔΜ'])}${row('Δ/Ν ' + esc(t['ΙΛΗΣ']), t['ΔΝ'])}${row('ΙΛΧΟΣ ΕΒΔΟΜΑΔΟΣ', t['ΙΛΧΟΣ'])}${gap}
-${mid('ΜΕΤΑΒΟΛΕΣ ΑΞΙΩΜΑΤΙΚΩΝ', 'ul')}${sec('ΑΞ')}${gap}${mid('ΜΕΤΑΒΟΛΕΣ ΟΠΛΙΤΩΝ', 'ul')}${sec('ΟΠ')}${gap}
+${row('ΑΥΔΜ', t['ΑΥΔΜ'])}${row('Δ/Ν ' + esc(t['ΙΛΗΣ']), t['ΔΝ'])}${row(week, t['ΙΛΧΟΣ'])}${gap}
+${mid('ΜΕΤΑΒΟΛΕΣ ΑΞΙΩΜΑΤΙΚΩΝ', 'ul')}${sec('ΑΞ')}${gap}${mid('ΜΕΤΑΒΟΛΕΣ ΟΠΛΙΤΩΝ', 'ul')}${sec('ΟΠ')}${t[FREE_TAG] ? mid(ml(t[FREE_TAG])) : ''}${gap}
 ${mid('ΤΜΗΜΑ 2°', 'u')}${mid('4° ΓΡΑΦΕΙΟ', 'u')}${mid('ΚΑΤΑΛΟΓΙΣΜΟΣ ΔΗΜΟΣΙΟΥ ΥΛΙΚΟΥ ΣΕ ΒΑΡΟΣ ΟΠΛΙΤΩΝ', 'u')}${mid(ml(t['ΤΜΗΜΑ2']))}${gap}
-${mid('ΤΜΗΜΑ 3°', 'u')}${mid('ΔΙΟΙΚΗΤΙΚΗ ΜΕΡΙΜΝΑ – ΤΡΟΦΟΔΟΣΙΑ', 'u')}${mid('ΜΙΣΘΟΔΟΣΙΑ:', 'ul')}${mid(ml(t['ΤΜΗΜΑ3']))}${gap}
+${mid('ΤΜΗΜΑ 3°', 'u')}${mid('ΔΙΟΙΚΗΤΙΚΗ ΜΕΡΙΜΝΑ – ΤΡΟΦΟΔΟΣΙΑ', 'u')}${mid('ΜΙΣΘΟΔΟΣΙΑ:', 'u')}${mid(ml(t['ΤΜΗΜΑ3']))}${gap}
 <tr><td class="l"></td><td colspan="3" class="m sig">${ml(t['ΥΠΟΓΡΑΦΗ'])}</td></tr></table></div>`;
 }

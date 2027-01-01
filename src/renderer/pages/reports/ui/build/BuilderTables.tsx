@@ -13,8 +13,12 @@ import { hasVals, type TAlign } from '../../../../../shared/values';
 import { Button } from '../../../../shared/ui';
 import { delTable, noHead1, noHeadT, noTa, setT1, setTa1, subSrc, type BuildCtx } from '../../model/builder';
 import { DayField, LayEditor, NoHead, TableHead, layText } from '../TableParts';
+import { anaOf, withAnaChoice } from '../../model/anaWords';
+import { hkOf } from '../../model/hkWords';
+import { AnaPanel } from './AnaPanel';
 import { BlankGrid } from './BlankGrid';
 import { ColsEditor, type ColsEditorProps } from './ColsEditor';
+import { HkPanel } from './HkPanel';
 
 // what stands under the columns of a table
 interface FootIn {
@@ -127,10 +131,18 @@ export function colsOf(c: BuildCtx): ColsEditorProps | null {
 // a table 2, 3…
 function moreEd(c: BuildCtx, bt: BuildTable) {
   const { set, setT, more, r, upd, ti } = c;
+  const ana = anaOf(r, bt.id);
+  const hk = hkOf(r, bt.id);
   return (
     <>
-      <ColsEditor {...moreCols(c, bt)} />
-      {bt.kind === 'blank' && (
+      {ana ? (
+        <AnaPanel ana={ana} setPer={(per) => c.setR((x) => withAnaChoice(x, bt.id, per))} />
+      ) : hk ? (
+        <HkPanel hk={hk} />
+      ) : (
+        <ColsEditor {...moreCols(c, bt)} />
+      )}
+      {bt.kind === 'blank' && !ana && !hk && (
         <BlankGrid
           key={bt.id}
           o={bt}
@@ -175,10 +187,18 @@ function moreEd(c: BuildCtx, bt: BuildTable) {
 // the first table
 function firstEd(c: BuildCtx) {
   const { o, set, kind, r, upd, more } = c;
+  const ana = anaOf(r, '');
+  const hk = hkOf(r, '');
   return (
     <>
-      <ColsEditor {...firstCols(c)} />
-      {kind === 'blank' && (
+      {ana ? (
+        <AnaPanel ana={ana} setPer={(per) => c.setR((x) => withAnaChoice(x, '', per))} />
+      ) : hk ? (
+        <HkPanel hk={hk} formId={r.id} />
+      ) : (
+        <ColsEditor {...firstCols(c)} />
+      )}
+      {kind === 'blank' && !ana && !hk && (
         <BlankGrid
           o={o}
           set={set}

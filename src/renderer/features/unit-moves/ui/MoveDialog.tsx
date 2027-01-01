@@ -10,6 +10,7 @@ import { addDays, dm, dow, type ISODate } from '../../../../shared/dates';
 import type { Move, Person } from '../../../../shared/domain';
 import { openStay } from '../../../../core/people/unitMode';
 import { RkName, rkShort } from '../../../entities/person';
+import { fnShown } from '../../../shared/lib/functions';
 import { useStore } from '../../../shared/model';
 import { Alert, Button, DateField, Dialog, Segmented, Why, useToast, type ValueEvent } from '../../../shared/ui';
 import { WHY_LBL, moveNote, moveToast, moveTxt } from '../model/moveText';
@@ -17,6 +18,7 @@ import { rememberWhy, useMoveWhy, whyStays } from '../model/useMoveWhy';
 import { useMoveSeats } from '../model/useMoveSeats';
 import type { MoveSeat } from '../../../../core/people/moveSeats';
 import { MovesHistory } from './MovesHistory';
+import { useAwayLine } from './useAwayLine';
 
 /** Props of `MoveDialog`. */
 export interface MoveDialogProps {
@@ -132,6 +134,18 @@ function SeatsAlert({ seats }: { seats: MoveSeat[] }) {
   );
 }
 
+/** Items charged to him stay charged when he goes out of the strength. */
+function heldWarn(items: string) {
+  return (
+    <Alert tone="warn">
+      <span>
+        Έχει χρεωμένα στο Μητρώο: <b>{items}</b>. Αν βγει εκτός δύναμης θα μείνουν χρεωμένα σε άτομο εκτός δύναμης (δεν
+        ξεχρεώνονται μόνα τους).
+      </span>
+    </Alert>
+  );
+}
+
 /**
  * Adds a move of strength for one soldier.
  * @decision Michael 13/11: a move on a later day waits and applies by itself on that day.
@@ -157,8 +171,12 @@ export function MoveDialog({ p, onClose, init }: MoveDialogProps) {
     () => (dir === 'out' && !aps && !stays ? heldOf(state, [p.id]) : []),
     [state.people, state.assets, state.cadreList, state.settings, p.id, dir, aps, stays],
   );
+  const away = useAwayLine({ state, pid: p.id, reason, stays: aps || stays, on, back });
   const fresh = w.why === 'ΑΛΛΟ' && !w.known;
-  const info = moveNote({ dir, on, back, today, aps, stays, reason, fresh, lists: state.settings.lists, stay: stay?.m });
+  const shown = (fn: string) => fnShown(state.settings, fn);
+  const open = { hkai: shown('hkai'), guard: shown('guard'), outs: shown('outs') };
+  const note = { dir, on, back, today, aps, stays, reason, fresh, lists: state.settings.lists, stay: stay?.m };
+  const info = moveNote({ ...note, open });
   const miss =
     dir === 'out' && !reason
       ? 'Λείπει: Λόγος'
@@ -168,14 +186,17 @@ export function MoveDialog({ p, onClose, init }: MoveDialogProps) {
   const { seats, actions } = useMoveSeats(state, { pid: p.id, dir, why: reason, where, on, back }, miss, today);
   const save = async () => {
     const out = dir === 'out';
-    // a reason written under «Άλλο…» that the list «Λόγοι κίνησης» keeps: it goes into the list first, so the move
-    // counts the way the reason says (main #428)
+    // a new «Άλλο…» reason that the list keeps goes into «Λόγοι κίνησης» first, so the move counts as it says (main #428)
     if (out && w.why === 'ΑΛΛΟ' && w.remember && reason && !w.known && !(await run(rememberWhy(state, reason), false)))
       return;
     const move = { pid: p.id, dir, why: out ? reason : undefined, where: where.trim() || undefined, on };
-    const ok = await run({ t: 'addMove', ...move, back: out && back ? back : undefined }, false);
-    if (!ok) return;
-    toast({ text: rkShort(p) + moveToast(dir, on, today, aps, stays ? reason : ''), ...(actions.length ? { actions } : {}) });
+    const cmd = { t: 'addMove' as const, ...move, ...away.mark, back: out && back ? back : undefined };
+    if (!(await run(cmd, false))) return;
+    toast({
+      text: rkShort(p) + moveToast(dir, on, today, aps, stays ? reason : ''),
+      // «Βρες αντικαταστάτη» leads to «Υπηρεσίες»
+      ...(open.guard && actions.length ? { actions } : {}),
+    });
     onClose();
   };
   const footer = (
@@ -197,15 +218,9 @@ export function MoveDialog({ p, onClose, init }: MoveDialogProps) {
       {dir === 'out' && <WhyField w={w} />}
       <WhenFields {...{ dir, today, where, setWhere, on, setOn, back, setBack }} />
       <div className="note">{info}</div>
-      {seats.length > 0 && <SeatsAlert seats={seats} />}
-      {held.length > 0 && (
-        <Alert tone="warn">
-          <span>
-            Έχει χρεωμένα στο Μητρώο: <b>{itemsTxt(held[0].rows, 8)}</b>. Αν βγει εκτός δύναμης θα μείνουν χρεωμένα σε άτομο
-            εκτός δύναμης (δεν ξεχρεώνονται μόνα τους).
-          </span>
-        </Alert>
-      )}
+      {away.line}
+      {open.guard && seats.length > 0 && <SeatsAlert seats={seats} />}
+      {shown('weapons') && held.length > 0 && heldWarn(itemsTxt(held[0].rows, 8))}
       {pend.length > 0 && (
         <Alert tone="warn">
           <span>Έχει ήδη προγραμματισμένη κίνηση: {pend.map(moveTxt).join(' · ')}</span>

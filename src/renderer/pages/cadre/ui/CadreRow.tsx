@@ -16,8 +16,10 @@ import { NoteDot } from '../../../entities/note';
 import { cadreStatusBadge } from '../../../entities/person';
 import { cx } from '../../../shared/lib/cx';
 import { Badge, Button } from '../../../shared/ui';
+import { cadreLeaving } from '../../../../core/people/leaveGroup';
 import { daysTxt, type CadreSummary } from '../../../../shared/cadreBalance';
 import type { useCadre } from '../model/useCadre';
+import { cadreShows } from '../model/cadreShows';
 
 type CadreModel = ReturnType<typeof useCadre>;
 
@@ -72,6 +74,13 @@ function keyDown(e: KeyboardEvent<HTMLDivElement>, m: CadreModel, c: Cadre, i: n
     if (nb) m.move(c.id, nb.id, e.key === 'ArrowDown');
   }
 }
+
+// the chip says nothing of a closed ΗΚΑΙ (its third argument)
+const statusChip: (
+  st: Parameters<typeof cadreStatusBadge>[0],
+  lists?: Parameters<typeof cadreStatusBadge>[1],
+  hkai?: boolean,
+) => ReturnType<typeof cadreStatusBadge> = cadreStatusBadge;
 
 /** The narrow columns, one per kind of leave and «Απαλλ.»: what is left, red below 0; empty for a member who is out of strength. */
 function leaveCells(sm: CadreSummary | undefined, lvCols: CadreModel['lvCols'], year: number) {
@@ -130,6 +139,7 @@ export function cadreRow(c: Cadre, i: number, m: CadreModel) {
   const { stOf, marks, card, drag, over, sums, year, lvCols } = m;
   const st = stOf.get(c.id);
   const sm = c.active ? sums.get(c.id) : undefined;
+  const leaving = cadreLeaving(c, m.today);
   return (
     // biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with role="row" as before
     <div
@@ -156,13 +166,25 @@ export function cadreRow(c: Cadre, i: number, m: CadreModel) {
         <b>{c.last}</b>
         {marks.get('c' + c.id) && <NoteDot m={marks.get('c' + c.id)} />}
       </span>
-      <span data-tip={c.first}>{c.first}</span>
+      <span data-tip={c.first}>
+        {c.first}
+        {c.sex && (
+          <small className="muted" data-cadre-sex="" data-tip={c.sex === 'Α' ? 'Φύλο: άνδρας' : 'Φύλο: γυναίκα'}>
+            {' ' + c.sex}
+          </small>
+        )}
+        {leaving && (
+          <small className="muted" data-cadre-leaving="" data-tip={leaving.line}>
+            {' · ' + leaving.mark}
+          </small>
+        )}
+      </span>
       <span className="num">{c.am || ''}</span>
       <span className="num">{c.phone || ''}</span>
       <span data-tip={c.role || undefined}>{c.role || ''}</span>
       {m.withOffice && <span data-tip={c.sub && c.sub.length > 12 ? c.sub : undefined}>{c.sub || ''}</span>}
       <span className="badges">
-        {c.active ? cadreStatusBadge(st, m.state.settings.lists) : <Badge tone="outline">Εκτός δύναμης</Badge>}
+        {c.active ? statusChip(st, m.state.settings.lists, cadreShows(m.state.settings).hkai) : <Badge tone="outline">Εκτός δύναμης</Badge>}
       </span>
       {leaveCells(sm, lvCols, year)}
       {!m.withOffice && buttonCell(c, m)}
@@ -172,6 +194,7 @@ export function cadreRow(c: Cadre, i: number, m: CadreModel) {
 
 /** The last cell: «Δήλωσε κατάσταση» for an active member (own office only; read only scopes have no such column). */
 function buttonCell(c: Cadre, m: CadreModel) {
+  const hkai = cadreShows(m.state.settings).hkai;
   return (
     <>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: frozen DOM, the span only stops the row click */}
@@ -184,7 +207,7 @@ function buttonCell(c: Cadre, m: CadreModel) {
             variant="outline"
             aria-label={'Δήλωσε κατάσταση: ' + rankTxt(c) + ' ' + c.last}
             onClick={() => m.setStFor({ c })}
-            data-tip={'Κατάσταση της ' + HK() + ': υπηρεσία, ΕΥ, άδεια, νοσοκομείο…'}
+            data-tip={(hkai ? 'Κατάσταση της ' + HK() : 'Κατάσταση') + ': υπηρεσία, ΕΥ, άδεια, νοσοκομείο…'}
             data-tip-side="left"
           >
             Δήλωσε κατάσταση

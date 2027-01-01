@@ -14,7 +14,7 @@ import type { UserLists } from '../model/lists';
 import type { Person } from '../model/person';
 import type { DutyLog } from '../model/records';
 import type { AppState } from '../model/state';
-import { hkRowsOf } from '../people/hkRows';
+import { sideOfListed } from '../people/rankSide';
 import { cadreAbsOf } from '../people/kinds';
 import type { Cadre } from '../model/cadreRecord';
 import { onceDays, onceKeyOfCadre, onceKeyOfPid } from './dutyOnce';
@@ -55,7 +55,8 @@ export function monthDuties(
   // a cadre member: the duties of the cadre schedule count too (Michael 17/11: «μετρούν μαζί»), as in cadre/dutyRoster monthCount
   const c = pid < 0 ? cadreOf(s, pid) : undefined;
   if (c && s.cadreDuties)
-    for (const x of s.cadreDuties) if (x.cid === c.id && !x.via && (withDay || x.date !== date) && x.date.slice(0, 7) === ym) n++;
+    for (const x of s.cadreDuties)
+      if (x.cid === c.id && !x.via && (withDay || x.date !== date) && x.date.slice(0, 7) === ym) n++;
   if (s.dutyOnce) n -= onceCut(s, date, pid, c, ds, multi, withDay);
   return n + handMonth(s, ym, pid); // duties of the month written by hand (no date, main #420)
 }
@@ -100,7 +101,7 @@ const cfgNum = (v: unknown, d: number) => (typeof v === 'number' && Number.isFin
  * @see test/duty-limit.test.ts
  */
 export function cadreSeatLimit(s: Pick<AppState, 'settings' | 'cadreDutyOf'>, c: Cadre): SeatLimit {
-  const cat = hkRowsOf(s.settings.lists).off.includes(c.hk) ? 'off' : 'nco';
+  const cat = sideOfListed(s.settings.lists, c) === 'off' ? 'off' : 'nco';
   const raw = s.settings.cadreDuty?.limits?.[cat];
   const extra = cfgNum(raw?.extra, 1);
   if (c.monthMax) return { base: c.monthMax, extra: 0, src: 'monthMax' };

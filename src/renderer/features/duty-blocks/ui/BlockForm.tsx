@@ -7,13 +7,17 @@
 import { useState, type ChangeEvent } from 'react';
 import { MAX_NUMS, MAX_PER } from '../../../../shared/domain';
 import { HoursField, type HoursMode, type ShiftForm } from '../../../common';
-import { UnarmedField } from './UnarmedField';
 import { WhenField } from './WhenField';
 import { StayField } from './StayField';
 import { Alert, GoLink, RangeField, Select, type ValueEvent } from '../../../shared/ui';
+import { dutyShows } from '../../../shared/lib/dutyShows';
+import { tipProps } from '../../../shared/lib/fieldTips';
+import { useStore } from '../../../shared/model';
+import { armsTitle } from '../model/steps';
 import type { BlockFormState } from '../model/useBlockForm';
 import { WhoField } from './WhoField';
-import { WeaponField } from './WeaponField';
+import { EssoShareField } from './EssoShareField';
+import { MixField } from './MixField';
 import { FormSec } from './FormSec';
 import { BlockGlance } from './BlockGlance';
 import { badSections, glanceOf, type SecId } from '../model/glance';
@@ -24,15 +28,16 @@ type Input = ChangeEvent<HTMLInputElement>;
 
 const HK_TIP =
   'Με στήλη απόντων η υπηρεσία είναι εκτός στρατοπέδου: όσοι είναι σε αυτήν μετρούν απόντες στην ΗΚΑΙ (στη στήλη ' +
-  'που διάλεξες), στη Δύναμη και στο Σήμερα, και το όπλο που παίρνουν μαζί τους γράφεται ΑΠΩΝ στην Κατάσταση οπλισμού.';
+  'που διάλεξες), στη Δύναμη και στο Σήμερα';
+const HK_TIP_ARMS = ', και το όπλο που παίρνουν μαζί τους γράφεται ΑΠΩΝ στην Κατάσταση οπλισμού.';
 /** What the `RangeField` combo hands to `onChange`: a text input event or a picked option. */
 type Typed = { target: { value: string } };
 
 // The link is a function (a fresh element per render, like the markup before) and comes before the first help
 // text on purpose: test/ux-names.test.ts reads the source text and wants a GoLink, never plain «Ρυθμίσεις › …».
 const blocksLink = () => (
-  <GoLink view="templates" params={{ tab: 'duty', dsub: 'blocks' }}>
-    Ρυθμίσεις › Υπηρεσίες
+  <GoLink view="guard" params={{ gopen: 'blocks' }}>
+    Υπηρεσίες › Ρύθμιση
   </GoLink>
 );
 
@@ -40,7 +45,9 @@ const blocksLink = () => (
 function codesField({ shown, f, set, errs, others }: BlockFormState) {
   return (
     <div className="field">
-      <span className="field__label">Κωδικός στον έλεγχο υπηρεσιών</span>
+      <span className="field__label" {...tipProps('block.codes')}>
+        Κωδικός στον έλεγχο υπηρεσιών
+      </span>
       <div className="settings-grid">
         {shown.map((x) => (
           <label key={x.k} className="field">
@@ -226,10 +233,10 @@ const ownOptions = (own: HkColDef[], grp: 'kol' | 'abs') =>
     ));
 
 /** «Στήλη ΗΚΑΙ»: where the people of this duty count; an absent column makes the duty outside the camp. */
-export function hkColRow({ b, f, set, own }: BlockFormState, id: string) {
+export function hkColRow({ b, f, set, own }: BlockFormState, id: string, weapons = true) {
   return (
     <div className="field" style={{ maxWidth: '360px' }}>
-      <label className="field__label" htmlFor={id + '-k'}>
+      <label className="field__label" htmlFor={id + '-k'} {...tipProps('block.hkCol')}>
         Στήλη ΗΚΑΙ
       </label>
       <Select
@@ -256,9 +263,9 @@ export function hkColRow({ b, f, set, own }: BlockFormState, id: string) {
           {ownOptions(own, 'abs')}
         </optgroup>
       </Select>
-      <span className="field__help" data-tip={HK_TIP}>
-        Με στήλη απόντων η υπηρεσία είναι εκτός στρατοπέδου: μετρούν απόντες στην ΗΚΑΙ, στη Δύναμη και στο Σήμερα, και το
-        όπλο γράφεται ΑΠΩΝ.
+      <span className="field__help" data-tip={HK_TIP + (weapons ? HK_TIP_ARMS : '.')}>
+        {'Με στήλη απόντων η υπηρεσία είναι εκτός στρατοπέδου: μετρούν απόντες στην ΗΚΑΙ, στη Δύναμη και στο Σήμερα' +
+          (weapons ? ', και το όπλο γράφεται ΑΠΩΝ.' : '.')}
       </span>
     </div>
   );
@@ -277,7 +284,9 @@ function activeRow({ f, set }: BlockFormState) {
       <span>
         <b>Ενεργή</b>
         <small>
-          {'Ανενεργή δεν μπαίνει στις θέσεις, στην αυτόματη συμπλήρωση και στο έντυπο, ώσπου να την ενεργοποιήσεις στις '}
+          {
+            'Ανενεργή δεν μπαίνει στις θέσεις, στην αυτόματη συμπλήρωση και στο έντυπο, ώσπου να την ενεργοποιήσεις στις '
+          }
           {blocksLink()}.
         </small>
       </span>
@@ -300,10 +309,11 @@ export interface BlockFormProps {
 export function BlockForm({ form, id }: BlockFormProps) {
   const { b, f, set, labels, rotB, start, shown, own, errs } = form;
   const [sec, setSec] = useState<SecId>('basic');
+  const shows = dutyShows(useStore().state.settings);
   const codes = codesField(form);
   if (b?.kind === 'ly') return codes;
   const info = shapeInfo(b, f);
-  const g = glanceOf(f, b, shown, own);
+  const g = glanceOf(f, b, shown, own, shows);
   const bad = badSections(f, errs);
   const part = (s: SecId, n: number, title: string, sum: string) => ({
     id: id + '-s' + n,
@@ -320,7 +330,8 @@ export function BlockForm({ form, id }: BlockFormProps) {
         {nameRow(form, id)}
         {shapePreview(form, info)}
         {boxHints(form, info)}
-        <WhoField form={form} id={id} />
+        {(shows.cadre || b?.who === 'cadre') && <WhoField form={form} id={id} />}
+        <EssoShareField form={form} />
         {activeRow(form)}
       </FormSec>
       <FormSec {...part('hours', 2, 'Ώρες', g.hours)}>
@@ -336,9 +347,8 @@ export function BlockForm({ form, id }: BlockFormProps) {
           fixed={fixedHours(form, id)}
         />
       </FormSec>
-      <FormSec {...part('arms', 3, 'Όπλο', g.arms)}>
-        <WeaponField form={form} id={id} open={sec === 'arms'} />
-        <UnarmedField form={form} />
+      <FormSec {...part('arms', 3, armsTitle(shows.weapons), g.arms)}>
+        <MixField form={form} id={id} open={sec === 'arms'} weapons={shows.weapons} />
       </FormSec>
       {b && (
         <FormSec {...part('when', 4, 'Πότε ισχύει', g.when)}>
@@ -346,10 +356,12 @@ export function BlockForm({ form, id }: BlockFormProps) {
           <StayField form={form} id={id} />
         </FormSec>
       )}
-      <FormSec {...part('codes', 5, 'ΗΚΑΙ και κωδικοί', g.codes)}>
-        {hkColRow(form, id)}
-        {b && codes}
-      </FormSec>
+      {(shows.hkai || b) && (
+        <FormSec {...part('codes', 5, shows.hkai ? 'ΗΚΑΙ και κωδικοί' : 'Κωδικοί', g.codes)}>
+          {shows.hkai && hkColRow(form, id, shows.weapons)}
+          {b && codes}
+        </FormSec>
+      )}
     </div>
   );
 }

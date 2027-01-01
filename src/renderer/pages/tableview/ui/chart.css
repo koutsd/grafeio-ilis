@@ -1,0 +1,116 @@
+/*
+ * «Γράφημα» of the page «Αναλύσεις» (BEM block `tv`): the switch of the bar, the floating lists and the box of the chart.
+ *
+ * Purpose: the look of pages/tableview/ui/chart/*.tsx. The box is the box of the table: it scrolls, the page does not.
+ * Does NOT: style the marks of the chart (shared/ui/charts) or hold a colour value.
+ * Owner layer: renderer/pages/tableview. Imported by pages/pages.css into layer(pages).
+ * Covering test: test/contrast.test.ts, bench:styles.
+ */
+
+.tv__look {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-2);
+}
+.tv__chart {
+  padding: 12px 24px 12px;
+}
+.tv__rows-btn {
+  font-weight: 700;
+}
+.tv__pop-item:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.tv__popwrap {
+  position: relative;
+  display: inline-block;
+}
+.tv__pop {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 320px;
+  max-width: 80vw;
+  padding: var(--gap-2);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow);
+}
+.tv__pop-find {
+  width: 100%;
+  margin-bottom: var(--gap-2);
+}
+.tv__pop-list {
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.tv__pop-item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--gap-2);
+  width: 100%;
+  min-height: var(--target-min);
+  padding: 4px 8px;
+  font: inherit;
+  text-align: left;
+  color: var(--foreground);
+  background: none;
+  border: 0;
+  border-radius: var(--r-ctl);
+  cursor: pointer;
+}
+.tv__pop-item:hover {
+  background: var(--hover);
+}
+.tv__pop-item[aria-disabled="true"] {
+  color: var(--muted-fg);
+  background: none;
+  cursor: default;
+}
+.tv__pop-why {
+  font-size: 13px;
+  color: var(--muted-fg);
+}
+.tv__pop-all {
+  display: flex;
+  gap: var(--gap-3);
+  padding: 0 8px var(--gap-1);
+}
+.tv__pop-tick {
+  display: flex;
+  min-height: var(--target-min);
+  padding: 0 8px;
+}
+.tv__chart-name {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.tv__chart-means {
+  margin: 0 0 10px;
+  color: var(--muted-fg);
+  font-size: 13px;
+}
+.tv__chart-none,
+.tv__chart-more {
+  margin: 12px 0 0;
+}
+/* a wide chart scrolls in its box; it is never scaled down under its letters */
+.tv__chart .chart__svg {
+  max-width: none;
+}
+
+/* a number stays readable where the average line or the line of the days passes under it */
+.tv__chart .chart__val,
+.tv__chart .chart__lab {
+  paint-order: stroke;
+  stroke: var(--card);
+  stroke-width: 6px;
+}

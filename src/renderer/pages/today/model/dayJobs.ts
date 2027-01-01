@@ -16,6 +16,8 @@ import { paperOf, type PaperRec } from '../../../../core/forms/paperState';
 import type { Nav } from '../../../shared/model';
 import { isShown } from '../../../shared/lib/shown';
 import { dueKey } from './jobOrder';
+import { dutyEndedTask } from './dutyEndedTask';
+import type { DutiesKept } from './dutiesKept';
 import type { TodayTask } from './view';
 
 /** «13:00» from minutes of the duty day (past 24:00 = the next morning). */
@@ -49,15 +51,18 @@ export interface DayJobsInput {
   /** The days the ΗΚΑΙ / Εξοδούχοι paper was made for (`boot.madeDays`). */
   madeDays?: MadeDays;
   nav: Nav;
+  /** Which duties are this office's work (`dutiesKept`); missing = both. */
+  keeps?: DutiesKept;
 }
 
 const seats = (n: number) => n + (n === 1 ? ' κενή θέση' : ' κενές θέσεις');
 
 /** Today's guard and today's cadre services with nobody, while they have not started. */
-function todayJobs({ state, today, nowMin, nav }: DayJobsInput): TodayTask[] {
-  const gap = guardGapToday(state, today, nowMin);
+function todayJobs({ state, today, nowMin, nav, keeps }: DayJobsInput): TodayTask[] {
+  const gap = keeps?.guard === false ? null : guardGapToday(state, today, nowMin);
   const start = dutyStartOf(state.settings);
-  const cadre = nowMin < dutyMin(state.settings) ? cadreDutyGaps(state, today) : [];
+  const asked = keeps?.cadre !== false && nowMin < dutyMin(state.settings);
+  const cadre = asked ? cadreDutyGaps(state, today) : [];
   return [
     ...(gap
       ? [
@@ -95,12 +100,13 @@ function todayJobs({ state, today, nowMin, nav }: DayJobsInput): TodayTask[] {
 }
 
 /** Friday: the duty paper and the exit list of Saturday and Sunday are not made yet (P-207 a). */
-function weekendJob({ today, made, nav }: DayJobsInput): TodayTask[] {
+function weekendJob({ state, today, made, nav, keeps }: DayJobsInput): TodayTask[] {
   if (parseD(today).getDay() !== 5) return [];
   const [sat, sun] = [addDays(today, 1), addDays(today, 2)];
   const lacks = (kind: 'froura' | 'outs') => !paperOf(made, kind, sat) || !paperOf(made, kind, sun);
-  const duty = lacks('froura');
-  const outs = lacks('outs');
+  // only the papers of the open screens are asked for
+  const duty = keeps?.guard !== false && isShown(state.settings, 'guard') && lacks('froura');
+  const outs = isShown(state.settings, 'outs') && lacks('outs');
   if (!duty && !outs) return [];
   return [
     {
@@ -163,7 +169,7 @@ function missedJobs({ state, today, madeDays, nav }: DayJobsInput): TodayTask[] 
  * @param a - the state, the day, the made papers and the navigation
  */
 export const dayJobs = (a: DayJobsInput): TodayTask[] => {
-  // a job whose screen is hidden (Ρυθμίσεις › Οθόνες και καρτέλες) leaves the list (main #421)
+  // a job whose screen is hidden (Ρυθμίσεις › Λειτουργίες) leaves the list (main #421)
   const st = a.state.settings;
   const shown: Record<string, boolean> = {
     guardToday: isShown(st, 'guard'),
@@ -173,5 +179,10 @@ export const dayJobs = (a: DayJobsInput): TodayTask[] => {
     outsYesterday: isShown(st, 'outs'),
     holidayOuts: isShown(st, 'outs'),
   };
-  return [...todayJobs(a), ...weekendJob(a), ...missedJobs(a)].filter((t) => shown[t.key] !== false);
+  return [
+    ...todayJobs(a),
+    ...dutyEndedTask(a.state, a.today, a.nowMin, a.nav),
+    ...weekendJob(a),
+    ...missedJobs(a),
+  ].filter((t) => shown[t.key] !== false);
 };

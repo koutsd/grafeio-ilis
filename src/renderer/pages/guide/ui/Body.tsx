@@ -4,20 +4,30 @@
 // Owner layer: renderer/pages/guide. Why: moved verbatim from screens/guide.ts (Phase 6).
 // Covering test: test/screens-settings-guide.test.ts.
 import { useMemo } from 'react';
-import { GUIDE, type GuideTopic } from '../../../guideText';
+import type { GuideView } from '../../../guideShown';
+import type { GuideTopic } from '../../../guideText';
 import { cx } from '../../../shared/lib/cx';
 import { Alert, Button } from '../../../shared/ui';
 import { type Block, hk, parseGuide } from '../model/view';
 import { Inline } from './Inline';
 
+interface BodyProps {
+  topic: GuideTopic;
+  open: (id: string) => void;
+  view: GuideView;
+  mark?: string;
+}
+
 /**
  * A topic's blocks.
  * @param topic - the open topic
  * @param open - opens another topic (a link click)
+ * @param mark - the first cell (plain name) of the table row to mark: the rule a «ΦΕΚ» link asked for
  */
-export function Body({ topic, open }: { topic: GuideTopic; open: (id: string) => void }) {
-  const blocks = useMemo(() => parseGuide(topic.body), [topic]);
-  const I = (t: string) => <Inline text={t} open={open} />;
+export function Body({ topic, open, view, mark }: BodyProps) {
+  const blocks = useMemo(() => parseGuide(topic.body, view.line), [topic, view]);
+  const I = (t: string) => <Inline text={t} open={open} shows={view.topic} place={view.place} />;
+  const marked = (r: string[]) => !!mark && r[0] === '**' + mark + '**';
   const one = (b: Block, k: number) => {
     if (b.t === 'table')
       return (
@@ -34,10 +44,12 @@ export function Body({ topic, open }: { topic: GuideTopic; open: (id: string) =>
             <tbody>
               {b.rows.slice(1).map((r, j) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: rows have no id, they keep their order
-                <tr key={j}>
+                <tr key={j} {...(marked(r) ? { className: 'guide__mark', 'aria-current': true } : {})}>
                   {r.map((c, x) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: cells have no id, columns keep their order
-                    <td key={x}>{I(c)}</td>
+                    <td key={x} className={marked(r) && x === 0 ? 'guide__markbar' : undefined}>
+                      {I(c)}
+                    </td>
                   ))}
                 </tr>
               ))}
@@ -72,10 +84,10 @@ export function Body({ topic, open }: { topic: GuideTopic; open: (id: string) =>
  * @param id - the open topic's id
  * @param open - opens a topic
  */
-export function Pager({ id, open }: { id: string; open: (id: string) => void }) {
-  const i = GUIDE.findIndex((t) => t.id === id);
-  const prev = GUIDE[i - 1];
-  const next = GUIDE[i + 1];
+export function Pager({ id, open, topics }: { id: string; open: (id: string) => void; topics: GuideTopic[] }) {
+  const i = topics.findIndex((t) => t.id === id);
+  const prev = topics[i - 1];
+  const next = topics[i + 1];
   return (
     <div className={cx('guide__pager')}>
       {prev ? (

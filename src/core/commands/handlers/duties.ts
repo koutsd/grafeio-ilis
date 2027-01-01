@@ -11,6 +11,7 @@
 //   the old `case` bodies, unchanged.
 // Covering tests: test/duty-fuzz*.test.ts, test/fill-repair.test.ts, test/rotation.test.ts,
 //   test/golden-outputs.test.ts, test/rules.test.ts, test/duty-fuzz*.test.ts.
+import { looseLets } from '../../duty/unarmed';
 import { dayNameIn, dm, type ISODate } from '../../lib/dates';
 import { shortName } from '../../model/person';
 import { KIND_NAME, type Post } from '../../model/duty';
@@ -32,7 +33,10 @@ import { rosterSameDay } from '../../duty/cadreSeat';
 import { secondDuty, twoMode } from '../../duty/twoPerDay';
 import type { CommandOf, Result, Ctx, SeatMap } from '../types';
 import { setGuard } from '../guards';
+import { exitsOn } from '../../duty/pickExit';
+import { run } from '../run';
 import { range } from '../statusText';
+import { roomList, type RoomsIn } from '../../model/roomNames';
 
 /** Auto-fill from some rooms only: whole numbers, no doubles, in order (empty or nothing = all). */
 const roomsOnly = (r?: number[]) => {
@@ -40,11 +44,24 @@ const roomsOnly = (r?: number[]) => {
   return v.length ? v : null;
 };
 /** « μόνο από τον θάλαμο Θ3» / « μόνο από τους θαλάμους Θ1, Θ2» for the history text; '' = all rooms. */
-const roomsTxt = (r: number[] | null) =>
-  r ? ' μόνο από ' + (r.length === 1 ? 'τον θάλαμο ' : 'τους θαλάμους ') + r.map((n) => 'Θ' + n).join(', ') : '';
+const roomsTxt = (r: number[] | null, st: RoomsIn) =>
+  r ? ' μόνο από ' + (r.length === 1 ? 'τον θάλαμο ' : 'τους θαλάμους ') + roomList(st, r) : '';
 
-/** Handler of the command `assign`. */
-export function handleAssign(s: AppState, c: CommandOf<'assign'>): Result {
+/**
+ * Handler of the command `assign`. `dropOut` (PR 2.19, P-156): the man has an exit or ΔΝ that day; it is taken away in
+ * this same command, so the choice and the exit go back with ONE undo.
+ * @see test/pr219-exit-pick.test.ts
+ */
+export function handleAssign(s0: AppState, c: CommandOf<'assign'>, ctx: Ctx): Result {
+  const exits = c.dropOut && c.pid ? exitsOn(s0, c.date, c.pid) : [];
+  if (!exits.length) return assignOne(s0, c);
+  const changes = exits.map((x) => ({ pid: c.pid!, from: x.type, to: null }));
+  const dropped = run(s0, { t: 'outs', date: c.date, changes }, ctx);
+  const r = assignOne(dropped.state, c);
+  return { ...r, text: r.text + ' (η έξοδος ακυρώθηκε)', files: [...new Set([...r.files, ...dropped.files])] };
+}
+
+function assignOne(s: AppState, c: CommandOf<'assign'>): Result {
   const post = postBy(s, c.k);
   if (!post) throw new Error('Άγνωστη θέση');
   // Nothing is fully forbidden (Michael, 17/10): status (ΕΥ, leave…), rest, weekend, capability and «already in another
@@ -75,10 +92,12 @@ export function handleAssign(s: AppState, c: CommandOf<'assign'>): Result {
     // unit mode: a 2nd duty when it fits (twoPerDay.ts)
     const twice =
       !c.move && other ? (twoMode(s) === 'never' ? 'ήδη ' + postTxt(other) : alreadyOn(base, c.date, pid, c.k)) : null;
+    // PD.1: a «Χαλαρά» armed seat lets in an unarmed man whose only bar is the weapon (the warning follows below)
+    const loose = looseLets(base, c.date, pid, post);
     const soft =
-      dutyBlock(s.statuses, c.date, pid, post, s.settings.lists) ||
+      (!loose && dutyBlock(s.statuses, c.date, pid, post, s.settings.lists)) ||
       twice ||
-      capBlock(base, c.date, pid, post) ||
+      (!loose && capBlock(base, c.date, pid, post)) ||
       ruleBlock(base, c.date, pid, undefined, c.k);
     if (soft && !c.force) throw new Error(shortName(pm.get(pid)!) + ' δεν μπαίνει: ' + soft);
     if (soft) note += ' (παρά τον κανόνα: ' + soft + '. Αιτία: ' + c.force + ')';
@@ -130,10 +149,11 @@ function stayToEnd(
   if (!stayPos(post.stay, c.date)) return null;
   const r = stayPut(next, post, c.date, pid);
   const done = r.put.length ? 'άλλαξαν ' + daysTxt(r.put.map((x) => x.date)) : '';
-  const left = r.skip.length
-    ? 'δεν άλλαξαν ' + r.skip.map((x) => dm(x.date) + ' (' + x.why + ')').join(', ')
-    : '';
-  return { next: r.next, txt: done || left ? ' και ως το τέλος της περιόδου: ' + [done, left].filter(Boolean).join(' · ') : '' };
+  const left = r.skip.length ? 'δεν άλλαξαν ' + r.skip.map((x) => dm(x.date) + ' (' + x.why + ')').join(', ') : '';
+  return {
+    next: r.next,
+    txt: done || left ? ' και ως το τέλος της περιόδου: ' + [done, left].filter(Boolean).join(' · ') : '',
+  };
 }
 /** Handler of the command `swapPosts`. */
 export function handleSwapPosts(s: AppState, c: CommandOf<'swapPosts'>, _ctx: Ctx, pm: SeatMap): Result {
@@ -185,7 +205,7 @@ export function handleAutofillRange(s: AppState, c: CommandOf<'autofillRange'>, 
       'Υπηρεσίες ΠΣΚ ' +
       range(c.dates[0], c.dates[c.dates.length - 1]) +
       ': αυτόματη συμπλήρωση' +
-      roomsTxt(rm) +
+      roomsTxt(rm, s.settings) +
       ' (' +
       parts.join(', ') +
       ')' +
@@ -257,7 +277,7 @@ export function handleAutofill(s: AppState, c: CommandOf<'autofill'>): Result {
       ': αυτόματη συμπλήρωση ' +
       r.n +
       ' θέσεων' +
-      roomsTxt(rm) +
+      roomsTxt(rm, s.settings) +
       (r.empty.length ? ', ' + r.empty.length + ' έμειναν κενές (κανείς δεν επιτρέπεται)' : '') +
       (r.warn.length ? '. Χωρίς άλλη επιλογή: ' + r.warn.join('· ') : ''),
     files: ['Υπηρεσίες ' + dm(c.date), 'Έλεγχος υπηρεσιών'],
@@ -277,7 +297,10 @@ export function handleClearDay(s: AppState, c: CommandOf<'clearDay'>): Result {
 export function handleRemoveDutyLog(s: AppState, c: CommandOf<'removeDutyLog'>, _ctx: Ctx, pm: SeatMap): Result {
   const p = pm.get(c.pid);
   const list = s.dutyLog[c.date] || [];
-  const i = list.findIndex((e) => e.pid === c.pid && e.kind === c.kind);
+  const i = list.findIndex((e) => e.pid === c.pid && e.kind === c.kind && !e.x);
+  // A duty from the unit above is theirs to change (L4.5).
+  if (i < 0 && list.some((e) => e.pid === c.pid && e.kind === c.kind && e.x))
+    throw new Error('Αυτή την υπηρεσία την αλλάζει η Μονάδα.');
   if (i < 0) return { state: s, text: '', files: [] };
   const dutyLog = { ...s.dutyLog, [c.date]: list.filter((_, j) => j !== i) };
   if (!dutyLog[c.date].length) delete dutyLog[c.date];

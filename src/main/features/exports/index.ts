@@ -7,9 +7,23 @@
 // Why: one entry point per slice, as the target layout in CLAUDE.md asks.
 // Covering test: test/architecture.test.ts (layers, no cycle).
 export { X, excel, made, mapName, produce, type MadeArg } from './build';
-export { MissingTplError, formBinding, formDir, formDirChecked, formOf, formTpl, mapButton, mapOpenOf, templates, tplStopOf } from './forms';
+export {
+  MissingTplError,
+  OwnOnlyError,
+  formBinding,
+  formDir,
+  formDirChecked,
+  formOf,
+  formTpl,
+  mapButton,
+  mapOpenOf,
+  templates,
+  tplStopOf,
+} from './forms';
 export { lastDay, markPrinted, readOuts, regenForms, writeOuts } from './outs';
-export { onPrintPreview } from './service';
+export { onPrintPreview, printPreview } from './service';
+export { writePaper } from './paperWrite';
 export { registerExportsIpc, registerHdIpc, registerImerIpc } from './ipc';
 export { registerAssetsIpc } from './assetsIpc';
+export { registerDutyTotalsIpc } from './dutyTotalsIpc';
 export { lostPaths } from './lostPaths';

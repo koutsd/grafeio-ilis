@@ -8,7 +8,6 @@
 import type { CSSProperties } from 'react';
 import { Button, ColResizer, VirtualList, useColWidths, type ColWidths } from '../../../shared/ui';
 import { COLS, colsStyle } from '../../../shared/lib/colWidths';
-import { live as liveSts } from '../../../../shared/ranks';
 import { dm } from '../../../../shared/dates';
 import type { Asset } from '../../../../core/model/assets';
 import type { Person } from '../../../../shared/domain';
@@ -16,6 +15,7 @@ import { GRID, GRID_MIN, ROW_H, WHEAD } from '../model/layout';
 import type { WeaponsApi } from '../model/useWeapons';
 import { WRow } from './WRow';
 import { XRow } from './XRow';
+import { dutyShows } from '../../../shared/lib/dutyShows';
 
 /** The sort after a press on a heading: again = the other way; «Α/Α» (only the number of the row) = the order the screen opens with. */
 function nextSort(sort: WeaponsApi['sort'], k: string) {
@@ -44,6 +44,7 @@ function sortHead(s: WeaponsApi, k: string, l: string, tip?: string) {
 /** The header row: select-all, the sort buttons and the column names. */
 function tableHead(s: WeaponsApi, cw: ColWidths) {
   const { allSel, setSel, tickable, date, today } = s;
+  const { guard } = dutyShows(s.state.settings);
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: frozen DOM, a div with role="row" as before
     // biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with an ARIA role as before
@@ -76,8 +77,9 @@ function tableHead(s: WeaponsApi, cw: ColWidths) {
       {sortHead(
         s,
         'state',
-        'Κατάσταση όπλου' + (date !== today ? ' · υπηρεσίες ' + dm(date) : ''),
-        'ΕΝΤΟΣ ή ΕΚΤΟΣ οπλοβαστού τώρα, και γιατί. Πάτα ΕΚΤΟΣ ή ΕΝΤΟΣ στη γραμμή· η ώρα μπαίνει μόνη της και αλλάζει. Ένοπλη υπηρεσία: εκτός αυτόματα.',
+        'Κατάσταση όπλου' + (date !== today && guard ? ' · υπηρεσίες ' + dm(date) : ''),
+        'ΕΝΤΟΣ ή ΕΚΤΟΣ οπλοβαστού τώρα, και γιατί. Πάτα ΕΚΤΟΣ ή ΕΝΤΟΣ στη γραμμή· η ώρα μπαίνει μόνη της και αλλάζει.' +
+          (guard ? ' Ένοπλη υπηρεσία: εκτός αυτόματα.' : ''),
       )}
       {sortHead(s, 'rack', 'Οπλοβαστός')}
       {sortHead(s, 'wpos', 'Θέση', 'του όπλου, ό,τι θέλεις να γράψεις (γράφεται με κεφαλαία και στο Excel)')}
@@ -91,9 +93,18 @@ type Item = { p: Person; ri: number; a?: Asset };
 
 /** One row of the list: the line of a person (`WRow`), or under it a second weapon (`XRow`). */
 function weaponLine(s: WeaponsApi, it: Person | Item, k: number, style: CSSProperties) {
-  const { items, info, state } = s;
+  const { items, info } = s;
   if (items && (it as Item).a)
-    return <XRow key={(it as Item).p.id + ':' + (it as Item).a!.id} p={(it as Item).p} a={(it as Item).a!} info={info} style={style} onOpen={s.openP} />;
+    return (
+      <XRow
+        key={(it as Item).p.id + ':' + (it as Item).a!.id}
+        p={(it as Item).p}
+        a={(it as Item).a!}
+        info={info}
+        style={style}
+        onOpen={s.openP}
+      />
+    );
   const p: Person = items ? (it as Item).p : (it as Person);
   const i: number = items ? (it as Item).ri : k;
   return (
@@ -107,7 +118,7 @@ function weaponLine(s: WeaponsApi, it: Person | Item, k: number, style: CSSPrope
       pm={s.pm}
       types={s.types}
       lists={s.lists}
-      statuses={liveSts(state)}
+      statuses={s.shownSts}
       date={s.date}
       reset={s.reset}
       onToggle={s.toggle}

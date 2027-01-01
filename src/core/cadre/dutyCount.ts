@@ -17,7 +17,7 @@ import { isHol } from '../duty/holidays';
 import { postBy } from '../duty/posts';
 import { countOf, onceKeyOfCadre } from '../duty/dutyOnce';
 import { carryOf } from './dutyAvail';
-import { catOf, dutyCfgOf, personOf } from './dutyCfg';
+import { catOf, dutyCfgOf, groupsOf, personOf } from './dutyCfg';
 import { daysOfMonth, monthOf, shiftMonth } from './plan';
 import { linkedSvc } from './seatLink';
 
@@ -31,7 +31,10 @@ export interface DayDuty {
   seat: { k: string; label: string; svc?: CadreService }[];
 }
 type DutyIdx = Map<string, Map<ISODate, DayDuty>>;
-const idxCache = new WeakMap<Map<number, DutyStat>, { duties?: CadreDuty[]; cl: Cadre[]; set: Settings; idx: DutyIdx }>();
+const idxCache = new WeakMap<
+  Map<number, DutyStat>,
+  { duties?: CadreDuty[]; cl: Cadre[]; set: Settings; idx: DutyIdx }
+>();
 const NO_DUTIES: CadreDuty[] = [];
 /** Index cid → day → duties. Rebuilt only when the duty log, the schedule or the list changes. */
 export function dutyIndex(s: AppState): DutyIdx {
@@ -135,7 +138,7 @@ const baseOf = (s: AppState, c: Cadre): { base: number; extra: number } => {
 // Takes part in the schedule of the month: has a group, or a duty that month, and is not «light duties, none».
 const inPlan = (s: AppState, c: Cadre, ym: string, roster: number): boolean => {
   const p = personOf(s, c.id);
-  return (!!p.group || roster > 0) && !(p.none && (!p.none.until || p.none.until >= ym + '-01'));
+  return (groupsOf(p).length > 0 || roster > 0) && !(p.none && (!p.none.until || p.none.until >= ym + '-01'));
 };
 /** The limit of a member for the month `ym`. */
 export function monthLimit(s: AppState, c: Cadre, ym: string, exclude?: string): MonthLimit {
@@ -151,6 +154,7 @@ export function monthLimit(s: AppState, c: Cadre, ym: string, exclude?: string):
       if (inPlan(s, c, pm, prev.roster)) carry = carryOf(s, c, pm, base, prev.done);
     }
   }
-  const nextCarry = cfg.carry && planned.has(ym) && inPlan(s, c, ym, cnt.roster) ? carryOf(s, c, ym, base, cnt.done) : 0;
+  const nextCarry =
+    cfg.carry && planned.has(ym) && inPlan(s, c, ym, cnt.roster) ? carryOf(s, c, ym, base, cnt.done) : 0;
   return { ...cnt, cat: catOf(s, c), base, effBase: Math.max(0, base + carry), extra, carry, nextCarry };
 }

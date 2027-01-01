@@ -5,6 +5,8 @@
 //   shared Dialog, Select and Button, BEM classes in dutyHand.css. The user writes the TOTAL of the month per duty; the
 //   grey «εφ. N» is what the app already has with a date.
 // Covering test: test/duty-hand.test.ts.
+import { dutyShows } from '../../../shared/lib/dutyShows';
+import { useStore } from '../../../shared/model';
 import { Button, Dialog, Select } from '../../../shared/ui';
 import { useDutyHand, type DutyHand } from '../model/useDutyHand';
 import { handGrid, HandRow } from './HandRow';
@@ -54,6 +56,7 @@ function bar(H: DutyHand) {
 /** The grid of the month totals written by hand. */
 export function DutyHandDialog({ ym, onClose }: DutyHandDialogProps) {
   const H = useDutyHand(ym, onClose);
+  const { cadre } = dutyShows(useStore().state.settings);
   const footer = (
     <>
       <Button
@@ -74,7 +77,9 @@ export function DutyHandDialog({ ym, onClose }: DutyHandDialogProps) {
     <Dialog size="xl" title="Υπηρεσίες του μήνα με το χέρι" dirty={H.dirty} onClose={onClose} footer={footer}>
       {bar(H)}
       <p className="note hand-dlg__note">
-        Γράψε το σύνολο του μήνα για κάθε υπηρεσία. Ο γκρι αριθμός είναι όσες έχει ήδη η εφαρμογή με ημερομηνία. Όσες
+        Γράψε το σύνολο του μήνα για κάθε υπηρεσία, όχι πόσες θες να προστεθούν. Ο γκρι αριθμός «εφ.» είναι όσες έχει ήδη
+        η εφαρμογή με ημερομηνία και μετρούν μέσα στο σύνολο. Παράδειγμα: έχει «εφ. 1» και θες 4 στον μήνα, γράψε 4 (όχι 3).
+        Όλα τα άτομα είναι σε έναν πίνακα: γράψε και πάτα Tab για το επόμενο κουτί, και μετά μία φορά «Αποθήκευση». Όσες
         γράψει η εφαρμογή μετά την αποθήκευση προστίθενται.
       </p>
       <div className="hand" key={H.ym + ':' + H.gen}>
@@ -86,10 +91,14 @@ export function DutyHandDialog({ ym, onClose }: DutyHandDialogProps) {
             </span>
           ))}
           <span>Από αυτές ΣΚ/αργία</span>
-          <span>Σύνολο μήνα</span>
+          <span>
+            <span data-tip="Όλες οι υπηρεσίες του μήνα μαζί: ό,τι έχει η εφαρμογή με ημερομηνία και ό,τι έγραψες. Το «ΣΚ/αργία» δεν προστίθεται, είναι μέρος τους.">
+              Σύνολο μήνα
+            </span>
+          </span>
         </div>
         {H.shown.map((r, i) => (
-          <HandRow key={r.p.id} r={r} ri={i} cols={H.cols} draft={H.draft} onEdit={H.onEdit} />
+          <HandRow key={r.p.id} r={r} ri={i} cols={H.cols} draft={H.draft} onEdit={H.onEdit} noCadre={!cadre} />
         ))}
       </div>
       <p className="note hand-dlg__keys">

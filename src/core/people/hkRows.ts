@@ -9,7 +9,8 @@
 // @decision Michael 18/10: the user can add ΗΚΑΙ rows («Ίλαρχος, Λοχαγός, Ταγματάρχης…»).
 // Covering tests: test/lists.test.ts, test/origin.test.ts, test/cadre-tab.test.ts.
 import { TYPES, type TypeKey } from '../model/status';
-import { itemKey, originRow, rankTxt, SCHOOL_MOVE } from './ranks';
+import { itemKey, originRow, rankTxt } from './ranks';
+import { type ReadyOpts, readyFor } from './readyItems';
 import type { HkColDef, UserLists, ListId, ListItem } from '../model/lists';
 
 /**
@@ -29,10 +30,15 @@ export const HK_NCO = [
   'ΟΒΑ Στρατιώτης',
   'Στρατιώτες',
 ];
-/** The ΗΚΑΙ rows: officers, other ranks, and the names of the user's own rows. */
+/**
+ * The ΗΚΑΙ rows: officers, other ranks, civilians (own rows of the group `civ` only: they come after «ΣΥΝΟΛΟ ΟΠΛΙΤΩΝ»
+ * and count only in «ΓΕΝΙΚΟ ΣΥΝΟΛΟ»), and the names of the user's own rows.
+ * @decision Michael 11/12 (PR 2.23): a civilian (Μ.Υ.) is not an Οπλίτης; the total strength stays the same.
+ */
 export interface HkRows {
   off: string[];
   nco: string[];
+  civ: string[];
   own: Set<string>;
 }
 const rowsIdx = new WeakMap<object, HkRows>();
@@ -41,11 +47,12 @@ const rowsIdx = new WeakMap<object, HkRows>();
  */
 export function hkRowsOf(lists?: UserLists): HkRows {
   const key = lists?.hkRows;
-  if (!key?.length) return { off: HK_OFFICERS, nco: HK_NCO, own: new Set() };
+  if (!key?.length) return { off: HK_OFFICERS, nco: HK_NCO, civ: [], own: new Set() };
   let r = rowsIdx.get(key);
   if (r) return r;
   const off = [...HK_OFFICERS],
-    nco = [...HK_NCO];
+    nco = [...HK_NCO],
+    civ: string[] = [];
   const own = new Set<string>();
   const taken = new Set([...off, ...nco, 'ΣΥΝΟΛΟ ΑΞΚΩΝ', 'ΣΥΝΟΛΟ ΟΠΛΙΤΩΝ', 'ΓΕΝΙΚΟ ΣΥΝΟΛΟ'].map(itemKey));
   for (const x of key) {
@@ -53,18 +60,18 @@ export function hkRowsOf(lists?: UserLists): HkRows {
     if (!k || taken.has(k)) continue;
     taken.add(k);
     own.add(x.name);
-    const list = x.grp === 'off' ? off : nco;
+    const list = x.grp === 'off' ? off : x.grp === 'civ' ? civ : nco;
     const i = x.after ? list.indexOf(x.after) : -1;
     list.splice(i >= 0 ? i + 1 : list.length, 0, x.name);
   }
-  r = { off, nco, own };
+  r = { off, nco, civ, own };
   rowsIdx.set(key, r);
   return r;
 }
-/** All rows in form order. */
+/** All rows in form order (officers, other ranks, then the civilian rows after the total of the other ranks). */
 export const hkRowList = (lists?: UserLists) => {
   const r = hkRowsOf(lists);
-  return [...r.off, ...r.nco];
+  return [...r.off, ...r.nco, ...r.civ];
 };
 /**
  * Rows a cadre member can go into: all except «Στρατιώτες», plus the user's own. Below ΣΥΝΟΛΟ ΑΞΚΩΝ everybody is
@@ -98,11 +105,16 @@ export function hkOfRank(
 }
 
 /** A user's own list item by name (ignoring accents and dots), or undefined. */
-export const userItem = (lists: UserLists | undefined, id: ListId, name: string | undefined): ListItem | undefined => {
+export const userItem = (
+  lists: UserLists | undefined,
+  id: ListId,
+  name: string | undefined,
+  ready?: ReadyOpts,
+): ListItem | undefined => {
   const k = itemKey(name || '');
   const own = k ? (lists?.[id]?.add || []).find((x) => itemKey(x.name) === k) : undefined;
-  // «ΣΧΟΛΕΙΟ» is ready for every unit (ranks.ts SCHOOL_MOVE) until the user has an item of that name
-  return own || (id === 'moveWhys' && k === itemKey(SCHOOL_MOVE.name) ? SCHOOL_MOVE : undefined);
+  // «ΣΧΟΛΕΙΟ» is ready for every unit until the user has an item of that name; the ready leave kinds only with `ready`
+  return own || readyFor(id, ready).find((x) => itemKey(x.name) === k);
 };
 /**
  * ΗΚΑΙ columns: prevented (HK_K) and absent (HK_A), as [key, short label, full label]. They are here and not in
@@ -162,8 +174,10 @@ export function hkColsOf(lists?: Pick<UserLists, 'hkCols'> | null): HkColDef[] {
   return r;
 }
 /** The own column with this key, if it is still in the settings. */
-export const hkColOwn = (key: string | undefined | null, lists?: Pick<UserLists, 'hkCols'> | null): HkColDef | undefined =>
-  key && lists?.hkCols?.length ? hkColsOf(lists).find((x) => x.key === key) : undefined;
+export const hkColOwn = (
+  key: string | undefined | null,
+  lists?: Pick<UserLists, 'hkCols'> | null,
+): HkColDef | undefined => (key && lists?.hkCols?.length ? hkColsOf(lists).find((x) => x.key === key) : undefined);
 /** Is `key` a prevented column of the ΗΚΑΙ, base or own? (`bl` is not a column.) */
 export const isKolCol = (key: string | undefined | null, lists?: Pick<UserLists, 'hkCols'> | null): boolean =>
   !!key && (HK_K.some((x) => x[0] === key && key !== 'bl') || hkColOwn(key, lists)?.grp === 'kol');
@@ -202,7 +216,8 @@ export const OWN_COL_TAG = ' (δική σου στήλη)';
  * undefined. An own column counts only while it is in the settings: if it is deleted the duty goes back to the default.
  */
 export const svcColOk = (c: unknown, lists?: Pick<UserLists, 'hkCols'> | null): string | undefined =>
-  typeof c === 'string' && (SVC_KOL_COLS.some((x) => x[0] === c) || HK_A.some((x) => x[0] === c) || !!hkColOwn(c, lists))
+  typeof c === 'string' &&
+  (SVC_KOL_COLS.some((x) => x[0] === c) || HK_A.some((x) => x[0] === c) || !!hkColOwn(c, lists))
     ? c
     : undefined;
 /** Is this column one of the absent columns (the duty is outside the camp)? */
@@ -245,27 +260,45 @@ export const hkClaimOf = (lists: UserLists | undefined, rank: string, origin?: s
   hkRowClaim(lists, rank, grp) ||
   (origin ? hkRowClaim(lists, origin, grp) : undefined);
 /**
+ * The ΗΚΑΙ row the user chose for a built-in cadre rank (PR 2.35), or undefined (nothing stored, or the row is gone).
+ * @see test/pr235-rank-row.test.ts
+ */
+export function rankRowOf(lists: UserLists | undefined, rank: string): string | undefined {
+  const row = lists?.cadreRow?.[itemKey(rank)];
+  return row && hkCadreRows(lists).includes(row) ? row : undefined;
+}
+/**
  * Guesses the ΗΚΑΙ category from the rank (and origin) the user typed; what was set in Λίστες comes first. ΕΠΟΠ/ΟΒΑ
  * count on their own row only as soldiers: an ΕΠΟΠ ΛΧΙΑΣ is among the Λοχίες.
  */
-export function guessHk(rank: string, lists?: UserLists, origin?: string): string {
+export const guessHk = (rank: string, lists?: UserLists, origin?: string): string =>
+  guessHkKnown(rank, lists, origin) ?? 'Λοχίες';
+/**
+ * Like `guessHk`, but undefined for a rank the app does not know (e.g. «ΜΥ», a civilian): `guessHk` puts it in «Λοχίες»
+ * without asking, so the cadre import asks first (PR 2.28, P-013).
+ * @see test/pr228-rank-ask.test.ts
+ */
+export function guessHkKnown(rank: string, lists?: UserLists, origin?: string): string | undefined {
   const claim = hkClaimOf(lists, rank, origin);
   if (claim) return claim;
+  // the row chosen in Λίστες › Βαθμοί στελεχών for this rank (PR 2.35); nothing stored = the rules below, as always
+  const chosen = rankRowOf(lists, rank);
+  if (chosen) return chosen;
   const own = hkOfRank(lists, 'cadreRanks', rank);
   if (own && hkCadreRows(lists).includes(own)) return own;
   const r = rank.toUpperCase().replace(/[.\s]/g, '');
-  if (/ΕΠΧ|ΕΠΙΛΑΡΧ|ΕΠΛΧΟ|ΤΧΗΣ/.test(r)) return 'Επίλαρχοι';
+  if (/ΕΠΧ(?!ΙΑ)|ΕΠΙΛΑΡΧ|ΕΠΛΧΟ|ΤΧΗΣ/.test(r)) return 'Επίλαρχοι';
   if (/ΑΝΘΥΠΑΣ|ΑΝΘΣΤ/.test(r)) return 'Ανθυπασπιστές';
   if (/ΑΝΘΛΧ|ΑΝΘΥΠΙΛ|ΑΝΘΛΓ|ΥΠΛΓ|ΥΠΛΧ/.test(r)) return 'Ανθυπίλαρχοι-Ανθλγοι';
-  if (/ΙΛΧ|ΙΛΑΡΧ|ΛΓΟΣ/.test(r)) return 'Ίλαρχοι';
+  if (/ΙΛΧ(?!ΙΑ)|ΙΛΑΡΧ|ΛΓΟΣ/.test(r)) return 'Ίλαρχοι';
   if (/ΔΕΑ/.test(r)) return 'ΔΕΑ';
   if (/ΑΡΧΙΛ|ΑΛΧΙ/.test(r)) return 'Αρχιλοχίες';
-  if (/ΕΠΙΛ|ΕΠΛΧΙ/.test(r)) return 'Επιλοχίες';
+  if (/ΕΠΙΛ|ΕΠΛΧΙ|ΕΠΧΙΑ/.test(r)) return 'Επιλοχίες';
   if (/ΛΧΙΑΣ|ΛΟΧΙΑΣ/.test(r)) return 'Λοχίες';
   if (/ΔΝΕΑΣ|ΔΕΚΑΝ/.test(r)) return 'Δεκανείς';
   if (/ΕΠΟΠ/.test(r)) return 'ΕΠΟΠ Στρατιώτης';
   if (/ΟΒΑ/.test(r)) return 'ΟΒΑ Στρατιώτης';
   // soldier on the cadre list: ΕΠΟΠ or ΟΒΑ (the origin says which)
   if (/^ΣΤΡ$|^ΣΤΡΑΤΙΩΤ/.test(r)) return originRow(origin) || 'ΕΠΟΠ Στρατιώτης';
-  return originRow(origin) || 'Λοχίες';
+  return originRow(origin) || undefined;
 }

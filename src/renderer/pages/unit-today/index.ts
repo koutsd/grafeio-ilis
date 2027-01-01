@@ -1,14 +1,22 @@
-// Public API of pages/unit-today: the collective «Σήμερα · Όλη η Μονάδα» (shown by the shell in the scope «Όλη η Μονάδα»).
+// Public API of pages/unit-today: the collective «Σήμερα» of a total (shown by the shell in the scope «Όλη η Μονάδα»).
 // Import from here only (the architecture test rejects deep imports from other layers).
 export { PickOffice } from './ui/PickOffice';
 export { UnitToday } from './ui/UnitToday';
 export {
+  closedOffices,
+  HEADS,
   lateNote,
   lateOffices,
-  officeColumn,
+  markOf,
+  noSplitNames,
+  noSplitNote,
+  officesBelow,
+  packsText,
   seeWord,
-  unitRows,
-  unitTitle,
-  unitTotal,
-  type UnitRow,
+  splitTotal,
+  STRENGTH,
+  tableTitle,
+  todayCells,
+  todayMarks,
+  todayTotal,
 } from './model/view';

@@ -8,6 +8,7 @@ import type { StatusCmd } from '../../../../core/duty/planChange';
 import { KOL_NO_COL, type TypeKey } from '../../../../shared/domain';
 import type { ISODate } from '../../../../shared/dates';
 import type { ListItem } from '../../../../core/model/lists';
+import type { PunOrder } from '../../../../core/statuses/punServe';
 import type { StatusPick } from './statusPicks';
 import { preOfDraft } from '../../../entities/status';
 
@@ -28,6 +29,8 @@ export interface DeclareInitial {
   note?: string;
   by?: string;
   reason?: string;
+  /** The level of command of a saved penalty (correction). */
+  byLvl?: string;
   on?: ISODate;
   fromTime?: string;
   toTime?: string;
@@ -40,6 +43,11 @@ export interface DeclareInitial {
   extend?: boolean;
   /** A leave with an early departure: the official first day (`from`/`fromTime` are the early departure). */
   leaveFrom?: ISODate;
+  /** The saved days that are not charged, and the «στην υπηρεσία» mark of an Αναρρωτική (correction, extension). */
+  free?: number;
+  onDuty?: boolean;
+  /** APS: the saved mark of the decision for 15 more days. */
+  more?: boolean;
 }
 
 /** The fields of the declaration while they are typed (all present; empty string = not filled). */
@@ -52,6 +60,10 @@ export interface DeclareDraft {
   kind: string;
   by: string;
   reason: string;
+  /** «Διοικητής» of a penalty (core/statuses/punLevels.ts id), '' = not written. */
+  byLvl: string;
+  /** The answer to «Έχει ήδη ποινή», '' = the default of the question. */
+  punOrder: '' | PunOrder;
   on: ISODate;
   fromTime: string;
   toTime: string;
@@ -64,6 +76,11 @@ export interface DeclareDraft {
   pre: boolean;
   preDate: string;
   preTime: string;
+  /** «Μέρες που δεν χρεώνονται» as typed; null = not typed: a new leave follows the holidays at its ends. */
+  free: string | null;
+  onDuty: boolean;
+  /** APS: «Υπάρχει απόφαση για 15 μέρες ακόμα». */
+  more: boolean;
 }
 
 /**
@@ -89,6 +106,8 @@ export const initialDraft = (
     kind: initial.kind || (initial.type === 'LEAVE' ? leaveKinds[0] : initial.type === 'PUN' ? punKinds[0] : ''),
     by: initial.by || '',
     reason: initial.reason || '',
+    byLvl: initial.byLvl || '',
+    punOrder: '',
     on: initial.on || today,
     fromTime: pre.fromTime,
     toTime: initial.toTime || '',
@@ -100,6 +119,10 @@ export const initialDraft = (
     pre: pre.pre,
     preDate: pre.preDate,
     preTime: pre.preTime,
+    // a correction shows what was saved (empty when none): no number is proposed for it
+    free: initial.replace ? (initial.free ? String(initial.free) : '') : null,
+    onDuty: !!initial.onDuty,
+    more: !!initial.more,
   };
 };
 
@@ -126,11 +149,17 @@ export interface CmdParts {
   /** PR 2.5: the open hospitals to close at the start (P-257) and «Βγάλε τις εξόδους…» (P-237); `[]` / false = nothing. */
   closeIds: string[];
   dropOuts: boolean;
+  /** Days of the leave that are not charged; 0 = none. */
+  free: number;
+  /** «Επίπληξη»: one day, no «Έως». */
+  reprimand?: boolean;
+  /** What to do with a penalty he already has; only for a new στέρηση, κράτηση or φυλάκιση. */
+  punOrder?: PunOrder;
 }
 
 /** The command of the draft: only the fields that belong to the type, the rest `undefined`. */
 export function statusCmdOf(draft: DeclareDraft, x: CmdParts): StatusCmd {
-  const { pre: _pre, preDate: _preDate, preTime: _preTime, ...cmd } = draft;
+  const { pre: _pre, preDate: _preDate, preTime: _preTime, free: _free, punOrder: _order, byLvl, onDuty, more, ...cmd } = draft;
   const isPun = cmd.type === 'PUN';
   const isKol = cmd.type === 'KOL';
   // early departure (Michael 28/11): from = the day he leaves, fromTime = its time, leaveFrom = the official day
@@ -139,6 +168,9 @@ export function statusCmdOf(draft: DeclareDraft, x: CmdParts): StatusCmd {
   return {
     ...cmd,
     open: x.open || undefined,
+    ...(x.reprimand ? { to: cmd.from } : {}),
+    byLvl: (isPun && byLvl) || undefined,
+    punOrder: x.punOrder,
     kind: x.hasKind ? cmd.kind : x.med ? x.med.name : cmd.type === 'APS' && cmd.kind ? cmd.kind : undefined,
     note: cmd.note || undefined,
     by: isPun ? cmd.by : undefined,
@@ -156,6 +188,9 @@ export function statusCmdOf(draft: DeclareDraft, x: CmdParts): StatusCmd {
     hkCol: isKol && cmd.minus ? cmd.hkCol : undefined,
     noOut: (isKol && cmd.noOut) || undefined,
     dest: x.isAbs && cmd.dest.trim() ? cmd.dest : undefined,
+    free: x.free || undefined,
+    onDuty: (cmd.type === 'SICK' && onDuty) || undefined,
+    more: (cmd.type === 'APS' && more) || undefined,
   };
 }
 

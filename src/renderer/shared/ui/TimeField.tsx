@@ -13,6 +13,8 @@ import { dutyStartOf } from '../../../shared/domain';
 import { normTime } from '../../../shared/hours';
 import { HK } from '../../../shared/unit';
 import { useStore } from '../model/store';
+import { dutyShows } from '../lib/dutyShows';
+import { tipProps, type TipId } from '../lib/fieldTips';
 import { Combo, type ComboOpt } from './Combo';
 
 const HALF_HOURS = Array.from({ length: 48 }, (_, i) => String(i >> 1).padStart(2, '0') + (i % 2 ? ':30' : ':00'));
@@ -29,10 +31,12 @@ export type TimeQuick = [string, string][];
 export function useTimeOptions(quick?: TimeQuick, now?: boolean): ComboOpt[] {
   const { state } = useStore();
   const r = state.rules;
+  // the hours of a closed function are not offered (@decision Michael 23/12)
+  const { guard, outs, hkai } = dutyShows(state.settings);
   const base: TimeQuick = [
-    [dutyStartOf(state.settings), 'αλλαγή υπηρεσίας'],
-    ...[1, 2, 3, 4, 5, 6, 0].map((w) => [weekRow(r, w).out, 'ώρα εξόδου'] as [string, string]),
-    [r.hkTime || DEFAULT_HK_TIME, 'ώρα ' + HK()],
+    ...(guard ? [[dutyStartOf(state.settings), 'αλλαγή υπηρεσίας'] as [string, string]] : []),
+    ...(outs ? [1, 2, 3, 4, 5, 6, 0].map((w) => [weekRow(r, w).out, 'ώρα εξόδου'] as [string, string]) : []),
+    ...(hkai ? [[r.hkTime || DEFAULT_HK_TIME, 'ώρα ' + HK()] as [string, string]] : []),
   ];
   const top = [...(now ? [[nowHM(), 'τώρα'] as [string, string]] : []), ...(quick || []), ...base].filter(
     ([t], i, a) => a.findIndex((x) => x[0] === t) === i,
@@ -54,15 +58,17 @@ export interface TimeFieldProps {
   help?: string;
   quick?: TimeQuick;
   now?: boolean;
+  /** PE.5: the id of a tip in shared/lib/fieldTips.ts. */
+  tip?: TipId;
 }
 
 /** The time field with its label and help line. */
-export function TimeField({ id, label, value, onChange, help, quick, now }: TimeFieldProps) {
+export function TimeField({ id, label, value, onChange, help, quick, now, tip }: TimeFieldProps) {
   const bad = normTime(value) == null;
   const opts = useTimeOptions(quick, now);
   return (
     <div className="field">
-      <label className="field__label" htmlFor={id}>
+      <label className="field__label" htmlFor={id} {...tipProps(tip)}>
         {label}
       </label>
       <Combo

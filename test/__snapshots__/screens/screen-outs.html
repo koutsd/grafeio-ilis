@@ -150,6 +150,8 @@
         </div>
         <ul class="rows">
           <li>
+            <input type="checkbox" aria-label="Γύρισε: ΦΑΝΤΑΣΙΟΣ"/>
+             
             <button type="button" class="linkish">
               <span>
                 <span class="rk">
@@ -163,9 +165,14 @@
                 ΚΑ
               </span>
                20:00 · Θαλαμοφύλακας 4ος
+              <button type="button" class="ui-btn ui-btn--ghost ui-btn--sm" data-tip="Γύρισε νωρίτερα: η άδεια τελειώνει τώρα">
+                Γύρισε
+              </button>
             </span>
           </li>
           <li>
+            <input type="checkbox" aria-label="Γύρισε: ΠΡΟΣΩΡΙΝΟΣ"/>
+             
             <button type="button" class="linkish">
               <span>
                 <span class="rk">
@@ -179,6 +186,9 @@
                 ΚΑ
               </span>
                πρωί · Λ/Υ από 14:00
+              <button type="button" class="ui-btn ui-btn--ghost ui-btn--sm" data-tip="Γύρισε νωρίτερα: η άδεια τελειώνει τώρα">
+                Γύρισε
+              </button>
             </span>
           </li>
         </ul>
@@ -189,6 +199,8 @@
         </div>
         <ul class="rows">
           <li>
+            <input type="checkbox" aria-label="Γύρισε: ΘΕΩΡΗΤΙΚΟΣ"/>
+             
             <button type="button" class="linkish">
               <span>
                 <span class="rk">
@@ -202,6 +214,9 @@
                 Αναρρωτική
               </span>
                πρωί · Λ/Υ από 14:00
+              <button type="button" class="ui-btn ui-btn--ghost ui-btn--sm" data-tip="Γύρισε νωρίτερα: η άδεια τελειώνει τώρα">
+                Γύρισε
+              </button>
             </span>
           </li>
         </ul>
@@ -237,7 +252,7 @@
     </span>
     <div class="next-step__text">
       <p class="next-step__title">
-        5 μπορούν να βγουν, 7 δεν μπορούν
+        3 ακόμα μπορούν να βγουν (2 έχουν ήδη επιλογή), 7 δεν μπορούν
       </p>
       <p class="next-step__sub">
         Όσοι έχουν υπηρεσία, ποινή ή ιατρικό μένουν. Η εφαρμογή γράφει τον λόγο κάτω από το όνομα.
@@ -251,17 +266,44 @@
   </div>
   <div class="toolbar outs__find">
     <input type="search" class="ui-input" aria-label="Αναζήτηση" placeholder="Γράψε επώνυμο…" value=""/>
-    <span class="outs__sel">
-      Θάλαμος:
-      <button aria-label="Θάλαμος" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" class="ui-dd ui-input">
-        <span class="ui-dd__v">
-          Όλοι
-        </span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" width="16" height="16">
-          <path d="M6 9l6 6 6-6"/>
-        </svg>
+    <div class="outs__rooms" role="group" aria-label="Θάλαμος">
+      <span class="outs__rooms-label">
+        Θάλαμος:
+      </span>
+      <button type="button" class="ui-chip" aria-pressed="true">
+        Όλοι
       </button>
-    </span>
+      <button type="button" class="ui-chip" aria-pressed="false" aria-label="Θάλαμος 1: 0 από 2 βγαίνουν" data-tip="Θάλαμος 1 · 0/2 βγαίνουν">
+        1
+      </button>
+      <button type="button" class="ui-chip" aria-pressed="false" aria-label="Θάλαμος 2: 1 από 2 βγαίνουν" data-tip="Θάλαμος 2 · 1/2 βγαίνουν">
+        2
+      </button>
+      <button type="button" class="ui-chip" aria-pressed="false" aria-label="Θάλαμος 3: 0 από 1 βγαίνουν" data-tip="Θάλαμος 3 · 0/1 βγαίνουν">
+        3
+      </button>
+      <button type="button" class="ui-chip" aria-pressed="false" aria-label="Θάλαμος 4: 0 από 1 βγαίνουν" data-tip="Θάλαμος 4 · 0/1 βγαίνουν">
+        4
+      </button>
+      <button type="button" class="ui-chip" aria-pressed="false" aria-label="Θάλαμος 5: 1 από 1 βγαίνουν" data-tip="Θάλαμος 5 · 1/1 βγαίνουν">
+        5
+      </button>
+      <button type="button" class="ui-chip" aria-pressed="false" aria-label="Θάλαμος 6: 0 από 1 βγαίνουν" data-tip="Θάλαμος 6 · 0/1 βγαίνουν">
+        6
+      </button>
+      <button type="button" class="ui-chip" aria-pressed="false" aria-label="Θάλαμος 7: 0 από 1 βγαίνουν" data-tip="Θάλαμος 7 · 0/1 βγαίνουν">
+        7
+      </button>
+      <button type="button" class="ui-chip" aria-pressed="false" aria-label="Θάλαμος 8: 0 από 1 βγαίνουν" data-tip="Θάλαμος 8 · 0/1 βγαίνουν">
+        8
+      </button>
+      <button type="button" class="ui-chip" aria-pressed="false" aria-label="Θάλαμος 9: 0 από 1 βγαίνουν" data-tip="Θάλαμος 9 · 0/1 βγαίνουν">
+        9
+      </button>
+      <button type="button" class="ui-chip" aria-pressed="false" aria-label="Θάλαμος 10: 0 από 1 βγαίνουν" data-tip="Θάλαμος 10 · 0/1 βγαίνουν">
+        10
+      </button>
+    </div>
     <span class="outs__sel">
       Σειρά:
       <button aria-label="Σειρά" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" class="ui-dd ui-input">
@@ -332,10 +374,10 @@
             <button type="button" class="is-away is-away--info" data-tip="Σε άδεια: δεν είναι ούτε εξοδούχος ούτε παραμένων. Για να μείνει μέσα, άλλαξε την άδεια." aria-pressed="true">
               Σε άδεια
             </button>
-            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (ΚΑ έως 13/11): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
+            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (ΚΑ έως 13/11): θα ζητηθεί επιβεβαίωση" aria-label="Έξοδος: Δεν βγαίνει έξοδο (ΚΑ έως 13/11): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
               Έξοδος ⚠
             </button>
-            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (ΚΑ έως 13/11): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
+            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (ΚΑ έως 13/11): θα ζητηθεί επιβεβαίωση" aria-label="Διανυκτέρευση: Δεν βγαίνει έξοδο (ΚΑ έως 13/11): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
               Διανυκτέρευση ⚠
             </button>
           </div>
@@ -366,10 +408,10 @@
             <button type="button" class="is-away is-away--bad" data-tip="Σε άδεια: δεν είναι ούτε εξοδούχος ούτε παραμένων. Για να μείνει μέσα, άλλαξε την άδεια." aria-pressed="true">
               Σε άδεια
             </button>
-            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (Αναρρωτική έως 10/11): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
+            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (Αναρρωτική έως 10/11): θα ζητηθεί επιβεβαίωση" aria-label="Έξοδος: Δεν βγαίνει έξοδο (Αναρρωτική έως 10/11): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
               Έξοδος ⚠
             </button>
-            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (Αναρρωτική έως 10/11): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
+            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (Αναρρωτική έως 10/11): θα ζητηθεί επιβεβαίωση" aria-label="Διανυκτέρευση: Δεν βγαίνει έξοδο (Αναρρωτική έως 10/11): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
               Διανυκτέρευση ⚠
             </button>
           </div>
@@ -462,10 +504,10 @@
             <button type="button" class="is-nowarn" aria-pressed="true">
               Μένει
             </button>
-            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (Έχει υπηρεσία: Θαλαμοφύλακας 2ος): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
+            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (Έχει υπηρεσία: Θαλαμοφύλακας 2ος): θα ζητηθεί επιβεβαίωση" aria-label="Έξοδος: Δεν βγαίνει έξοδο (Έχει υπηρεσία: Θαλαμοφύλακας 2ος): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
               Έξοδος ⚠
             </button>
-            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (Έχει υπηρεσία: Θαλαμοφύλακας 2ος): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
+            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (Έχει υπηρεσία: Θαλαμοφύλακας 2ος): θα ζητηθεί επιβεβαίωση" aria-label="Διανυκτέρευση: Δεν βγαίνει έξοδο (Έχει υπηρεσία: Θαλαμοφύλακας 2ος): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
               Διανυκτέρευση ⚠
             </button>
           </div>
@@ -496,10 +538,10 @@
             <button type="button" class="is-away is-away--info" data-tip="Σε άδεια: δεν είναι ούτε εξοδούχος ούτε παραμένων. Για να μείνει μέσα, άλλαξε την άδεια." aria-pressed="true">
               Σε άδεια
             </button>
-            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (ΚΑ έως 10/11): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
+            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (ΚΑ έως 10/11): θα ζητηθεί επιβεβαίωση" aria-label="Έξοδος: Δεν βγαίνει έξοδο (ΚΑ έως 10/11): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
               Έξοδος ⚠
             </button>
-            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (ΚΑ έως 10/11): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
+            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (ΚΑ έως 10/11): θα ζητηθεί επιβεβαίωση" aria-label="Διανυκτέρευση: Δεν βγαίνει έξοδο (ΚΑ έως 10/11): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
               Διανυκτέρευση ⚠
             </button>
           </div>
@@ -592,10 +634,10 @@
             <button type="button" class="is-nowarn" aria-pressed="true">
               Μένει
             </button>
-            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (Έχει υπηρεσία: Δ/Υ): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
+            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (Έχει υπηρεσία: Δ/Υ): θα ζητηθεί επιβεβαίωση" aria-label="Έξοδος: Δεν βγαίνει έξοδο (Έχει υπηρεσία: Δ/Υ): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
               Έξοδος ⚠
             </button>
-            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (Έχει υπηρεσία: Δ/Υ): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
+            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (Έχει υπηρεσία: Δ/Υ): θα ζητηθεί επιβεβαίωση" aria-label="Διανυκτέρευση: Δεν βγαίνει έξοδο (Έχει υπηρεσία: Δ/Υ): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
               Διανυκτέρευση ⚠
             </button>
           </div>
@@ -626,10 +668,10 @@
             <button type="button" class="is-nowarn" aria-pressed="true">
               Μένει
             </button>
-            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (ΕΥ έως 11/11): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
+            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (ΕΥ έως 11/11): θα ζητηθεί επιβεβαίωση" aria-label="Έξοδος: Δεν βγαίνει έξοδο (ΕΥ έως 11/11): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
               Έξοδος ⚠
             </button>
-            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (ΕΥ έως 11/11): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
+            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (ΕΥ έως 11/11): θα ζητηθεί επιβεβαίωση" aria-label="Διανυκτέρευση: Δεν βγαίνει έξοδο (ΕΥ έως 11/11): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
               Διανυκτέρευση ⚠
             </button>
           </div>
@@ -691,10 +733,10 @@
             <button type="button" class="is-away is-away--info" data-tip="Σε άδεια: δεν είναι ούτε εξοδούχος ούτε παραμένων. Για να μείνει μέσα, άλλαξε την άδεια." aria-pressed="true">
               Σε άδεια
             </button>
-            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (ΚΑ): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
+            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (ΚΑ): θα ζητηθεί επιβεβαίωση" aria-label="Έξοδος: Δεν βγαίνει έξοδο (ΚΑ): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
               Έξοδος ⚠
             </button>
-            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (ΚΑ): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
+            <button type="button" class="is-warn" data-tip="Δεν βγαίνει έξοδο (ΚΑ): θα ζητηθεί επιβεβαίωση" aria-label="Διανυκτέρευση: Δεν βγαίνει έξοδο (ΚΑ): θα ζητηθεί επιβεβαίωση" aria-pressed="false">
               Διανυκτέρευση ⚠
             </button>
           </div>
@@ -746,13 +788,13 @@
         </svg>
         Δες το χαρτί
       </button>
-      <button type="button" class="ui-btn ui-btn--outline ui-btn--sm" data-tip="Βγαίνει το Excel και ανοίγει προεπισκόπηση εκτύπωσης. Δεν χρειάζεται Excel.">
+      <button type="button" class="ui-btn ui-btn--outline ui-btn--sm" data-pname="ΕΞΟΔΟΥΧΟΙ Δευ 09/11" data-tip="Βγαίνει το Excel και ανοίγει προεπισκόπηση εκτύπωσης. Δεν χρειάζεται Excel.">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M7 9V3h10v6"/>
           <rect x="3" y="9" width="18" height="8" rx="1.5"/>
           <path d="M7 14h10v7H7z"/>
         </svg>
-        Εκτύπωση ΕΞΟΔΟΥΧΟΙ Δευ 09/11
+        Εκτύπωση
       </button>
       <button type="button" class="ui-btn ui-btn--outline ui-btn--sm">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">

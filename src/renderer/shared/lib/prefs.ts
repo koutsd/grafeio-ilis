@@ -7,6 +7,10 @@
 // FROZEN: the keys `grafeio.prefs`, `grafeio.nav` (old menu key, migrated once) and `grafeio.recent`, and the JSON
 //   format they are written in (CLAUDE.md hard rule 3).
 import { createContext, useContext } from 'react';
+import type { CardTicks } from './cardPrefs';
+import { dockOf } from './dockPrefs';
+import { tipsOf } from './tipsPrefs';
+import { lettersOf, zoomOf } from './sizePrefs';
 
 export interface Prefs {
   theme: 'auto' | 'light' | 'dark';
@@ -18,10 +22,37 @@ export interface Prefs {
   calWarn: boolean;
   /** The alert of the Excel files that the user closed on «Σήμερα» (PR 2.9, optional): its words; a different alert shows again. */
   srcSeen?: string;
+  /** «Τέλος άδειας σήμερα» of «Σήμερα»: the day and the ids of the leaves the user said came back (PR 3.1, optional): «ΕΕΕΕ-ΜΜ-ΗΗ:id,id». */
+  endSeen?: string;
+  /** Zoom of the whole window in percent (PE.3, optional; missing = 100). Steps: `ZOOM_STEPS` in sizePrefs.ts. */
+  zoom?: number;
+  /** Size of the letters (PE.3, optional; missing = 'l' = Μεγάλα). */
+  letters?: 'n' | 'l' | 'xl';
+  /** The one-time note «Τα γράμματα μεγάλωσαν» was shown or is not needed (PE.3, optional). */
+  sizeSeen?: boolean;
+  /** Width of the side windows (PE.6, optional; missing = 'wide' = Φαρδύ). See dockPrefs.ts. */
+  dock?: 'narrow' | 'wide';
+  /** Help on the fields (PE.5, optional; missing = 'q' = with «?»). See tipsPrefs.ts. */
+  tips?: 'q' | 'hover' | 'off';
+  /** Width in px of the soldier card, as the user dragged it (PR 2.31, optional; missing = 40% of the window). See cardPrefs.ts. */
+  cardW?: number;
+  /** The remembered ticks of «Εξαγωγή καρτέλας», soldiers (`p`) and cadre (`c`) apart (optional). See cardPrefs.ts. */
+  cardPick?: { p?: CardTicks; c?: CardTicks };
+  /** The view of «Αναλύσεις» that opens first on this PC (optional; missing or an id with no view = the first own view). */
+  tvFirst?: string;
+  /** How a view that cannot be changed opens on this PC (view id → look; optional, missing = table). */
+  tvLook?: Record<string, import('../../../core/tableview/chartLook').ViewLook>;
   /** Column widths the user dragged (Dimitris 11/12, optional): px by column key, per table id (`shared/lib/colWidths.ts`). */
   colW?: Record<string, Record<string, number>>;
 }
-export const DEFAULT_PREFS: Prefs = { theme: 'auto', density: 'normal', nav: 'auto', xlZoom: 'fit', rankNames: true, calWarn: true };
+export const DEFAULT_PREFS: Prefs = {
+  theme: 'auto',
+  density: 'normal',
+  nav: 'auto',
+  xlZoom: 'fit',
+  rankNames: true,
+  calWarn: true,
+};
 const KEY = 'grafeio.prefs';
 
 /**
@@ -63,12 +94,20 @@ export function loadPrefs(): Prefs {
 }
 export const savePrefs = (p: Prefs) => save(KEY, p);
 
-/** Theme and density go to attributes on <html>, so only the CSS reacts (no re-render). */
+/**
+ * Theme, density and letter size go to attributes on <html>, so only the CSS reacts (no re-render); the zoom goes to the
+ * window (`api.setZoom`).
+ */
 export function applyPrefs(p: Prefs) {
   const r = document.documentElement;
   if (p.theme === 'auto') r.removeAttribute('data-theme');
   else r.setAttribute('data-theme', p.theme);
   r.setAttribute('data-density', p.density);
+  r.setAttribute('data-letters', lettersOf(p));
+  r.setAttribute('data-dock', dockOf(p));
+  r.setAttribute('data-tips', tipsOf(p));
+  // the same factor again is harmless; with no api yet (browser mode before the mock is made) the next call sets it
+  globalThis.window?.api?.setZoom?.(zoomOf(p) / 100); // globalThis.window: also runs in tests with no window
 }
 
 export interface PrefsValue {

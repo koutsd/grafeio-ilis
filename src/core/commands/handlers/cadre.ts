@@ -11,16 +11,19 @@
 // Covering tests: test/stelexi.test.ts, test/cadre-tab.test.ts, test/cadre-excel.test.ts,
 //   test/golden-outputs.test.ts, test/rules.test.ts, test/duty-fuzz*.test.ts.
 import { HK } from '../../model/unit';
-import { addDays, dm } from '../../lib/dates';
+import { addDays, daysBetween, dm } from '../../lib/dates';
 import { inText, normGreek, upper } from '../../lib/text';
 import type { AppState } from '../../model/state';
 import type { Cadre, CadreAbs } from '../../model/cadreRecord';
 import { nextCadrePid } from '../../duty/indexes';
 import { cadreAbsOf } from '../../people/kinds';
+import { isCadreReprimand, liveCadreAbs } from '../../people/reprimand';
 import { guessHk } from '../../people/hkRows';
 import { itemKey, itemName, listRows, rankTxt, withOrigin } from '../../people/ranks';
+import { listSpelling } from '../../people/rankGroups';
 import { insertCadre, isManualOrder } from '../../cadre/cadre';
 import { cadreDutiesIn, type CadreDutyIn } from '../../cadre/dutyIn';
+import { cutParts } from '../../cadre/leaveDays';
 import { setGuard } from '../guards';
 import { normPos, normRack, normWeapon } from '../../weapons/weaponKeys';
 import { normPersonal, PKEYS } from '../../people/personal';
@@ -29,41 +32,8 @@ import { run } from '../run';
 import { savedTail } from './cadreHeld';
 import { range } from '../statusText';
 
-/** Handler of the command `saveCadre`. */
-export function handleSaveCadre(s: AppState, c: CommandOf<'saveCadre'>, ctx: Ctx): Result {
-  const c0 = c.cadre;
-  const last = normGreek(c0.last || '').trim(),
-    first = normGreek(c0.first || '').trim();
-  if (!last) throw new Error('Γράψε επώνυμο');
-  const old = c0.id ? s.cadreList.find((x) => x.id === c0.id) : undefined;
-  const ro = withOrigin(
-    { rank: (c0.rank || '').trim().replace(/\s+/g, ' ').toUpperCase(), origin: c0.origin },
-    s.settings.lists,
-  );
-  const x: Cadre = {
-    id: old?.id || 's' + ctx.newId(),
-    rank: ro.rank,
-    ...(ro.origin ? { origin: ro.origin } : {}),
-    hk: c0.hk,
-    last,
-    first,
-    active: c0.active ?? old?.active ?? true,
-  };
-  if (c0.spec?.trim()) x.spec = itemName(c0.spec, 'specs');
-  if (c0.am?.trim()) x.am = c0.am.trim().toUpperCase();
-  if (c0.phone?.trim()) x.phone = c0.phone.trim();
-  if (c0.role?.trim()) x.role = c0.role.trim();
-  if (old?.pos != null) x.pos = old.pos;
-  // specialty (Δυναμολόγιο-Παρουσιολόγιο of the cadre)
-  if (c0.eid?.trim()) x.eid = upper(c0.eid.trim().replace(/\s+/g, ' '));
-  // extra data: they change only from their tab (setPersonal)
-  for (const k of ['iban', 'amka', 'afm', 'religion'] as const) if (old?.[k]) x[k] = old[k];
-  // ΕΠΟΠ/ΟΒΑ with duties in the month: the post number once (negative), and it stays even if you delete the limit
-  const mx = Math.floor(Number(c0.monthMax));
-  if (mx > 0) x.monthMax = mx;
-  if (old?.pid != null) x.pid = old.pid;
-  else if (mx > 0) x.pid = nextCadrePid(s.cadreList, s.gone);
-  // cadre weapon (armed posts): same normalization as Weapons
+/** The weapon fields of a cadre member (armed posts): the same normalization as Weapons; only the ones with a value are set. */
+function setWeaponFields(x: Cadre, c0: CommandOf<'saveCadre'>['cadre']): void {
   const wv = {
     weapon: normWeapon,
     wtype: (v: unknown) =>
@@ -78,6 +48,56 @@ export function handleSaveCadre(s: AppState, c: CommandOf<'saveCadre'>, ctx: Ctx
     const v = wv[f](c0[f]);
     if (v) x[f] = v;
   }
+}
+
+/**
+ * «Σ.Ι.» (PA.6a): a row label of the soldiers' Σ.Ι. table. Not sent (an import) = as before; '' = cleared. A planned rank
+ * (`rankNext`) always stays: only `setNewRanks` changes it.
+ */
+function keepOwn(x: Cadre, sent: string | undefined, old: Cadre | undefined): void {
+  const si = (sent === undefined ? old?.si : sent)?.trim();
+  if (si) x.si = si;
+  if (old?.rankNext) x.rankNext = old.rankNext;
+}
+
+/** Handler of the command `saveCadre`. */
+export function handleSaveCadre(s: AppState, c: CommandOf<'saveCadre'>, ctx: Ctx): Result {
+  const c0 = c.cadre;
+  const last = normGreek(c0.last || '').trim(),
+    first = normGreek(c0.first || '').trim();
+  if (!last) throw new Error('Γράψε επώνυμο');
+  const old = c0.id ? s.cadreList.find((x) => x.id === c0.id) : undefined;
+  const ro = withOrigin(
+    { rank: (c0.rank || '').trim().replace(/\s+/g, ' ').toUpperCase(), origin: c0.origin },
+    s.settings.lists,
+  );
+  const x: Cadre = {
+    id: old?.id || 's' + ctx.newId(),
+    rank: listSpelling(s.settings.lists, ro.rank),
+    ...(ro.origin ? { origin: ro.origin } : {}),
+    hk: c0.hk,
+    last,
+    first,
+    active: c0.active ?? old?.active ?? true,
+  };
+  if (c0.spec?.trim()) x.spec = itemName(c0.spec, 'specs');
+  if (c0.am?.trim()) x.am = c0.am.trim().toUpperCase();
+  if (c0.phone?.trim()) x.phone = c0.phone.trim();
+  if (c0.role?.trim()) x.role = c0.role.trim();
+  if (old?.pos != null) x.pos = old.pos;
+  const sex = c0.sex === undefined ? old?.sex : c0.sex; // «Φύλο» (PR 2.35): not sent = as before; '' = cleared; never guessed
+  if (sex === 'Α' || sex === 'Θ') x.sex = sex;
+  keepOwn(x, c0.si, old);
+  // specialty (Δυναμολόγιο-Παρουσιολόγιο of the cadre)
+  if (c0.eid?.trim()) x.eid = upper(c0.eid.trim().replace(/\s+/g, ' '));
+  // extra data: they change only from their tab (setPersonal)
+  for (const k of ['iban', 'amka', 'afm', 'religion'] as const) if (old?.[k]) x[k] = old[k];
+  // ΕΠΟΠ/ΟΒΑ with duties in the month: the post number once (negative), and it stays even if you delete the limit
+  const mx = Math.floor(Number(c0.monthMax));
+  if (mx > 0) x.monthMax = mx;
+  if (old?.pid != null) x.pid = old.pid;
+  else if (mx > 0) x.pid = nextCadrePid(s.cadreList, s.gone);
+  setWeaponFields(x, c0);
   // went out of strength: leaves the duties from today on (like the soldier)
   let guards = s.guards;
   if (old?.active && !x.active && x.pid != null)
@@ -129,6 +149,8 @@ export function handleImportCadres(s: AppState, c: CommandOf<'importCadres'>, ct
   let st = s;
   let nAdd = 0,
     nUpd = 0;
+  // P-013: the row the user chose for an unknown rank is stored first, so the new members of that rank go to it
+  for (const [rank, row] of Object.entries(c.rankRows || {})) st = run(st, { t: 'setCadreRankRow', rank, row }, ctx).state;
   const personal = (id: string, src: Partial<Cadre>) => {
     const o = st.cadreList.find((x) => x.id === id);
     if (!o) return;
@@ -259,21 +281,33 @@ export function handleAddCadreAbs(s: AppState, c: CommandOf<'addCadreAbs'>, ctx:
   if (c.abs.id && !old) throw new Error('Δεν βρέθηκε η κατάσταση');
   // one status per day (one column in the ΗΚΑΙ): the screen asks first, and with «replace» the new one cuts the old
   // ones on those days
-  const clash = s.cadreAbs.filter((a) => a !== old && a.cid === x.id && a.from <= c.abs.to && c.abs.from <= a.to);
+  // (an «Επίπληξη» is only a record: it is never cut and cuts nothing)
+  const note = isCadreReprimand(c.abs, s.settings.lists) && cadreAbsOf(c.abs.kind, s.settings.lists)?.[2] === 'tim';
+  const clash = note
+    ? []
+    : liveCadreAbs(s.cadreAbs, s.settings.lists).filter(
+        (a) => a !== old && a.cid === x.id && a.from <= c.abs.to && c.abs.from <= a.to,
+      );
   if (clash.length && !c.replace)
     throw new Error(x.last + ' έχει ήδη κατάσταση ' + dm(clash[0].from) + '–' + dm(clash[0].to));
   const abs: CadreAbs = { ...c.abs, id: old?.id || 'a' + ctx.newId() };
   if (!abs.note) delete abs.note;
+  // the days not charged: a whole number, never more than the days; none = no field
+  const free = Math.min(daysBetween(abs.from, abs.to), Math.floor(abs.free || 0));
+  if (free > 0) abs.free = free;
+  else delete abs.free;
+  // the penalty stays only on a status of the column «ΤΙΜΩΡΗΜΕΝΟΙ»
+  if (cadreAbsOf(abs.kind, s.settings.lists)?.[2] !== 'tim') delete abs.pun;
   const cut = clash.flatMap((a) => {
     const parts: CadreAbs[] = [];
     if (a.from < abs.from) parts.push({ ...a, to: addDays(abs.from, -1) });
     if (a.to > abs.to) parts.push({ ...a, id: parts.length ? 'a' + ctx.newId() : a.id, from: addDays(abs.to, 1) });
-    return parts;
+    return cutParts(s.settings, a, parts);
   });
   const base = s.cadreAbs.filter((a) => !clash.includes(a));
   const cadreAbs = old ? [...base.map((a) => (a === old ? abs : a)), ...cut] : [...base, ...cut, abs];
   const lbl = cadreAbsOf(abs.kind, s.settings.lists)?.[1] || abs.kind;
-  const { state, out } = c.free
+  const { state, out } = c.free && !note
     ? freeDuties({ ...s, cadreAbs }, s, x, abs, ctx.today)
     : { state: { ...s, cadreAbs }, out: [] as CadreDutyIn[] };
   return {
@@ -287,6 +321,7 @@ export function handleAddCadreAbs(s: AppState, c: CommandOf<'addCadreAbs'>, ctx:
       inText(lbl) +
       ' ' +
       range(abs.from, abs.to) +
+      (abs.free ? ' · χρεώνονται ' + (daysBetween(abs.from, abs.to) - abs.free) : '') +
       (old ? ' (αλλαγή)' : '') +
       (clash.length ? ', στη θέση ' + (clash.length === 1 ? 'άλλης' : clash.length + ' άλλων') : '') +
       (out.length ? ', βγήκε από ' + out.length + (out.length === 1 ? ' υπηρεσία' : ' υπηρεσίες') : ''),

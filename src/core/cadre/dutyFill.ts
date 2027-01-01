@@ -18,7 +18,11 @@ import type { AppState } from '../model/state';
 import { type CadreOnly, type CadreSeatFill, cadreOnlyOf } from '../duty/cadreOnly';
 import { isHol } from '../duty/holidays';
 import { cadreStatusOn, orderedCadre } from './cadre';
-import { dutyCfgOf, isOff, live, personOf, runsOn } from './dutyCfg';
+import { dutyCfgOf, groupsOf, isOff, live, personOf, runsOn, svcLimitOf } from './dutyCfg';
+import { svcOver } from './svcLimit';
+import { measureBlocks, svcNight, type NightDuties } from './measures';
+import { scheduleNights } from './nightDuties';
+import { siBlock, stDoes } from './cadreWhoRules';
 import { dutyIndex, monthLimit } from './dutyCount';
 import { duByDay } from './dutyView';
 import { daysOfMonth, monthIndex, shiftMonth, type MonthIndex } from './plan';
@@ -66,6 +70,11 @@ interface FillRun {
   order: Map<string, number>;
   duties: ReturnType<typeof dutyIndex>;
   picked: Map<string, Set<ISODate>>;
+  /** The days of the night duties this run put in, per member (measures with a night limit or a partner). */
+  nightPicked: Map<string, ISODate[]>;
+  nights: NightDuties;
+  /** `cid|serviceId` → duties of a service with an own limit that this run put in. */
+  svcTaken: Map<string, number>;
   members: Map<string, FillMember>;
   holMemo: Map<ISODate, boolean>;
   today: ISODate;
@@ -146,16 +155,18 @@ const restricted = (p: CadreDutyPerson, v: CadreService, d: ISODate): boolean =>
     p.noDow?.includes(weekday(d)) ||
     (p.none && live(p.none, d)) ||
     (p.only && live(p.only, d) && !p.only.services.includes(v.id)) ||
-    (p.no24 && live(p.no24, d) && v.h24)
+    (p.no24 && live(p.no24, d) && v.h24) ||
+    p.skip?.includes(v.id) // PA.5
   );
 
 /** Is he free on day number `i` (0-based) of the month: no «does not want», no status except «Υπηρεσία», no other duty, rested? */
-function free(r: FillRun, x: FillMember, d: ISODate, i: number): boolean {
+function free(r: FillRun, x: FillMember, d: ISODate, i: number, v: CadreService): boolean {
   const id = x.c.id;
   if (r.index.noDuty.get(id)?.[i] || busy(r, id, d)) return false;
   if (r.index.cells.get(id)?.[i]) {
     const sa = cadreStatusOn(r.s, id, d);
-    if (sa && sa.col !== 'yp') return false;
+    // PA.6a: «Σ.Ι. και καταστάσεις» may say «Ναι» for this service
+    if (sa && sa.col !== 'yp' && !stDoes(r.s, sa.abs.kind, sa.col, v.id)) return false;
   }
   for (let k = 1; k <= r.rest; k++) if (busy(r, id, addDays(d, -k)) || busy(r, id, addDays(d, k))) return false;
   return true;
@@ -183,7 +194,19 @@ function takePlace(r: FillRun, mem: Cadre[], v: CadreService, d: ISODate, i: num
   const ok = mem
     .filter((c) => !(v.offOnly && !isOff(r.s, c)))
     .map((c) => memberOf(r, c))
-    .filter((x) => !restricted(x.p, v, d) && free(r, x, d, i));
+    .filter(
+      (x) =>
+        !restricted(x.p, v, d) &&
+        !siBlock(r.s, x.c, v) && // PA.6a
+        !measureBlocks(r.s, x.c.id, v, d, false, r.nights).length &&
+        free(r, x, d, i, v),
+    );
+  // a service with its own limit («Λ/Υ ως 6») is limited only by it: no group limit, no «+1»
+  if (svcLimitOf(v) != null) {
+    const fits = ok.filter((m) => !svcOver(r.s, m.c.id, v, d, { extra: r.svcTaken.get(m.c.id + '|' + v.id) ?? 0 }));
+    const x = best(r, fits, () => Infinity, h, d);
+    return x ? { x, plus: false } : undefined;
+  }
   const under = best(r, ok, (x) => x.lim, h, d);
   if (under) return { x: under, plus: false };
   const over = best(r, ok, (x) => x.lim + x.extra, h, d);
@@ -194,11 +217,11 @@ function takePlace(r: FillRun, mem: Cadre[], v: CadreService, d: ISODate, i: num
 function groupMembers(s: AppState, people: Cadre[]): Map<string, Cadre[]> {
   const out = new Map<string, Cadre[]>();
   for (const c of people) {
-    const g = personOf(s, c.id).group;
-    if (!g) continue;
-    const l = out.get(g);
-    if (l) l.push(c);
-    else out.set(g, [c]);
+    for (const g of groupsOf(personOf(s, c.id))) {
+      const l = out.get(g);
+      if (l) l.push(c);
+      else out.set(g, [c]);
+    }
   }
   return out;
 }
@@ -213,12 +236,26 @@ export function seatService(cfg: CadreDutyCfg, co: CadreOnly): CadreService {
 }
 
 /** Writes down that member `t.x` took a place on day `d`. */
-function took(r: FillRun, t: { x: FillMember }, d: ISODate): void {
+function took(r: FillRun, t: { x: FillMember }, d: ISODate, v: CadreService): void {
   t.x.done++;
+  if (svcLimitOf(v) != null) r.svcTaken.set(t.x.c.id + '|' + v.id, (r.svcTaken.get(t.x.c.id + '|' + v.id) ?? 0) + 1);
   if (holiday(r, d)) t.x.hol++;
   const ps = r.picked.get(t.x.c.id) || new Set<ISODate>();
   ps.add(d);
   r.picked.set(t.x.c.id, ps);
+  if (svcNight(r.s.settings, v)) r.nightPicked.set(t.x.c.id, [...(r.nightPicked.get(t.x.c.id) || []), d]);
+}
+
+/** The night duties of the schedule and of this run, so the fill sees what it has just put. */
+function runNights(s: AppState): Pick<FillRun, 'nights' | 'nightPicked'> {
+  const base = scheduleNights(s);
+  const picked = new Map<string, ISODate[]>();
+  const nights: NightDuties = {
+    month: (cid, ym, d, svc) =>
+      base.month(cid, ym, d, svc) + (picked.get(cid)?.filter((x) => x.startsWith(ym)).length ?? 0),
+    on: (cid, d) => base.on(cid, d) || !!picked.get(cid)?.includes(d),
+  };
+  return { nights, nightPicked: picked };
 }
 
 /**
@@ -245,12 +282,13 @@ export function autoFill(
     order: new Map(people.map((c, i) => [c.id, i])),
     duties: dutyIndex(s),
     picked: new Map(),
+    ...runNights(s),
+    svcTaken: new Map(),
     members: new Map(),
     holMemo: new Map(),
     today: ym + '-01',
   };
-  const by = duByDay(s, ym);
-  const groups = groupMembers(s, people);
+  const [by, groups] = [duByDay(s, ym), groupMembers(s, people)];
   const out: AutoFillResult = { add: [], empty: [], extra: [] };
   const seats: SeatFill[] = [];
   const seatEmpty: { date: ISODate; k: string }[] = [];
@@ -285,7 +323,7 @@ export function autoFill(
           }
           out.add.push({ date: d, svc: v.id, cid: t.x.c.id, auto: true });
           if (t.plus) out.extra.push({ cid: t.x.c.id, date: d });
-          took(r, t, d);
+          took(r, t, d, v);
         }
       }
       // the posts of the «Μόνο στελέχη» services of this group, after its services: only the empty ones
@@ -298,11 +336,12 @@ export function autoFill(
         }
         seats.push({ date: d, k: sp.k, cid: t.x.c.id });
         if (t.plus) seatExtra.push({ date: d, k: sp.k, cid: t.x.c.id });
-        took(r, t, d);
+        took(r, t, d, sp.svc);
       }
     }
     // a post of a group that does not exist any more stays empty
-    for (const [k, v] of co) if (!cfg.groups.some((x) => x.id === v.group) && !s.guards[d]?.[k]) seatEmpty.push({ date: d, k });
+    for (const [k, v] of co)
+      if (!cfg.groups.some((x) => x.id === v.group) && !s.guards[d]?.[k]) seatEmpty.push({ date: d, k });
   }
   return co.size ? { ...out, seats, seatEmpty, seatExtra } : out;
 }

@@ -1,44 +1,33 @@
-// What happens when something asks to open a screen hidden in «Ρυθμίσεις › Οθόνες και καρτέλες».
-// Purpose: `useHiddenScreen()` returns the callback the router calls instead of opening a hidden screen: a message
-//   with the button «Άνοιξε τη», which shows the screen again (one `setSettings`, with undo).
+// What happens when something asks to open a closed screen («Ρυθμίσεις › Λειτουργίες»).
+// Purpose: `useHiddenScreen()` returns the callback the router calls instead of opening a hidden screen. In the own
+//   office nothing happens and no message shows (a key, an old link: the app stays where it is); in the view of another
+//   office a message says that the screen does not show there. From a page of the own office (or the total of «Σήμερα»)
+//   a screen of the own office opens there instead: the switch goes back to it.
 // Does NOT: decide what is hidden (shared/lib/shown.ts) or move to the screen (useRouter.ts).
-// Owner layer: renderer/app. Why: ported from main #421 (`hidRef` in app.ts); kept out of Shell for its size.
-// Covering test: test/shown.test.ts.
-import { useCallback, useRef } from 'react';
-import { hideNext } from '../shared/lib/shown';
-import { useStore } from './store';
+// Owner layer: renderer/app. Why: a closed function is not named (@decision Michael 23/12).
+// Covering test: test/closed-palette.test.ts, test/higher-office-start.test.ts.
+import { useCallback, useRef, type MutableRefObject } from 'react';
+import { screenShown } from '../shared/lib/functions';
 import { useScope } from '../shared/model';
 import { useToast } from '../ui';
 import { screenName } from './routes';
-import type { ScreenId } from './screenId';
+import { pageScope } from './scopeModel';
+import type { RouteParams, ScreenId } from './screenId';
 
-/** The router's `onHidden`: stable, and it reads the latest settings when the button is pressed. */
-export function useHiddenScreen(): (view: ScreenId) => void {
-  const { state, run } = useStore();
+/** The router's `onHidden`: stable. `view` = the screen shown now. */
+export function useHiddenScreen(view: MutableRefObject<ScreenId>): (to: ScreenId, params?: RouteParams) => void {
   const toast = useToast();
-  const { office, all } = useScope();
-  const away = office !== null || all !== null;
-  const latest = useRef({ settings: state.settings, run, toast, away });
-  latest.current = { settings: state.settings, run, toast, away };
-  return useCallback((view: ScreenId) => {
-    const name = screenName(view);
+  const scope = useScope();
+  const latest = useRef({ toast, scope });
+  latest.current = { toast, scope };
+  return useCallback((to: ScreenId, params?: RouteParams) => {
+    const { scope: now } = latest.current;
+    // the own office does nothing: a closed function is not named
+    if (now.office === null && now.all === null) return;
+    const own = now.own?.state.settings;
+    if (own && pageScope(view.current, now) !== 'chosen' && screenShown(own, to))
+      return now.setScope(null, { view: to, params });
     // a child office shows only a few screens: nothing to switch on, the own office has them
-    if (latest.current.away) {
-      latest.current.toast({ text: 'Η οθόνη «' + name + '» δεν φαίνεται όταν βλέπεις άλλο γραφείο.' });
-      return;
-    }
-    latest.current.toast({
-      text: 'Η οθόνη «' + name + '» είναι κρυφή. Ρυθμίσεις › Οθόνες και καρτέλες',
-      actions: [
-        {
-          label: 'Άνοιξε τη',
-          fn: () => {
-            const t = 'εμφάνιση οθόνης «' + name + '»';
-            const { settings, run: runNow } = latest.current;
-            runNow({ t: 'setSettings', settings: { hide: hideNext(settings, view, false) }, text: t }, t);
-          },
-        },
-      ],
-    });
+    latest.current.toast({ text: 'Η οθόνη «' + screenName(to) + '» δεν φαίνεται όταν βλέπεις άλλο γραφείο.' });
   }, []);
 }

@@ -6,7 +6,11 @@
 // Owner layer: core/model (no fs, no Electron, no React).
 // Why: AppState is the one shape that main, worker and renderer exchange; every field is a frozen data contract.
 // Covering tests: test/rules.test.ts, test/requests-approve.test.ts, test/hkai.test.ts.
+import type { JoinedInfo } from './joined';
 import type { ISODate } from '../lib/dates';
+import type { Proposal } from '../org/proposals';
+import type { Order, OrderDone } from '../org/orders';
+import type { SavedView } from './tableView';
 import type { HdDoc } from './documents';
 import type { BackFix, Caps, DayPlan, Guards, Rules } from './dutyRules';
 import { DEFAULT_RULES } from './dutyRules';
@@ -14,6 +18,7 @@ import type { DutyKind } from './duty';
 import type { HkaiManual } from './hkaiSettings';
 import type { Asset, AssetEvent } from './assets';
 import type { Cadre, CadreAbs, CadreDuty, CadreDutyPerson, CadreGrant, CadreNoDuty } from './cadreRecord';
+import type { OwnField } from './ownField';
 import type { Person } from './person';
 import type { DutyFix, DutyLog, Note, PersonRequest, WeaponMove } from './records';
 import type { Settings } from './settings';
@@ -45,6 +50,15 @@ export interface AppState {
   // deleted people (kv «gone», core/people/personDelete.ts): only names for old duties and numbers never given again;
   // hidden everywhere else. Soldier: id = his number; cadre member: id = his negative seat number (cid = his record id)
   gone?: Person[];
+  // saved views of the page «Αναλύσεις» (kv «tableViews», core/tableview/savedView.ts); an old database has none
+  tableViews?: SavedView[];
+  // changes one desk asks another desk to make (kv «proposals», core/org/proposals.ts); an old database has none
+  proposals?: Proposal[];
+  // L3.5a: orders the office above made for an office below (kv «ordersOut») and what this office did with the orders it got (kv «ordersIn»); an old database has none
+  ordersOut?: Order[];
+  ordersIn?: OrderDone[];
+  // own fields of the soldier and cadre cards (kv «ownFields», core/people/ownFields.ts); an old database has none
+  ownFields?: OwnField[];
   statuses: Status[];
   guards: Guards;
   caps: Caps;
@@ -83,6 +97,8 @@ export interface AppState {
   imer?: Record<ISODate, Record<number, string>>;
   hd?: Record<ISODate, HdDoc>; // «Ημερήσιες Διαταγές» that were made, as made (shared/hd.ts)
   lastExpire: ISODate | ''; // when expired items were last written to the history (for the days the app was closed)
+  /** Only in the joined state of several offices («Όλη η Μονάδα»), never stored: core/model/joined.ts. */
+  joined?: JoinedInfo;
 }
 /**
  * Once, on the first day the version with approval for all requests opens (db.ts): requests that are not leaves, have

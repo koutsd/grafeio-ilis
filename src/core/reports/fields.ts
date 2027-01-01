@@ -9,6 +9,7 @@
 // Covering tests: test/report-blank-who.test.ts, test/axiologisi.test.ts, test/personal-entypa.test.ts,
 //   test/room-extras-totals.test.ts.
 import type { RepKind } from '../model/reportTypes';
+import { genericOwn } from './ownCols';
 
 /** Alignment of the cells of a column. */
 export type Align = 'left' | 'center';
@@ -38,7 +39,7 @@ const ABS = [
   F('aret', 'Ημερομηνία επιστροφής', 'ΗΜ/ΝΙΑ ΕΠΙΣΤΡΟΦΗΣ', 13),
 ];
 /** The fields whose cell holds a real date in the Excel, not text. */
-export const DATE_FIELDS = new Set(['aret', 'inOn', 'ekeFrom', 'ekeTo']);
+export const DATE_FIELDS = new Set(['aret', 'inOn', 'ekeFrom', 'ekeTo', 'dischDay']);
 // Rank: with the origin in front (ΕΠΟΠ ΛΧΙΑΣ), as the full name joins surname and name; and apart (Michael, 22/10)
 const COMMON = [
   F('aa', 'Α/Α (αύξων αριθμός)', 'Α/Α', 5),
@@ -53,6 +54,13 @@ const MAILS = [
   F('email', 'E-mail', 'E-MAIL', 28, 'left'),
   F('relEmail', 'E-mail συγγενή', 'E-MAIL ΣΥΓΓΕΝΗ', 28, 'left'),
   F('blood', 'Ομάδα αίματος', 'ΟΜΑΔΑ ΑΙΜΑΤΟΣ', 10),
+];
+// Family fields (PR 2.31): mother's name, where he lives now, his mother's and father's phone; plain text, soldiers only
+const FAMILY = [
+  F('matro', 'Μητρώνυμο', 'ΜΗΤΡΩΝΥΜΟ', 14, 'left'),
+  F('resid', 'Κατοικία διαμονής', 'ΚΑΤΟΙΚΙΑ ΔΙΑΜΟΝΗΣ', 28, 'left'),
+  F('momPhone', 'Τηλέφωνο μητέρας', 'ΤΗΛΕΦΩΝΟ ΜΗΤΕΡΑΣ', 13),
+  F('dadPhone', 'Τηλέφωνο πατέρα', 'ΤΗΛΕΦΩΝΟ ΠΑΤΕΡΑ', 13),
 ];
 // Religion (Michael 18/11): with the other personal data, in every kind that has them (soldiers and cadre), always in capitals
 const PERS = [
@@ -74,6 +82,15 @@ const UNITF = [
   F('sub', 'Λόχος / Ίλη του στρατιώτη', 'ΛΟΧΟΣ / ΙΛΗ', 14, 'left'),
   F('inOn', 'Ημερομηνία εισαγωγής στη δύναμη', 'ΗΜ. ΕΙΣΑΓΩΓΗΣ', 13),
   F('disch', 'Απόλυση περίπου (μήνας)', 'ΑΠΟΛΥΣΗ', 16),
+  // G2 part 5: the exact day (`dischargeDay`), dd/mm/yyyy; empty when it cannot be told
+  F('dischDay', 'Ημερομηνία απόλυσης (η ακριβής μέρα)', 'ΗΜ. ΑΠΟΛΥΣΗΣ', 13),
+];
+// Leave balance (G1 part 3): what is left of the Κανονική and of the ΤΑΠ, and the full months in the border area; empty
+// when the man has no such right. A form that does not use them is not changed.
+const LEAVEF = [
+  F('lvKan', 'Υπόλοιπο κανονικής (μέρες)', 'ΥΠΟΛΟΙΠΟ ΚΑΝΟΝΙΚΗΣ', 12),
+  F('lvTap', 'Υπόλοιπο ΤΑΠ (μέρες)', 'ΥΠΟΛΟΙΠΟ ΤΑΠ', 11),
+  F('bMonths', 'Μήνες παραμεθορίου', 'ΜΗΝΕΣ ΠΑΡΑΜΕΘΟΡΙΟΥ', 12),
 ];
 // Cadre (Michael, 17/11): the duty of the day from the cadre programme, the leave balance (days, all kinds) and the
 // balance of exemptions of the year
@@ -81,6 +98,8 @@ const CADREF = [
   F('cduty', 'Υπηρεσία της μέρας (πρόγραμμα στελεχών)', 'ΥΠΗΡΕΣΙΑ', 16, 'left'),
   F('cleave', 'Υπόλοιπο άδειας (μέρες)', 'ΥΠΟΛΟΙΠΟ ΑΔΕΙΑΣ', 12),
   F('capal', 'Υπόλοιπο απαλλαγών', 'ΑΠΑΛΛΑΓΕΣ', 11),
+  // «Φύλο» (PR 2.35): Α or Θ as set on the card; empty when not set
+  F('csex', 'Φύλο (Α ή Θ, όπως στην καρτέλα)', 'ΦΥΛΟ', 7),
 ];
 // the soldier's details in the kinds with one row per status, post or weapon
 const SOLDIER = [
@@ -95,10 +114,12 @@ const SOLDIER = [
   F('unit', 'Ουλαμός', 'ΟΥΛΑΜΟΣ', 10),
   F('si', 'Σ.Ι.', 'Σ.Ι.', 8),
   ...MAILS,
+  ...FAMILY,
   ...PERS,
   EID,
   ...EKE,
   ...UNITF,
+  ...LEAVEF,
 ];
 // The statuses of the day as a column, each category apart (Michael, 22/10: «να διαλέξω ιατρικές καταστάσεις, άδεια
 // κτλπ»), in the format the user picks (ColOpts.sf: ΕΑ, ΕΥ, ΑΔΕΙΑ…)
@@ -136,6 +157,7 @@ export const FIELDS: Record<RepKind, FieldDef[]> = {
     F('dcode', 'Κωδικός μέρας (Κ.Α, ΑΝ.ΑΔ, Ε.Υ, ΣΤΕΠ, ΑΟΠΛΟΣ…)', 'ΚΩΔΙΚΟΣ ΜΕΡΑΣ', 12),
     ...ABS,
     ...MAILS,
+    ...FAMILY,
     ...PERS,
     EID,
     ...EKE,
@@ -143,6 +165,7 @@ export const FIELDS: Record<RepKind, FieldDef[]> = {
     F('role', 'Ρόλος', 'ΡΟΛΟΣ', 14),
     F('essos', 'ΕΣΣΟ', 'ΕΣΣΟ', 10),
     ...UNITF,
+    ...LEAVEF,
     F('dn', 'Δικαίωμα ΔΝ', 'ΔΝ', 6),
     F('weapon', 'Αριθμός όπλου', 'ΑΡ. ΟΠΛΟΥ', 12),
     F('wtype', 'Τύπος όπλου', 'ΤΥΠΟΣ ΟΠΛΟΥ', 12),
@@ -227,7 +250,7 @@ export const FIELDS: Record<RepKind, FieldDef[]> = {
   blank: [F('aa', 'Α/Α (αύξων αριθμός)', 'Α/Α', 5), F('col', 'Στήλη (δική σου επικεφαλίδα και κελιά)', '', 16, 'left')],
 };
 /** The field `k` of a kind; undefined when the kind has no such field. */
-export const fieldOf = (kind: RepKind, k: string) => FIELDS[kind].find((x) => x.k === k);
+export const fieldOf = (kind: RepKind, k: string): FieldDef | undefined => FIELDS[kind].find((x) => x.k === k) ?? genericOwn(kind, k);
 /**
  * The fields that cannot go into a combination column (they have no value of their own to join); combo.ts builds the
  * combinations.

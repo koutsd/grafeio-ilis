@@ -4,11 +4,13 @@
 // Owner layer: renderer/pages/outs. Why: moved verbatim from screens/guard.ts (Phase 6); hook order is unchanged.
 // Covering test: test/screens-main.test.ts, test/outs-page-view.test.ts.
 import { useDeferredValue, useMemo, useState } from 'react';
+import { useEssoSplit } from '../../../features/esso-split';
 import { searchPeople } from '../../../entities/person';
 import type { ISODate } from '../../../../shared/dates';
-import type { AppState, Person } from '../../../../shared/domain';
+import { roomsOn, type AppState, type Person } from '../../../../shared/domain';
 import { awayAtOut, awayNote } from '../../../../shared/outsStay';
 import { outBlock } from '../../../../shared/rules';
+import { fixedExitWarn } from '../../../../core/duty/fixedWeekend';
 import { filterOutRows, noteChangesOf, outDiffs, roomsOf, toChanges, type AwayMap, type OutDraft } from './view';
 
 /** Filter chip, search text (and its deferred copy), the confirm dialog flag, the picked room and the sort. */
@@ -43,11 +45,19 @@ export interface RowsIn {
  */
 export function useOutsRows(a: RowsIn) {
   const { state, date, people, saved, draft, notes, savedNotes, filter, room, sort, dq } = a;
-  const roomList = useMemo(() => roomsOf(people), [people]);
+  const E = useEssoSplit(); // PD.2b: «Οργανική / ΕΣΣΟ / Όλοι» cuts only the rows DRAWN; the save, the commands and the paper use everybody
+  const cut = E.cut;
+  // with 0 rooms the room chips and the room buttons do not show (PR 2.29)
+  const roomList = useMemo(() => (roomsOn(state.settings) ? roomsOf(people) : []), [people, state.settings]);
   const dnSet = people.some((p) => p.dn); // once anybody has the right, only those can get ΔΝ
   const reasons = useMemo(
     () => Object.fromEntries(people.map((p) => [p.id, outBlock(state, date, p.id)])) as Record<number, string | null>,
     [state, date],
+  );
+  // PR 2.19 (Q9): a permanent person whose post applies today: «Μόνιμος Λ/Υ: έχει θέση…» next to his name, a warning only
+  const perms = useMemo(
+    () => Object.fromEntries(people.map((p) => [p.id, fixedExitWarn(state, date, p.id)])) as Record<number, string | null>,
+    [state.settings, state.statuses, state.guards, date, people],
   );
   // On leave or in hospital at the time of going out: the status and the sentence
   // «Κανονική άδεια ως 05/11 · γυρνά Πέμ 06/11 πρωί».
@@ -61,12 +71,12 @@ export function useOutsRows(a: RowsIn) {
       ),
     [state, date, people],
   );
-  const rows = useMemo(
-    () => filterOutRows(searchPeople(state.people, dq), { filter, room, sort, dq, reasons, aways, draft }),
-    [dq, filter, reasons, aways, draft, state.people, room, sort],
-  );
+  const rows = useMemo(() => {
+    const found = filterOutRows(searchPeople(state.people, dq, state.settings), { filter, room, sort, dq, reasons, aways, draft });
+    return cut ? found.filter(cut) : found;
+  }, [dq, filter, reasons, aways, draft, state.people, room, sort, cut]);
   const diffs = useMemo(() => outDiffs(people, saved, draft), [saved, draft, people]);
   const noteChanges = useMemo(() => noteChangesOf(notes, savedNotes), [notes, savedNotes]);
   const changes = useMemo(() => toChanges(diffs), [diffs]);
-  return { roomList, dnSet, reasons, aways, rows, diffs, noteChanges, changes };
+  return { E, settings: state.settings, roomList, dnSet, reasons, perms, aways, rows, diffs, noteChanges, changes };
 }

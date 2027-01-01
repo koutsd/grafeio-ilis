@@ -4,6 +4,9 @@
 // Owner layer: renderer/shared/ui. Why: it is built from Select only and knows no domain, so it is not in common.ts.
 // Covering test: test/dropdowns.test.ts, test/screens-dialogs-forms.test.ts.
 import { useState } from 'react';
+import { capsText } from '../lib/capsInput';
+import { tipProps, type TipId } from '../lib/fieldTips';
+import { CapsBadge } from './CapsBadge';
 import { Select } from './Select';
 
 // why: a control character cannot clash with any text a user would type as an option
@@ -17,6 +20,8 @@ export interface ChoiceFieldProps {
   /** Current value. A value that is not in `options` opens the hand-typing field at once. */
   value?: string;
   options: string[];
+  /** The same options under headings (`<optgroup>`), in this order; without it the list is flat. */
+  groups?: { label: string; options: string[] }[];
   onChange: (value: string) => void;
   /** Placeholder of the text field. */
   placeholder?: string;
@@ -25,6 +30,10 @@ export interface ChoiceFieldProps {
   otherLabel?: string;
   /** Help line under the text field, e.g. that the new value stays in the list for next time. */
   otherHelp?: string;
+  /** «Γράφε μόνο κεφαλαία» is on: the hand-typed value turns to capitals and the label shows «ΑΒΓ» (the form passes `useCapsInput().on`). */
+  caps?: boolean;
+  /** PE.5: the id of a tip in shared/lib/fieldTips.ts; the label gets «?» and the tip. */
+  tip?: TipId;
 }
 
 /**
@@ -36,18 +45,27 @@ export function ChoiceField({
   label,
   value,
   options,
+  groups,
   onChange,
   placeholder,
   autoFocus,
   otherLabel,
   otherHelp,
+  caps = false,
+  tip,
 }: ChoiceFieldProps) {
   const known = !value || options.includes(value);
   const [typing, setTyping] = useState(!known);
+  const item = (o: string) => (
+    <option key={o} value={o}>
+      {o}
+    </option>
+  );
   return (
     <div className="field">
-      <label className="field__label" htmlFor={id}>
+      <label className="field__label" htmlFor={id} {...tipProps(tip)}>
         {label}
+        <CapsBadge on={caps && typing} />
       </label>
       <Select
         id={id}
@@ -61,11 +79,13 @@ export function ChoiceField({
         }}
       >
         <option value="">—</option>
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
+        {groups
+          ? groups.map((g) => (
+              <optgroup key={g.label} label={g.label}>
+                {g.options.map(item)}
+              </optgroup>
+            ))
+          : options.map(item)}
         <option value={OTHER} data-keep>
           {otherLabel || 'Άλλο (γράψε το)…'}
         </option>
@@ -79,7 +99,7 @@ export function ChoiceField({
           value={value || ''}
           // biome-ignore lint/a11y/noAutofocus: the hand-typing field opens with the cursor in it (unchanged behaviour)
           autoFocus
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => onChange(capsText(caps, e.target.value))}
         />
       )}
       {typing && otherHelp && <span className="field__help">{otherHelp}</span>}

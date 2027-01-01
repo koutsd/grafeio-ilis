@@ -10,8 +10,11 @@ import type { ISODate } from '../../shared/dates';
 import { addDays } from '../../shared/dates';
 import { norm } from '../../shared/text';
 import { HK } from '../../shared/unit';
-import { GUIDE_TITLES } from '../guideTopic';
-import { isShown, settingShown } from '../shared/lib/shown';
+import { guideView } from '../guideShown';
+import { GUIDE_TITLES, helpRoute } from '../guideTopic';
+import { newerActions } from './paletteMore';
+import { formShown } from '../shared/lib/formShown';
+import { shownCommand } from './paletteShown';
 import type { Nav } from './nav';
 import type { RouteParams, ScreenId } from './screenId';
 
@@ -23,7 +26,7 @@ export interface PaletteAction {
   k: string;
   /** Runs the command (the palette closes first). */
   fn: () => void;
-  /** The screen and tab it opens: hidden ones leave the list (Ρυθμίσεις › Οθόνες και καρτέλες, main #421). */
+  /** The screen and tab it opens: hidden ones leave the list (Ρυθμίσεις › Λειτουργίες, main #421). */
   view?: ScreenId;
   tab?: string;
   /** It changes data or makes a file: left out in a read-only office (Office levels 1.7). */
@@ -75,10 +78,6 @@ const toScreen =
     return { ...act(t, k, () => nav.go(view, params)), view, tab: typeof tab === 'string' ? tab : undefined };
   };
 
-/** A command stays when its screen, its tab and (for Settings) its section are shown. */
-const shownAction = (st: PaletteContext['state']['settings'], a: PaletteAction): boolean =>
-  !a.view || (isShown(st, a.view, a.tab) && (a.view !== 'templates' || !a.tab || settingShown(st, a.tab)));
-
 /** Everyday work: today's lists, declarations, notes, the guide. */
 function workActions({ nav, today, tomorrow }: PaletteContext): PaletteAction[] {
   const to = toScreen(nav);
@@ -113,17 +112,45 @@ function workActions({ nav, today, tomorrow }: PaletteContext): PaletteAction[] 
     to('Φέρε Δυναμολόγιο από Excel…', 'ΕΙΣΑΓΩΓΗ ΕΙΣΑΓΩΓΗ ΔΥΝΑΜΟΛΟΓΙΟΥ ΔΥΝΑΜΟΛΟΓΙΟ ΕΣΣΟ EXCEL ΦΕΡΕ', 'templates', {
       tab: 'import',
     }),
+    // PR 2.28 (P-004, P-163 a): the cadre import and «Νέος μήνας» are found by their own words
+    to('Φέρε τα στελέχη από Excel…', 'ΣΤΕΛΕΧΗ ΣΤΕΛΕΧΩΝ ΕΙΣΑΓΩΓΗ ΦΕΡΕ ΑΠΟ EXCEL ΑΞΙΩΜΑΤΙΚΟΙ', 'templates', {
+      tab: 'files',
+      srcGo: 'cadres',
+    }),
+    to('Νέος μήνας στον έλεγχο υπηρεσιών (νέο φύλλο)', 'ΝΕΟΣ ΜΗΝΑΣ ΝΕΟ ΦΥΛΛΟ ΕΛΕΓΧΟΣ ΥΠΗΡΕΣΙΩΝ EXCEL', 'templates', {
+      tab: 'files',
+      srcGo: 'month',
+    }),
     to('Αρχεία Excel (από πού διαβάζει, πού γράφει)', 'ΑΡΧΕΙΑ EXCEL ΦΥΛΛΟ ΣΤΗΛΕΣ ΑΝΤΙΣΤΟΙΧΙΣΗ ΠΗΓΕΣ', 'templates', {
       tab: 'files',
     }),
+    // PR 3.2 (P-185 a, P-267 c): the words a new clerk uses for the «Χάρτης…» of a unit form and for «Γύρισε»
+    to(
+      'Χάρτης… του εντύπου της μονάδας (Αρχεία Excel › Έντυπα)',
+      'ΧΑΡΤΗΣ ΧΑΡΤΗ ΕΝΤΥΠΟ ΕΝΤΥΠΑ ΤΗΣ ΜΟΝΑΔΑΣ ΚΕΛΙΑ ΠΟΥ ΓΡΑΦΕΙ ΦΡΟΥΡΑ ΕΞΟΔΟΥΧΟΙ ' + HK(),
+      'templates',
+      { tab: 'files' },
+    ),
+    to(
+      'Ποιοι γυρίζουν και πότε (Γύρισε)',
+      'ΓΥΡΙΣΕ ΓΥΡΙΣΑΝ ΓΥΡΙΖΟΥΝ ΕΠΙΣΤΡΟΦΗ ΕΠΙΣΤΡΕΦΕΙ ΤΕΛΟΣ ΑΔΕΙΑΣ ΑΝΑΡΡΩΤΙΚΗ ΝΩΡΙΤΕΡΑ',
+      'home',
+    ),
+    to(
+      'Καταστάσεις › Κινήσεις (μετάθεση, απόσπαση)',
+      'ΚΑΤΑΣΤΑΣΕΙΣ ΚΙΝΗΣΕΙΣ ΜΕΤΑΘΕΣΗ ΑΠΟΣΠΑΣΗ ΜΕΤΑΚΙΝΗΣΗ ΕΚΤΟΣ ΔΥΝΑΜΗΣ',
+      'records',
+      { stTab: 'kin' },
+    ),
     to('Ιστορικό ενεργειών', 'ΙΣΤΟΡΙΚΟ ΑΝΑΙΡΕΣΗ', 'history'),
     writes(
       act('Νέα σημείωση (Ctrl+Shift+N)', 'ΝΕΑ ΣΗΜΕΙΩΣΗ ΣΗΜΕΙΩΣΕΙΣ ΧΑΡΤΑΚΙ ΥΠΕΝΘΥΜΙΣΗ ΘΥΜΗΣΟΥ', () => nav.note({})),
     ),
+    to('Λήξεις (τι λήγει τις επόμενες μέρες)', 'ΛΗΞΕΙΣ ΛΗΞΗ ΛΗΓΕΙ ΤΕΛΟΣ ΑΔΕΙΕΣ ΙΑΤΡΙΚΑ ΠΟΙΝΕΣ ΑΠΟΣΠΑΣΗ ΜΕΡΕΣ ΕΙΔΟΠΟΙΗΣΗΣ ΥΠΕΝΘΥΜΙΣΗ', 'ends'),
     to('Σημειώσεις', 'ΣΗΜΕΙΩΣΕΙΣ ΧΑΡΤΑΚΙΑ ΥΠΕΝΘΥΜΙΣΕΙΣ', 'notes'),
     to('Σημειώσεις › Υπενθυμίσεις', 'ΣΗΜΕΙΩΣΕΙΣ ΥΠΕΝΘΥΜΙΣΕΙΣ ΥΠΕΝΘΥΜΙΣΗ ΣΗΜΕΡΑ', 'notes', { nfilter: 'rem' }),
     to(
-      'Οδηγός χρήσης (πώς δουλεύει, τι επηρεάζει τι)',
+      'Βοήθεια (πώς γίνεται κάθε δουλειά)',
       'ΟΔΗΓΟΣ ΟΔΗΓΙΕΣ ΒΟΗΘΕΙΑ ΣΧΕΤΙΚΑ ΕΚΔΟΣΗ HELP ABOUT ΠΩΣ',
       'guide',
     ),
@@ -139,23 +166,40 @@ function outputActions({ nav, state, usb }: PaletteContext): PaletteAction[] {
       'ΕΝΤΥΠΑ ΕΝΤΥΠΟ ΔΙΚΑ ΣΟΥ EXCEL ΠΡΟΤΥΠΑ ΤΑ EXCEL ΠΟΥ ΕΦΕΡΑ ΠΡΟΤΥΠΟ ΚΑΤΑΣΤΑΣΗ ΟΝΟΜΑΣΤΙΚΗ ΠΑΡΟΥΣΙΟΛΟΓΙΟ ΤΥΧΑΙΑ ΑΓΓΑΡΕΙΑ EXCEL',
       'reports',
     ),
-    ...(state.settings.reports || []).map((r) =>
-      writes(act('Βγάλε: ' + r.name, 'ΕΝΤΥΠΟ ΕΝΤΥΠΑ ΒΓΑΛΕ ' + norm(r.name), () => nav.go('reports', { repRun: r.id }))),
+    to(
+      'Αναλύσεις (πίνακες με αριθμούς, ποιοι είναι πίσω από τον αριθμό)',
+      'ΑΝΑΛΥΣΕΙΣ ΑΝΑΛΥΣΗ ΓΡΑΦΗΜΑ ΣΤΑΤΙΣΤΙΚΑ ΜΕΤΡΑ ΑΡΙΘΜΟΙ ΣΥΓΚΡΙΣΗ ΠΙΤΑ ΣΤΗΛΕΣ ΓΡΑΜΜΕΣ',
+      'analyses',
     ),
-    to('Οθόνες και καρτέλες', 'ΟΘΟΝΕΣ ΚΑΡΤΕΛΕΣ ΚΡΥΨΕ ΚΡΥΦΕΣ ΜΕΝΟΥ ΑΠΟΚΡΥΨΗ ΕΜΦΑΝΙΣΗ ΑΝΟΙΞΕ ΟΛΕΣ', 'templates', {
+    ...(state.settings.reports || [])
+      .filter((r) => formShown(state.settings, r))
+      .map((r) =>
+        writes(
+          act('Βγάλε: ' + r.name, 'ΕΝΤΥΠΟ ΕΝΤΥΠΑ ΒΓΑΛΕ ' + norm(r.name), () => nav.go('reports', { repRun: r.id })),
+        ),
+      ),
+    to('Λειτουργίες', 'ΛΕΙΤΟΥΡΓΙΕΣ ΟΘΟΝΕΣ ΚΑΡΤΕΛΕΣ ΚΛΕΙΣΕ ΚΡΥΨΕ ΚΡΥΦΕΣ ΜΕΝΟΥ ΑΠΟΚΡΥΨΗ ΕΜΦΑΝΙΣΗ ΑΝΟΙΞΕ ΟΛΕΣ', 'templates', {
       tab: 'screens',
     }),
-    writes(act('Αντίγραφο σε USB', 'ΑΝΤΙΓΡΑΦΟ USB BACKUP ΑΣΦΑΛΕΙΑ', () => usb())),
+    writes(act('Αντίγραφο σε USB', 'ΑΝΤΙΓΡΑΦΟ USB BACKUP ΑΣΦΑΛΕΙΑ ΣΤΙΚΑΚΙ ΣΤΙΚ ΦΛΑΣΑΚΙ', () => usb())),
     to('Νέα ΕΣΣΟ / Επαναφορά ΕΣΣΟ', 'ΝΕΑ ΕΣΣΟ ΣΕΙΡΑ ΑΡΧΕΙΟ ΕΠΑΝΑΦΟΡΑ RESTORE', 'templates', { tab: 'esso' }),
     to('Επαναφορά από αντίγραφο', 'ΕΠΑΝΑΦΟΡΑ ΑΝΤΙΓΡΑΦΟ BACKUP', 'templates', { tab: 'backup' }),
     to('Διάγνωση (μνήμη, ταχύτητα)', 'ΔΙΑΓΝΩΣΗ ΜΝΗΜΗ ΤΑΧΥΤΗΤΑ GPU', 'diag'),
     to('Ρυθμίσεις', 'ΡΥΘΜΙΣΕΙΣ ΜΟΝΑΔΑ ΚΕΦΑΛΙΔΑ ΣΤΕΛΕΧΗ', 'templates', { tab: 'unit' }),
     to('Θάλαμοι και ουλαμοί', 'ΘΑΛΑΜΟΙ ΟΥΛΑΜΟΙ ΟΥΛΑΜΟΣ ΕΞΟΔΟΣ ΣΑΒΒΑΤΟ ΚΥΡΙΑΚΗ', 'templates', { tab: 'rooms' }),
     to('Τίτλος και λογότυπο', 'ΤΙΤΛΟΣ ΛΟΓΟΤΥΠΟ LOGO ΕΜΦΑΝΙΣΗ ΒΑΘΜΟΣ', 'templates', { tab: 'brand' }),
-    to('Ρυθμίσεις › Υπηρεσίες και αργίες', 'ΘΕΣΕΙΣ ΥΠΗΡΕΣΙΕΣ ΑΡΓΙΕΣ ΒΑΡΔΙΕΣ ΣΙ Σ.Ι. ΠΟΙΟΣ ΚΑΝΕΙ ΤΙ', 'templates', {
-      tab: 'duty',
+    to('Ρυθμίσεις › Υπηρεσίες και αργίες', 'ΘΕΣΕΙΣ ΥΠΗΡΕΣΙΕΣ ΑΡΓΙΕΣ ΒΑΡΔΙΕΣ ΣΙ Σ.Ι. ΠΟΙΟΣ ΚΑΝΕΙ ΤΙ', 'guard', {
+      gopen: 'setup',
     }),
-    to('Ρυθμίσεις › Λίστες', 'ΛΙΣΤΕΣ ΒΑΘΜΟΙ ΙΑΤΡΙΚΑ ΠΟΙΝΕΣ ΑΔΕΙΕΣ', 'templates', { tab: 'lists' }),
+    to('Ρυθμίσεις › Λίστες', 'ΛΙΣΤΕΣ ΒΑΘΜΟΙ ΕΙΔΙΚΟΤΗΤΕΣ ΘΡΗΣΚΕΙΕΣ', 'templates', { tab: 'lists' }),
+    // PA.1: the lists of the statuses are the last tab of each page of «Καταστάσεις»
+    to('Καταστάσεις › Ιατρικά › Λίστες', 'ΛΙΣΤΕΣ ΙΑΤΡΙΚΑ ΕΙΔΗ ΙΑΤΡΙΚΩΝ', 'records', { stTab: 'med', recTab: 'lists' }),
+    to('Καταστάσεις › Ποινές › Λίστες', 'ΛΙΣΤΕΣ ΠΟΙΝΕΣ ΕΙΔΗ ΠΟΙΝΗΣ', 'records', { stTab: 'pun', punTab: 'lists' }),
+    to('Καταστάσεις › Άδειες › Λίστες', 'ΛΙΣΤΕΣ ΑΔΕΙΕΣ ΕΙΔΗ ΑΔΕΙΑΣ ΚΑΤΑΣΤΑΣΕΙΣ ΣΤΕΛΕΧΩΝ', 'records', {
+      stTab: 'leave',
+      leaveTab: 'lists',
+    }),
+    to('Καταστάσεις › Κινήσεις › Λίστες', 'ΛΙΣΤΕΣ ΚΙΝΗΣΕΙΣ ΛΟΓΟΙ ΚΙΝΗΣΗΣ', 'records', { stTab: 'kin', movePhase: 'lists' }),
     to('Ρυθμίσεις › Εμφάνιση', 'ΕΜΦΑΝΙΣΗ ΘΕΜΑ ΣΚΟΤΕΙΝΟ ΠΥΚΝΟΤΗΤΑ', 'templates', { tab: 'look' }),
   ];
 }
@@ -180,7 +224,7 @@ function screenActions({ nav, tomorrow }: PaletteContext): PaletteAction[] {
         },
       ),
     ),
-    to('Εκτός δύναμης (Στρατιώτες)', 'ΕΚΤΟΣ ΔΥΝΑΜΗΣ ΔΙΑΓΡΑΦΕΣ ΑΠΟΛΥΣΗ ΜΕΤΑΘΕΣΗ ΜΕΤΑΚΙΝΗΣΗ', 'people', {
+    to('Εκτός δύναμης (Στρατιώτες)', 'ΕΚΤΟΣ ΔΥΝΑΜΗΣ ΔΙΑΓΡΑΦΕΣ ΑΠΟΛΥΣΗ ΜΕΤΑΘΕΣΗ ΜΕΤΑΚΙΝΗΣΗ ΑΠΟΣΠΑΣΗ ΦΕΥΓΕΙ ΚΙΝΗΣΕΙΣ', 'people', {
       filter: 'inactive',
     }),
     to('Στελέχη', 'ΣΤΕΛΕΧΗ ΥΠΑΞΙΩΜΑΤΙΚΟΙ ΑΞΙΩΜΑΤΙΚΟΙ ΕΠΟΠ ΟΒΑ ΔΥΝΑΜΙΚΟ', 'cadre'),
@@ -203,6 +247,14 @@ function screenActions({ nav, tomorrow }: PaletteContext): PaletteAction[] {
     to('Εξοδούχοι αύριο', 'ΕΞΟΔΟΥΧΟΙ ΑΥΡΙΟ ΕΞΟΔΟΣ', 'outs', { outDate: tomorrow }),
     to('Ιατρικά που έληξαν', 'ΙΑΤΡΙΚΑ ΕΛΗΞΑΝ ΛΗΞΗ', 'records', { stTab: 'med', recTab: 'expired' }),
     to(HK() + ' (η αναφορά)', HK() + ' ΗΜΕΡΗΣΙΑ ΑΝΑΦΟΡΑ ΕΚΤΥΠΩΣΗ ΜΠΡΟΣΤΙΝΟ ΠΙΣΩ', 'hkai'),
+    writes(
+      to(
+        'Οδηγός ' + HK(),
+        'ΟΔΗΓΟΣ ΗΚΑΙ ΗΚΑΛ ΡΥΘΜΙΣΕΙΣ ΧΑΡΤΙ ΓΡΑΜΜΕΣ ΣΤΗΛΕΣ ΚΕΦΑΛΙΔΑ ΥΠΟΓΡΑΦΕΣ ΠΙΣΩ ΣΕΛΙΔΑ ΔΟΚΙΜΗ',
+        'hkai',
+        { hkwiz: '1' },
+      ),
+    ),
     to('Οχήματα', 'ΟΧΗΜΑΤΑ ΟΧΗΜΑ ΠΙΝΑΚΙΔΑ ΚΑΥΣΙΜΑ ΓΕΜΙΣΜΑ ΧΙΛΙΟΜΕΤΡΑ ΣΥΝΤΗΡΗΣΗ ΑΚΙΝΗΣΙΑ ΟΔΗΓΟΣ', 'vehicles'),
     to('Οπλισμός', 'ΟΠΛΙΣΜΟΣ ΟΠΛΑ ΟΠΛΟ ΟΠΛΟΣΤΑΣΙΟ ΤΥΦΕΚΙΟ', 'weapons'),
     to('Οπλισμός › Κινήσεις', 'ΚΙΝΗΣΕΙΣ ΟΠΛΩΝ ΕΝΤΟΣ ΕΚΤΟΣ ΧΡΕΩΣΗ', 'weapons', { wtab: 'moves' }),
@@ -227,7 +279,7 @@ function screenActions({ nav, tomorrow }: PaletteContext): PaletteAction[] {
 }
 
 /** The Settings tabs, the legend and one entry per guide topic. */
-function settingsActions({ nav }: PaletteContext): PaletteAction[] {
+function settingsActions({ nav, state }: PaletteContext): PaletteAction[] {
   const to = toScreen(nav);
   return [
     to('Ρυθμίσεις › Μονάδα και έντυπα', 'ΜΟΝΑΔΑ ΚΕΦΑΛΙΔΑ ΙΛΗ ΛΟΧΟΣ ΔΙΟΙΚΗΤΗΣ ΣΕΙΡΕΣ ' + HK(), 'templates', {
@@ -236,26 +288,22 @@ function settingsActions({ nav }: PaletteContext): PaletteAction[] {
     to('Ρυθμίσεις › Υπογραφές', 'ΥΠΟΓΡΑΦΕΣ ΥΠΟΓΡΑΦΗ ΥΠΟΓΡΑΦΕΣ ΣΤΟ ΧΑΡΤΙ ΘΕΩΡΗΘΗΚΕ ΔΙΟΙΚΗΤΗΣ', 'templates', {
       tab: 'sigs',
     }),
-    to('Ρυθμίσεις › Υπηρεσίες', 'ΘΕΣΕΙΣ ΥΠΗΡΕΣΙΩΝ ΒΑΡΔΙΕΣ ΩΡΕΣ ΕΝΕΡΓΗ ΝΕΑ ΥΠΗΡΕΣΙΑ', 'templates', {
-      tab: 'duty',
-      dsub: 'blocks',
+    to('Ρυθμίσεις › Υπηρεσίες', 'ΘΕΣΕΙΣ ΥΠΗΡΕΣΙΩΝ ΒΑΡΔΙΕΣ ΩΡΕΣ ΕΝΕΡΓΗ ΝΕΑ ΥΠΗΡΕΣΙΑ', 'guard', {
+      gopen: 'blocks',
     }),
     to(
       'Ρυθμίσεις › Ποιος μπαίνει πού: Σ.Ι.',
       'ΣΙ Σ.Ι. ΠΟΙΟΣ ΜΠΑΙΝΕΙ ΠΟΥ ΣΥΝΤΗΡΗΣΗ ΙΚΑΝΟΤΗΤΑ Ι1 Ι2 Ι3 Ι4',
-      'templates',
-      { tab: 'duty', dsub: 'si' },
+      'guard',
+      { gopen: 'sistat' },
     ),
     to(
       'Ρυθμίσεις › Ποιος μπαίνει πού: ιατρικά και ποινές',
       'ΚΑΤΑΣΤΑΣΕΙΣ ΚΑΙ ΥΠΗΡΕΣΙΕΣ ΠΟΙΟΣ ΜΠΑΙΝΕΙ ΠΟΥ ΙΑΤΡΙΚΑ ΠΟΙΝΕΣ ΠΟΙΟΣ ΚΑΝΕΙ ΤΙ ΕΞΑΙΡΕΣΕΙΣ',
-      'templates',
-      {
-        tab: 'duty',
-        dsub: 'stat',
-      },
+      'guard',
+      { gopen: 'sistat' },
     ),
-    to('Ρυθμίσεις › Αργίες', 'ΑΡΓΙΕΣ ΑΡΓΙΑ ΓΙΟΡΤΕΣ ΠΑΣΧΑ', 'templates', { tab: 'duty', dsub: 'hol' }),
+    to('Ρυθμίσεις › Αργίες', 'ΑΡΓΙΕΣ ΑΡΓΙΑ ΓΙΟΡΤΕΣ ΠΑΣΧΑ', 'guard', { gopen: 'hol' }),
     to(
       'Ρυθμίσεις › Πρότυπα εφαρμογής',
       'ΠΡΟΤΥΠΑ ΕΦΑΡΜΟΓΗΣ TEMPLATES ΤΟ EXCEL ΤΗΣ ΜΟΝΑΔΑΣ ΦΑΚΕΛΟΣ ' + HK() + ' ΦΡΟΥΡΑ',
@@ -268,11 +316,11 @@ function settingsActions({ nav }: PaletteContext): PaletteAction[] {
       tab: 'excel',
     }),
     to('Ρυθμίσεις › Αντίγραφα ασφαλείας', 'ΑΝΤΙΓΡΑΦΑ ΑΣΦΑΛΕΙΑΣ BACKUP', 'templates', { tab: 'backup' }),
-    to('Υπόμνημα κωδικών', 'ΥΠΟΜΝΗΜΑ ΚΩΔΙΚΟΙ ΣΥΝΤΟΜΟΓΡΑΦΙΕΣ ΤΙ ΣΗΜΑΙΝΕΙ', 'guide', { topic: 'legend' }),
-    ...GUIDE_TITLES.map(([id, t]) => {
-      const h = t.replace(/ΗΚΑΙ/g, HK());
-      return act('Οδηγός: ' + h, 'ΟΔΗΓΟΣ ' + norm(h) + (GUIDE_OLD_NAMES[id] ? ' ' + GUIDE_OLD_NAMES[id] : ''), () =>
-        nav.go('guide', { topic: id }),
+    to('Υπόμνημα κωδικών', 'ΥΠΟΜΝΗΜΑ ΚΩΔΙΚΟΙ ΣΥΝΤΟΜΟΓΡΑΦΙΕΣ ΤΙ ΣΗΜΑΙΝΕΙ', 'guide', helpRoute({ topic: 'legend' })),
+    ...GUIDE_TITLES.filter(([id]) => guideView(state.settings).topic(id)).map(([id, t]) => {
+      const h = guideView(state.settings).title(id, t).replace(/ΗΚΑΙ/g, HK());
+      return act('Βοήθεια: ' + h, 'ΟΔΗΓΟΣ ΒΟΗΘΕΙΑ ' + norm(h) + (GUIDE_OLD_NAMES[id] ? ' ' + GUIDE_OLD_NAMES[id] : ''), () =>
+        nav.go('guide', helpRoute({ topic: id })),
       );
     }),
   ];
@@ -291,8 +339,9 @@ function moreActions({ nav }: PaletteContext): PaletteAction[] {
     to('Ρυθμίσεις › Άδειες και απαλλαγές στελεχών', 'ΑΔΕΙΕΣ ΑΠΑΛΛΑΓΕΣ ΣΤΕΛΕΧΩΝ ΥΠΟΛΟΙΠΟ ΚΑΝΟΝΙΚΗ ΑΜΔ ΚΑΡΤΕΛΑ', 'templates', {
       tab: 'unit',
     }),
-    to('Ρυθμίσεις › Υπηρεσίες στελεχών', 'ΥΠΗΡΕΣΙΕΣ ΣΤΕΛΕΧΩΝ ΟΜΑΔΕΣ ΑΥΔΜ ΟΡΙΑ ΑΝΑΠΑΥΣΗ ΠΡΟΓΡΑΜΜΑ', 'templates', {
-      tab: 'cadreDuty',
+    to('Ρυθμίσεις › Υπηρεσίες στελεχών', 'ΥΠΗΡΕΣΙΕΣ ΣΤΕΛΕΧΩΝ ΟΜΑΔΕΣ ΑΥΔΜ ΟΡΙΑ ΑΝΑΠΑΥΣΗ ΠΡΟΓΡΑΜΜΑ', 'cadre', {
+      cview: 'duty',
+      cpart: 'groups',
     }),
     to('Ρυθμίσεις › Μητρώο οπλισμού και υλικού', 'ΜΗΤΡΩΟ ΚΑΤΗΓΟΡΙΕΣ ΤΥΠΟΙ ΟΠΛΙΣΜΟΥ ΥΛΙΚΟΥ ΟΧΗΜΑΤΩΝ ΟΧΗΜΑΤΑ ΟΧΗΜΑ ΚΑΥΣΙΜΑ ΘΕΣΕΙΣ ΛΕΞΕΙΣ', 'templates', {
       tab: 'assets',
@@ -301,9 +350,16 @@ function moreActions({ nav }: PaletteContext): PaletteAction[] {
       tab: 'heads',
     }),
     to('Ρυθμίσεις › Ονόματα αρχείων', 'ΟΝΟΜΑΤΑ ΑΡΧΕΙΩΝ ΟΝΟΜΑ ΑΡΧΕΙΟΥ ΗΜΕΡΟΜΗΝΙΑ ΜΟΡΦΗ ΣΥΜΒΑΣΗ', 'templates', { tab: 'names' }),
-    to('Ρυθμίσεις › Δικές μου στήλες ' + HK(), 'ΔΙΚΕΣ ΜΟΥ ΣΤΗΛΕΣ ΣΤΗΛΗ ' + HK() + ' ΚΩΛΥΟΜΕΝΟΙ ΑΠΟΝΤΕΣ ΝΕΑ ΣΤΗΛΗ', 'templates', {
-      tab: 'unit',
+    // PC.6a: the own columns are the tab «Στήλες» of the page «ΗΚΑΙ › Στήσιμο»
+    to('Ρυθμίσεις › Δικές μου στήλες ' + HK(), 'ΔΙΚΕΣ ΜΟΥ ΣΤΗΛΕΣ ΣΤΗΛΗ ' + HK() + ' ΚΩΛΥΟΜΕΝΟΙ ΑΠΟΝΤΕΣ ΝΕΑ ΣΤΗΛΗ', 'hkai', {
+      hkset: 'cols',
     }),
+    to(
+      HK() + ' › Στήσιμο',
+      'ΣΤΗΣΙΜΟ ' + HK() + ' ΚΑΤΑΣΤΑΣΕΙΣ ΣΤΗΛΕΣ ΓΡΑΜΜΕΣ ΚΕΦΑΛΙΔΑ ΠΙΣΩ ΣΕΛΙΔΑ ΡΥΘΜΙΣΕΙΣ ΠΟΙΑ ΚΑΤΑΣΤΑΣΗ ΜΕΤΡΑ ΠΟΥ',
+      'hkai',
+      { hkset: 'st' },
+    ),
     to(
       'Αρχεία Excel › Πού γράφει η εφαρμογή σε αυτό το Excel',
       'ΑΝΤΙΣΤΟΙΧΙΣΗ ΠΟΥ ΓΡΑΦΕΙ ΠΡΟΤΥΠΟΥ ΑΛΛΗΣ ΜΟΝΑΔΑΣ ΣΤΗΛΕΣ ΕΝΤΥΠΟ ' + HK() + ' ΠΡΟΣΑΡΜΟΓΗ',
@@ -324,12 +380,15 @@ function moreActions({ nav }: PaletteContext): PaletteAction[] {
  * @param ctx - navigation, state, dates and the USB copy
  */
 export function paletteActions(ctx: PaletteContext): PaletteAction[] {
-  // Commands that open a hidden screen or tab are left out (main #421).
+  // Commands of a closed function are left out (main #421, paletteShown.ts).
   return [
     ...workActions(ctx),
     ...outputActions(ctx),
     ...screenActions(ctx),
     ...settingsActions(ctx),
     ...moreActions(ctx),
-  ].filter((a) => shownAction(ctx.state.settings, a) && !(ctx.readOnly && a.write));
+    ...newerActions(toScreen(ctx.nav), writes),
+  ]
+    .flatMap((a) => shownCommand(ctx.state.settings, a) ?? [])
+    .filter((a) => !(ctx.readOnly && a.write));
 }

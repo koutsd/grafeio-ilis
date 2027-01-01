@@ -3,15 +3,17 @@
 // Does NOT: draw anything (ui/) or hold the filter rules (model/view.ts).
 // Owner layer: renderer/pages/strength. Why: moved verbatim from screens/other.ts (Phase 6); hook order is unchanged.
 // Covering test: test/screens-main.test.ts, test/strength-page-view.test.ts.
-import { withAutoOuts } from '../../../../core/outs/autoOut';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { searchPeople } from '../../../entities/person';
 import { useNowMin } from '../../../shared/lib/clock';
+import { sidesOf } from '../../../shared/lib/functions';
 import { useNav, useStore } from '../../../shared/model';
 import { platoonShort, platoonsOf } from '../../../../shared/domain';
 import { strengthAt } from '../../../../shared/rules';
-import { strengthView, type SvCat } from '../../../../shared/strengthView';
+import type { SvCat } from '../../../../shared/strengthView';
 import { filterStrength, isCatOpen, visibleCats, visibleIds } from './view';
+import { whoOf } from './useCadreStrength';
+import { useSplitView } from './useSplitView';
 
 /**
  * Everything the screen reads and calls.
@@ -25,7 +27,10 @@ export function useStrength() {
   const now = useNowMin();
   // Today uses the same moment as «Σήμερα» (whoever came back by now is present): both show the same numbers.
   const at = strengthAt(state.rules, date, today, now);
-  const v = useMemo(() => strengthView(withAutoOuts(state, date), date, at), [state, date, at]); // with the automatic exit holders
+  const sides = sidesOf(state.settings);
+  // a closed side never shows, also with an old route param
+  const who = sides === 'all' ? whoOf(nav.params.svWho) : sides === 'c' ? 'cadre' : 'soldiers';
+  const { E, v, line, subs, table } = useSplitView(date, at, who, now); // PD.2b: the group the switch chose (no guests = the plain view)
   const [cat, setCat] = useState<SvCat | ''>((nav.params.svCat || '') as SvCat | '');
   // The counter link from another screen is read once; the param is cleared so the filter does not stick.
   useEffect(() => {
@@ -34,10 +39,11 @@ export function useStrength() {
   const [q, setQ] = useState('');
   const dq = useDeferredValue(q);
   const [unit, setUnit] = useState('');
+  const [sex, setSex] = useState<'' | 'Α' | 'Θ'>('');
   const [open, setOpen] = useState<Partial<Record<SvCat, boolean>>>({});
   const units = useMemo(() => platoonsOf(state.settings).map((u) => platoonShort(u.name)), [state.settings]);
   const found = useMemo(
-    () => (dq.trim() ? new Set(searchPeople(state.people, dq).map((p) => p.id)) : null),
+    () => (dq.trim() ? new Set(searchPeople(state.people, dq, state.settings).map((p) => p.id)) : null),
     [state.people, dq],
   );
   const filtering = !!found || !!unit;
@@ -58,8 +64,17 @@ export function useStrength() {
     setCat('');
     setQ('');
     setUnit('');
+    setSex('');
   };
   return {
+    E,
+    line,
+    subs,
+    table,
+    sides,
+    who,
+    sex,
+    setSex,
     v,
     date,
     today,

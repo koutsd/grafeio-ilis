@@ -10,6 +10,7 @@ import { dutyStartOf, DEFAULT_NUM_ROTS } from '../../../../shared/domain';
 import { normTime } from '../../../../shared/hours';
 import { capCols, strictKeys } from '../../../../shared/rules';
 import { RULE_TXT } from '../../../../shared/rulesText';
+import { shownRules } from '../../../shared/lib/dutyShows';
 import { useStore } from '../../../shared/model';
 import { useToast } from '../../../shared/ui';
 import { draftOf, KEY_NAME, moveKey, orderToSave, rulesInfo, toggleRot, withRule, type RulesDraft } from './rulesView';
@@ -19,15 +20,16 @@ import { weekDraft, weekIssue, type WeekDraft } from './weekRules';
 /**
  * Everything the dialog reads and calls.
  * @param onClose closes the dialog (also after a successful save)
+ * @param first the tab it opens on: `rules` (always, in the dialog), or the one the page «Υπηρεσίες › Ρύθμιση» was opened for
  * @returns the three tabs' state (`tab`, `r`, `ds`, `wk` with setters), what is wrong (`badT`, `badTxt`), `dirty`,
  *   `save`, the numbers (`rots`, `togRot`), the order editor (`order`, `spare`, `nameOf`, `move`, `setOrder`, `editOrd`)
  *   and `info`
  */
-export function useRulesDialog(onClose: () => void) {
+export function useRulesDialog(onClose: () => void, first = 'rules') {
   const { state, run, today } = useStore();
   const toast = useToast();
   const st = state.settings;
-  const [tab, setTab] = useState('rules');
+  const [tab, setTab] = useState(first);
   const [r, setR] = useState<RulesDraft>(() => draftOf(state.rules));
   const [ds, setDs] = useState(dutyStartOf(st));
   // Out/return hours and morning training per weekday (Michael, 24/10), saved with `setWeekRules`.
@@ -40,7 +42,7 @@ export function useRulesDialog(onClose: () => void) {
   const dirty = JSON.stringify([r, ds, wk]) !== r0;
   // `undefined` = the default: it is not saved.
   const set = (k: string, v: unknown) => setR((x) => withRule(x, k, v));
-  const txt = (x: RulesDraft) => RULE_TXT({ ...x, armBefore: x.before, armAfter: x.after }, st);
+  const txt = (x: RulesDraft) => RULE_TXT(shownRules({ ...x, armBefore: x.before, armAfter: x.after }, st), st);
   const save = saveRules({ run, toast, st, r, ds, wk, onClose, init });
   // A. Which numbers have «ξανά στο ίδιο νούμερο» (at least one).
   const rots: number[] = r.numRots ?? DEFAULT_NUM_ROTS;

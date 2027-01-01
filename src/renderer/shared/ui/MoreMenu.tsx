@@ -15,6 +15,8 @@ export interface MoreRow {
   label: ReactNode;
   onClick: () => void;
   checked?: boolean;
+  /** A choice marked with ✓ (one of a few, or on / off) instead of a switch. */
+  tick?: boolean;
   value?: ReactNode;
   disabled?: boolean;
   /** Why the row is grey: shown as its tip while it is disabled. */
@@ -73,8 +75,8 @@ function Row({ row, onPick }: { row: MoreRow; onPick: (r: MoreRow) => void }) {
   return (
     <button
       type="button"
-      {...(isSwitch
-        ? ({ role: 'menuitemcheckbox', 'aria-checked': row.checked } as const)
+      {...(isSwitch || row.tick !== undefined
+        ? ({ role: 'menuitemcheckbox', 'aria-checked': row.checked ?? row.tick } as const)
         : ({ role: 'menuitem' } as const))}
       tabIndex={-1}
       className={cx('more__item', row.danger && 'more__item--danger')}
@@ -84,6 +86,11 @@ function Row({ row, onPick }: { row: MoreRow; onPick: (r: MoreRow) => void }) {
       onClick={() => onPick(row)}
     >
       <span className="more__lbl">{row.label}</span>
+      {row.tick && (
+        <span className="more__tick" aria-hidden="true">
+          ✓
+        </span>
+      )}
       {isSwitch && <span className={cx('more__switch', row.checked && 'is-on')} aria-hidden="true" />}
       {row.value !== undefined && (
         <span className="more__val">
@@ -93,6 +100,21 @@ function Row({ row, onPick }: { row: MoreRow; onPick: (r: MoreRow) => void }) {
       )}
     </button>
   );
+}
+
+/**
+ * While a menu is open, the page root has `data-menu`: the top bar (a stacking context, z-index 40) then rises above the
+ * toasts (80), so a menu open in it draws over them (PR 2.18, Michael 10/12). A root attribute, not `.topbar:has(...)`: the
+ * `:has` rule made the first paint slower on the Atom (bench:ui).
+ */
+export function useOpenMark(open: boolean): void {
+  useEffect(() => {
+    if (!open) return;
+    document.documentElement.dataset.menu = '1';
+    return () => {
+      delete document.documentElement.dataset.menu;
+    };
+  }, [open]);
 }
 
 /** The button «Περισσότερα ▾» and its menu, right-aligned under the button. */
@@ -105,6 +127,7 @@ export function MoreMenu({ sections, label = 'Περισσότερα', resetKey,
     if (refocus) button.current?.focus();
   }, []);
   useEffect(() => setOpen(false), [resetKey]);
+  useOpenMark(open);
   useEffect(() => {
     if (!open) return;
     const outside = (e: MouseEvent) => {

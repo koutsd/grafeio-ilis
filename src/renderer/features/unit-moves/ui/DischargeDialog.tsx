@@ -10,8 +10,10 @@ import { fullName, type Person } from '../../../../shared/domain';
 import { parseEsso } from '../../../../shared/esso';
 import { essoDischarge, essoKeyOf, essoMonthsOf, monthEnd } from '../../../../shared/mode';
 import { HK } from '../../../../shared/unit';
+import { MODES, conscriptsOf, dischargeRun, groupsText, useDischargeDays, type DayMode } from '../model/useDischargeDays';
+import { fnShown } from '../../../shared/lib/functions';
 import { useStore } from '../../../shared/model';
-import { Alert, Button, DateField, Dialog, Why, useToast, type ValueEvent } from '../../../shared/ui';
+import { Alert, Button, DateField, Dialog, Segmented, Why, useToast, type ValueEvent } from '../../../shared/ui';
 
 /** Props of `DischargeDialog`. */
 export interface DischargeDialogProps {
@@ -31,8 +33,8 @@ function HeldAlert({ pids }: { pids: number[] }) {
   return (
     <Alert tone="warn">
       <div>
-        Έχουν χρεωμένα στο Μητρώο {held.length} {held.length === 1 ? 'άτομο' : 'άτομα'}: θα μείνουν χρεωμένα σε άτομα εκτός
-        δύναμης (δεν ξεχρεώνονται μόνα τους).
+        Έχουν χρεωμένα στο Μητρώο {held.length} {held.length === 1 ? 'άτομο' : 'άτομα'}: θα μείνουν χρεωμένα σε άτομα
+        εκτός δύναμης (δεν ξεχρεώνονται μόνα τους).
         <ul style={{ margin: '4px 0 0', paddingLeft: '18px', maxHeight: '110px', overflow: 'auto' }}>
           {held.map((x) => (
             <li key={x.pid}>
@@ -42,6 +44,72 @@ function HeldAlert({ pids }: { pids: number[] }) {
         </ul>
       </div>
     </Alert>
+  );
+}
+
+/** The choice of the day: the two ways (only when every man has a day) and either the groups or the one date box. */
+function DayPick(p: {
+  choose: boolean;
+  mode: DayMode;
+  onMode: (m: DayMode) => void;
+  /** The groups «18/10: 42 · 25/10: 3»; '' = the one date box shows. */
+  groups: string;
+  on: ISODate;
+  max: ISODate;
+  onOn: (d: ISODate) => void;
+}) {
+  return (
+    <>
+      {p.choose && (
+        <div className="field">
+          <span className="field__label">Μέρα απόλυσης</span>
+          <Segmented value={p.mode} onChange={p.onMode} items={MODES} />
+        </div>
+      )}
+      {p.groups ? (
+        <div className="note" id="ds-groups">
+          {p.groups}
+        </div>
+      ) : (
+        <div className="field" style={{ maxWidth: '220px' }}>
+          <label className="field__label" htmlFor="ds-on">
+            Ημερομηνία απόλυσης
+          </label>
+          <DateField
+            id="ds-on"
+            className="ui-input"
+            max={p.max}
+            value={p.on}
+            onChange={(ev: ValueEvent) => ev.target.value && p.onOn(ev.target.value)}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The men who stay, with one tick changed. */
+function toggled(keep: ReadonlySet<number>, id: number): Set<number> {
+  const n = new Set(keep);
+  if (!n.delete(id)) n.add(id);
+  return n;
+}
+
+/** The note under the list: when they leave and, with the ΗΚΑΙ open, where they are written. */
+function dischargeNote({ own, on, today }: { own: boolean; on: ISODate; today: ISODate }, hkai: boolean) {
+  return (
+    <div className="note">
+      {own
+        ? 'Ο καθένας βγαίνει εκτός δύναμης τη μέρα του (όσοι έχουν περάσει, τώρα)'
+        : on <= today
+          ? 'Βγαίνουν εκτός δύναμης τώρα'
+          : 'Μένουν σε δύναμη ως τις ' + dm(addDays(on, -1)) + ' και βγαίνουν μόνοι τους στις ' + dm(on)}
+      {hkai ? (
+        <>, με λόγο ΑΠΟΛΥΣΗ, και γράφονται στις 2. ΔΙΑΓΡΑΦΕΣ της {HK()}. Αναιρείται με μία αναίρεση.</>
+      ) : (
+        ', με λόγο ΑΠΟΛΥΣΗ. Αναιρείται με μία αναίρεση.'
+      )}
+    </div>
   );
 }
 
@@ -59,21 +127,18 @@ export function DischargeDialog({ esso, onClose }: DischargeDialogProps) {
   const e = parseEsso(esso);
   const def = e ? monthEnd(essoDischarge(e, 12, essoMonthsOf(state.settings))) : today;
   const [on, setOn] = useState<ISODate>(def < today ? today : def);
-  const [keep, setKeep] = useState<Set<number>>(new Set());
-  const pids = people.filter((p) => !keep.has(p.id)).map((p) => p.id);
+  // an ΕΠΟΠ or ΟΒΑ still has the ΕΣΣΟ of his old θητεία: he starts unticked and has no day of his own
+  const con = useMemo(() => conscriptsOf(state, people), [people, state.settings.lists]);
+  const [keep, setKeep] = useState(() => new Set(people.filter((p) => !con.includes(p)).map((p) => p.id)));
+  const ticked = useMemo(() => people.filter((p) => !keep.has(p.id)), [people, keep]);
+  const pids = ticked.map((p) => p.id);
+  const { plan, mode, setPick, mine, own } = useDischargeDays(state, con, ticked);
   const miss = !pids.length ? 'Διάλεξε τουλάχιστον έναν' : '';
-  const toggle = (id: number) =>
-    setKeep((k) => {
-      const n = new Set(k);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
+  const toggle = (id: number) => setKeep((k) => toggled(k, id));
   const go = async () => {
-    if (!(await run({ t: 'dischargeEsso', esso, on, pids }, false))) return;
-    toast({
-      text: 'ΕΣΣΟ ' + esso + ': ' + (on <= today ? 'απολύθηκαν ' : 'απολύονται στις ' + dm(on) + ': ') + pids.length,
-    });
+    const r = dischargeRun(esso, { own, mine, on, today }, pids);
+    if (!(await run(r.cmd, false))) return;
+    toast({ text: r.text });
     onClose();
   };
   const footer = (
@@ -94,18 +159,15 @@ export function DischargeDialog({ esso, onClose }: DischargeDialogProps) {
       onClose={onClose}
       footer={footer}
     >
-      <div className="field" style={{ maxWidth: '220px' }}>
-        <label className="field__label" htmlFor="ds-on">
-          Ημερομηνία απόλυσης
-        </label>
-        <DateField
-          id="ds-on"
-          className="ui-input"
-          max={addDays(today, 366)}
-          value={on}
-          onChange={(ev: ValueEvent) => ev.target.value && setOn(ev.target.value)}
-        />
-      </div>
+      <DayPick
+        choose={plan.all}
+        mode={mode}
+        onMode={setPick}
+        groups={own ? groupsText(mine.groups) : ''}
+        on={on}
+        max={addDays(today, 366)}
+        onOn={setOn}
+      />
       <ul className="hist" style={{ maxHeight: '320px', overflow: 'auto' }}>
         {people.map((p) => (
           <li key={p.id}>
@@ -116,13 +178,8 @@ export function DischargeDialog({ esso, onClose }: DischargeDialogProps) {
           </li>
         ))}
       </ul>
-      <HeldAlert pids={pids} />
-      <div className="note">
-        {on <= today
-          ? 'Βγαίνουν εκτός δύναμης τώρα'
-          : 'Μένουν σε δύναμη ως τις ' + dm(addDays(on, -1)) + ' και βγαίνουν μόνοι τους στις ' + dm(on)}
-        , με λόγο ΑΠΟΛΥΣΗ, και γράφονται στις 2. ΔΙΑΓΡΑΦΕΣ της {HK()}. Αναιρείται με μία αναίρεση.
-      </div>
+      {fnShown(state.settings, 'weapons') && <HeldAlert pids={pids} />}
+      {dischargeNote({ own, on, today }, fnShown(state.settings, 'hkai'))}
     </Dialog>
   );
 }

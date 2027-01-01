@@ -6,15 +6,20 @@
 // Does NOT: compute the rules (core/cadre/duty*.ts), write by itself (model/useDutyWrite.tsx) or touch the soldiers' duties.
 // Owner layer: renderer/pages/cadre. Why: ported from main (screens/cadreDuty.ts, #344).
 // Covering test: test/cadre-duty-screens.test.ts, test/cadre-duty-roster.test.ts.
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
+import { weekday } from '../../../../shared/dates';
 import { monthLabel, shiftMonth } from '../../../../shared/cadrePlan';
 import { rankTxt } from '../../../../shared/ranks';
 import type { Cadre, CadreService } from '../../../../shared/domain';
 import { serviceOf, type Reason } from '../../../../shared/cadreDuty';
 import { useNav, useReadOnly, useStore, Writable } from '../../../shared/model';
-import { Button, GoLink, MonthGrid, Segmented, Strip, type GridSel } from '../../../shared/ui';
-import { usePersonRows, useSvcRows } from '../model/dutyRows';
+import { Button, GoLink, MonthGrid, Segmented, todayNOf, type GridSel } from '../../../shared/ui';
+import { cadreShows } from '../model/cadreShows';
+import { rowCid, usePersonRows, useSvcRows } from '../model/dutyRows';
 import { useDutyData } from '../model/useDutyData';
+import { useCadreFind } from '../model/useCadreFind';
+import { cadreTitle, CadreFindBar } from './CadreFindBar';
+import { cadreFindOn, filterSections, groupChoices, sexChoices } from '../model/cadreFind';
 import { useDutyFill } from '../model/useDutyFill';
 import { useDutyWrite } from '../model/useDutyWrite';
 import { useDutyOnce } from '../../../features/duty-once';
@@ -23,6 +28,15 @@ import { DutyClearDialog, DutyFillDialog } from './DutyFillDialog';
 import { DutySide } from './DutySide';
 import { DutyWhyDialog } from './DutyWhyDialog';
 
+/**
+ * The day index the grid scrolls to when it opens: the Monday of the week of today, or the 1st when the month shown is not
+ * the month of today (P-255 h: it used to open on days 1–22). `days` are the ISO days of the month shown.
+ */
+export function weekStartIndex(days: string[], today: string): number {
+  const i = days.indexOf(today);
+  return i < 0 ? 0 : Math.max(0, i - ((weekday(today) + 6) % 7));
+}
+
 const MODES = [
   { value: 'person', label: 'Ανά άτομο' },
   { value: 'svc', label: 'Ανά υπηρεσία' },
@@ -30,6 +44,7 @@ const MODES = [
 
 /** The legend of the cells and the hint under the grid. */
 function DutyLegend() {
+  const { soldiers } = cadreShows(useStore().state.settings);
   return (
     <>
       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would add border and legend styling to the legend */}
@@ -38,7 +53,8 @@ function DutyLegend() {
           <i className="mg-sw mg-duty">ΑΥ</i>Υπηρεσία του προγράμματος
         </span>
         <span>
-          <i className="mg-sw mg-seat">Σ</i>Υπηρεσία στρατιωτών (με το χέρι)
+          <i className="mg-sw mg-seat">Σ</i>
+          {soldiers ? 'Υπηρεσία στρατιωτών (με το χέρι)' : 'Θέση (με το χέρι)'}
         </span>
         <span>
           <i className="mg-sw mg-ka mg-faint">ΚΑ</i>Άδεια ή κατάσταση
@@ -59,11 +75,34 @@ function DutyLegend() {
       <Writable>
         <p className="mg-hint">
           Κλικ σε κελί (ή σύρε σε μια γραμμή για πολλές μέρες): διάλεξε υπηρεσία ή «Βγάλε». Το ⚠ δείχνει άδεια,
-          περιορισμό, όριο, ανάπαυση ή διπλή υπηρεσία· αν το βάλεις, ζητά αιτία. Οι υπηρεσίες των στρατιωτών που έκανε
-          με το χέρι (Σ) μετρούν στο ίδιο όριο.
+          περιορισμό, όριο, ανάπαυση ή διπλή υπηρεσία· αν το βάλεις, ζητά αιτία.{' '}
+          {soldiers
+            ? 'Οι υπηρεσίες των στρατιωτών που έκανε με το χέρι (Σ) μετρούν στο ίδιο όριο.'
+            : 'Οι θέσεις που έκανε με το χέρι (Σ) μετρούν στο ίδιο όριο.'}
         </p>
       </Writable>
     </>
+  );
+}
+
+/** PE.2: the search and the filters above the table, the same bar as the leave plan. «Ομάδα» is the old group filter (`cdg`). */
+function DutyFind({ d }: { d: ReturnType<typeof useDutyData> }) {
+  const { state } = useStore();
+  const nav = useNav();
+  const F = useCadreFind();
+  const svc = d.mode === 'svc';
+  return (
+    <CadreFindBar
+      svc={svc}
+      find={F.find}
+      onQ={(q) => F.set({ q })}
+      onRank={(rank) => F.set({ rank })}
+      onSex={(sex) => F.set({ sex })}
+      grp={d.gf === 'all' ? '' : d.gf.slice(2)}
+      groups={groupChoices(state.settings)}
+      onGrp={(id) => nav.set({ cdg: id ? 'g:' + id : undefined })}
+      sexes={sexChoices(state.cadreList)}
+    />
   );
 }
 
@@ -81,7 +120,7 @@ function DutyBar({
 }) {
   const { today } = useStore();
   const nav = useNav();
-  const { ym, mode, filters, gf } = d;
+  const { ym, mode } = d;
   const go = (n: number) =>
     nav.set({ cmonth: shiftMonth(ym, n) === today.slice(0, 7) ? undefined : shiftMonth(ym, n) });
   const noSvc = none ? 'Δεν υπάρχουν υπηρεσίες στελεχών' : undefined;
@@ -152,31 +191,7 @@ function DutyBar({
           </Button>
         </Writable>
       </div>
-      {filters.length > 1 && !none && (
-        <div className="plan__bar" style={{ marginTop: '-4px' }}>
-          <Strip role="group" aria-label="Ομάδες">
-            <button
-              type="button"
-              className="ui-chip"
-              aria-pressed={gf === 'all'}
-              onClick={() => nav.set({ cdg: undefined })}
-            >
-              Όλες
-            </button>
-            {filters.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                className="ui-chip"
-                aria-pressed={gf === f.id}
-                onClick={() => nav.set({ cdg: f.id })}
-              >
-                {f.label}
-              </button>
-            ))}
-          </Strip>
-        </div>
-      )}
+      {!none && <DutyFind d={d} />}
     </>
   );
 }
@@ -188,21 +203,25 @@ export interface CadreDutyViewProps {
 
 /** The page body of the «Υπηρεσίες στελεχών» view. */
 export function CadreDutyView({ onInfo }: CadreDutyViewProps) {
-  const { state } = useStore();
+  const { state, today } = useStore();
   const d = useDutyData();
   const { ym, mode, index, secs, check, visibleSecs, total, cfg, gf, dep } = d;
   const once = useDutyOnce(); // «Μετρά για 1» after a write or a fill (main #414)
   const w = useDutyWrite(ym, once.ask);
   const f = useDutyFill(ym, once.ask);
-  const personRows = usePersonRows(visibleSecs, index, ym, dep, onInfo);
-  const svcRows = useSvcRows(index, gf, ym);
+  const F = useCadreFind();
+  // the search and filters cut the rows drawn; the menus, the check and the Excel still use all members and services
+  const dfind = { ...F.applied, grp: '' };
+  const shownSecs = useMemo(() => filterSections(visibleSecs, dfind, state), [visibleSecs, F.applied, state.settings, state.cadreDutyOf]);
+  const personRows = usePersonRows(shownSecs, index, ym, dep, onInfo);
+  const svcRows = useSvcRows(index, gf, ym, F.applied.q);
   const days = index.days.map((x) => x.d);
   const none = !cfg.groups.length;
   const ro = useReadOnly(); // every row of the day menu writes: a read-only office picks no days
   const menu = (sel: GridSel, close: () => void): ReactNode => {
     const ds = days.slice(sel.from, sel.to + 1);
     if (mode === 'person') {
-      const c = state.cadreList.find((x) => x.id === sel.row);
+      const c = state.cadreList.find((x) => x.id === rowCid(sel.row));
       if (!c) return null;
       const remove = () => {
         close();
@@ -239,33 +258,55 @@ export function CadreDutyView({ onInfo }: CadreDutyViewProps) {
     );
   };
   const rows = mode === 'person' ? personRows : svcRows;
-  const nobody = rows.length === 0 || (mode === 'person' && !total && !secs.some((x) => x.kind === 'group'));
+  const focus = weekStartIndex(days, today);
+  const shownN = shownSecs.reduce((n, x) => n + x.people.length, 0);
+  const cut = mode === 'person' ? cadreFindOn(dfind) && shownN === 0 : F.applied.q.trim() !== '' && rows.length === 0;
+  const nobody = (!cut && rows.length === 0) || (mode === 'person' && !total && !secs.some((x) => x.kind === 'group'));
   return (
     <div className="plan duty" data-cadre-duty="">
       <DutyBar d={d} w={w} f={f} none={none} />
       {none ? (
         <div className="ui-card empty">
-          Δεν έχουν οριστεί υπηρεσίες στελεχών. Φτιάξε ομάδες και υπηρεσίες (π.χ. ΑΥΔΜ, Πύλη) στις Ρυθμίσεις.{' '}
-          <GoLink view="templates" params={{ tab: 'cadreDuty' }}>
-            Άνοιξε τις Ρυθμίσεις
-          </GoLink>
+          Δεν έχουν οριστεί υπηρεσίες στελεχών.
+          {!state.joined && ' Φτιάξε ομάδες και υπηρεσίες (π.χ. ΑΥΔΜ, Πύλη) στα «Όρια».'}{' '}
+          {/* in a total the part «Όρια» is not offered */}
+          {!state.joined && (
+            <GoLink view="cadre" params={{ cview: 'duty', cpart: 'limits' }}>
+              Άνοιξε τα Όρια
+            </GoLink>
+          )}
         </div>
       ) : (
         <div className="duty__main">
           <div className="duty__grid">
-            {nobody ? (
+            {/* P-255 h: the first helper did not find how to press a cell */}
+            <Writable>
+              <p className="mg-hint" data-duty-hint="">
+                Πάτησε ένα κελί για να βάλεις υπηρεσία. Για πολλές μέρες: σύρε στη γραμμή, ή πάτησε ένα κελί και μετά Shift +
+                κλικ σε άλλο.
+              </p>
+            </Writable>
+            {cut ? (
               <div className="ui-card empty">
-                Δεν υπάρχουν στελέχη στις ομάδες. Βάλε στελέχη σε ομάδα από τα «Στοιχεία υπηρεσιών» (κλικ στο όνομα, ή
-                στην καρτέλα του στελέχους).
+                Κανείς δεν ταιριάζει στην αναζήτηση.{' '}
+                <Button variant="link" onClick={F.clear}>
+                  Βγάλε τα φίλτρα
+                </Button>
+              </div>
+            ) : nobody ? (
+              <div className="ui-card empty">
+                Δεν υπάρχουν στελέχη στις ομάδες. Βάλε στελέχη σε ομάδα από το μέρος «Ομάδες», ή από τα «Στοιχεία υπηρεσιών» (κλικ στο όνομα).
               </div>
             ) : (
               <MonthGrid
                 days={index.days}
                 rows={rows}
-                headLabel={mode === 'person' ? 'Στελέχη' : 'Υπηρεσίες'}
+                todayN={todayNOf(ym, today)}
+                headLabel={mode === 'person' ? cadreTitle('Στελέχη', dfind, shownN, total) : 'Υπηρεσίες'}
                 tailLabels={mode === 'person' ? ['Σ', 'Όριο', 'Μεταφ.'] : ['Σ', 'Κενά']}
                 label={'Υπηρεσίες στελεχών ' + monthLabel(ym)}
                 menu={ro ? undefined : menu}
+                focus={focus}
                 dock
               />
             )}

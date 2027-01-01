@@ -13,10 +13,13 @@ import path from 'path';
 import { today } from '../../../shared/dates';
 import { STATUS_KINDS, type ListKind } from '../../../shared/sources';
 import { isUnit } from '../../../core/model/mode';
+import { withRanksOn } from '../../../core/people/rankNext';
 import { bindingOf } from '../../app/bindings';
+import { ownsJob } from '../../app/deskGuard';
 import { DATA } from '../../app/paths';
 import { autoTimer, dirty, setAutoTimer, store } from '../../app/state';
 import { runCmd } from '../commands';
+import { reloadPools } from '../org/poolCache';
 import { readMeta } from '../../app/meta';
 import { dailyDue, listBackups } from '../../shared/db';
 import { runAuto } from './run';
@@ -34,6 +37,7 @@ function liveSize(): number {
 let dayOf = '';
 
 /**
+ * Planned ranks of 2027 are applied on their day (`applyRanks`).
  * Every day: the medical/penalty statuses that ended yesterday are written to the history (Κ-04, Κ-10), and one copy
  * of the database is made (the rule of the copy is `dailyDue`: only the daily files count, P-232). With the app open from one day to the next, the sheets with «Μόνο όσες ισχύουν» are
  * rewritten so that what expired yesterday is deleted (without a data change they would not be written until the
@@ -41,14 +45,23 @@ let dayOf = '';
  */
 export function daily() {
   const d = today();
-  if (store.state.statuses.some((x) => x.open && x.to < d)) runCmd({ t: 'extendOpen' });
-  if (!store.hasAuditToday(d, 'auto')) runCmd({ t: 'expire' });
+  // L3.2: with desks, a job runs only on the desk that owns its area (the others skip it; the owner's result comes later)
+  const statusDesk = ownsJob('status');
+  if (statusDesk && store.state.statuses.some((x) => x.open && x.to < d)) runCmd({ t: 'extendOpen' });
+  if (statusDesk && !store.hasAuditToday(d, 'auto')) runCmd({ t: 'expire' });
   // strength moves (unit mode) whose day has come
-  if (isUnit(store.state.settings) && store.state.people.some((p) => p.moves?.some((m) => !m.done && m.on <= d)))
+  if (
+    ownsJob('people') &&
+    isUnit(store.state.settings) &&
+    store.state.people.some((p) => p.moves?.some((m) => !m.done && m.on <= d))
+  )
     runCmd({ t: 'applyMoves' });
-  // the permanent people enter the seats of the new days (no change = no write)
-  if (Object.keys(store.state.settings.fixed || {}).length) runCmd({ t: 'fixedDays' });
+  // planned cadre ranks whose day has come (at boot too, so a PC that was off on 1/1 gets them); cadre and soldiers are «people»
+  if (ownsJob('people') && withRanksOn(store.state, d) !== store.state) runCmd({ t: 'applyRanks' });
+  // the permanent people enter the seats of the new days (no change = no write); the seats are «duty»
+  if (ownsJob('duty') && Object.keys(store.state.settings.fixed || {}).length) runCmd({ t: 'fixedDays' });
   if (dayOf && dayOf !== d) {
+    void reloadPools(); // L4.2: the pool window moves with the day
     // the Δυναμολόγιο too: the totals under the ΣΥΝΟΛΙΚΟ are of today
     const ks: ListKind[] = [
       ...STATUS_KINDS.filter((k) => bindingOf(k)?.scope === 'active' && bindingOf(k)?.write !== false),

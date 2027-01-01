@@ -6,7 +6,10 @@
 import { useMemo, useState } from 'react';
 import { EPOP_ROWS, isEpop } from '../../../../shared/rules';
 import { listOf, optionsOf, rankTxt } from '../../../../shared/ranks';
-import type { Cadre } from '../../../../shared/domain';
+import type { Cadre, CadreSex } from '../../../../shared/domain';
+import { fieldOptions } from '../../../../core/people/fieldLists';
+import { upper } from '../../../../core/lib/text';
+import { listSpelling, rankGroups } from '../../../../core/people/rankGroups';
 import { useStore } from '../../../shared/model';
 import { useDirty, useToast } from '../../../shared/ui';
 
@@ -19,10 +22,11 @@ export function useCadreForm(c: Partial<Cadre>, onClose: () => void) {
     () =>
       optionsOf(
         listOf(lists, 'cadreRanks'),
-        state.cadreList.map((x) => x.rank),
+        state.cadreList.map((x) => listSpelling(lists, x.rank)),
       ),
     [state.cadreList, lists],
   );
+  const groups = useMemo(() => rankGroups(ranks), [ranks]);
   const specs = useMemo(
     () =>
       optionsOf(
@@ -33,6 +37,8 @@ export function useCadreForm(c: Partial<Cadre>, onClose: () => void) {
   );
   // specialty: only from Settings › Λίστες › Ειδικότητες (Michael 24/11)
   const eids = useMemo(() => listOf(lists, 'eids'), [lists]);
+  // PF.2: the list «Θέσεις στελεχών» and the positions the cadre already have
+  const roles = useMemo(() => fieldOptions(state, 'cadreRoles', lists), [state.cadreList, lists]);
   const wtypes = useMemo(() => optionsOf(listOf(lists, 'weaponTypes'), [c.wtype || '']), [lists, c.wtype]);
   const origins = useMemo(
     () =>
@@ -43,7 +49,7 @@ export function useCadreForm(c: Partial<Cadre>, onClose: () => void) {
     [state.cadreList, state.people, lists],
   );
   const [f, setF] = useState({
-    rank: c.rank || '',
+    rank: listSpelling(lists, c.rank || ''),
     origin: c.origin || '',
     hk: c.hk || 'Λοχίες',
     spec: c.spec || '',
@@ -59,6 +65,8 @@ export function useCadreForm(c: Partial<Cadre>, onClose: () => void) {
     weapon: c.weapon || '',
     rack: c.rack || '',
     wpos: c.wpos || '',
+    sex: (c.sex || '') as CadreSex | '',
+    si: c.si || '',
   });
   // ΕΠΟΠ/ΟΒΑ (Michael, 21/10): πόσες υπηρεσίες τον μήνα· με όριο μπαίνει στις θέσεις των Υπηρεσιών, μόνο με το χέρι
   const duty = isEpop({ rank: f.rank, origin: f.origin }, lists) || EPOP_ROWS.includes(f.hk) || !!c.monthMax;
@@ -70,14 +78,14 @@ export function useCadreForm(c: Partial<Cadre>, onClose: () => void) {
       toast({
         text:
           (c.id ? 'Αποθηκεύτηκε: ' : 'Προστέθηκε: ') +
-          rankTxt({ rank: f.rank, origin: f.origin }).toUpperCase() +
+          upper(rankTxt({ rank: f.rank, origin: f.origin })) +
           ' ' +
-          f.last.toUpperCase() +
+          upper(f.last) +
           (c.id && c.active !== f.active ? (f.active ? ', σε δύναμη' : ', εκτός δύναμης') : ''),
       });
     }
   };
-  return { lists, ranks, specs, eids, wtypes, origins, f, setF, duty, hkTouched, setHkTouched, dirty, save };
+  return { settings: state.settings, lists, ranks, groups, specs, eids, roles, wtypes, origins, f, setF, duty, hkTouched, setHkTouched, dirty, save };
 }
 
 /** What `useCadreForm` returns. */

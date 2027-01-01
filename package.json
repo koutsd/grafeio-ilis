@@ -10,7 +10,7 @@
     "build": "node scripts/build.mjs",
     "start": "electron .",
     "gen:print-window": "node scripts/gen-print-window.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "node --max-old-space-size=4096 node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
     "test": "vitest run --project fast --project screens && vitest run --project fast-shared --poolOptions.threads.isolate=false",
     "test:slow": "vitest run --project slow && vitest run --project perf",
     "test:all": "vitest run --project fast --project screens --project slow && vitest run --project fast-shared --poolOptions.threads.isolate=false && vitest run --project perf",
@@ -23,9 +23,11 @@
     "package:linux": "node scripts/package-linux.mjs",
     "package:mac": "node scripts/package-mac.mjs",
     "bench": "esbuild bench/bench.ts --bundle --platform=node --target=node16 --outfile=dist/bench.js --log-level=warning && node dist/bench.js",
+    "bench:levels": "node bench/levels-run.mjs",
     "bench:full": "esbuild bench/full.ts --bundle --platform=node --target=node16 --outfile=dist/bench-full.js --log-level=warning --external:electron && node dist/bench-full.js",
     "bench:ui": "node bench/ui/run.mjs --electron",
     "bench:screens": "node bench/ui/screens.mjs",
+    "bench:mem": "node bench/ui/memory.mjs",
     "ds:export": "node scripts/ds/export.mjs",
     "ds:local": "vite --config vite.config.mjs --port 5199 --strictPort",
     "bench:reports": "esbuild bench/reports.ts --bundle --platform=node --target=node16 --outfile=dist/bench-reports.js --log-level=warning --external:electron && node dist/bench-reports.js",
@@ -51,13 +53,13 @@
     "@types/react": "18.3.1",
     "@types/react-dom": "18.3.0",
     "@types/sql.js": "1.4.9",
-    "@vitejs/plugin-react": "4.2.1",
+    "@vitejs/plugin-react": "4.7.0",
     "electron": "22.3.27",
     "esbuild": "0.20.2",
     "jsdom": "^22.1.0",
     "resedit": "2.0.3",
     "typescript": "5.4.5",
-    "vite": "5.2.11",
-    "vitest": "1.6.0"
+    "vite": "6.4.6",
+    "vitest": "3.2.6"
   }
 }

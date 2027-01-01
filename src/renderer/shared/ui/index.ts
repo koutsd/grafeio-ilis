@@ -5,8 +5,9 @@ export { Alert, type AlertProps } from './Alert';
 export { Badge, Kbd, type BadgeProps } from './Badge';
 export { Button, Why, type ButtonProps } from './Button';
 export { Caps } from './Caps';
+export { CapsBadge } from './CapsBadge';
 export { Card, type CardProps } from './Card';
-export { MoreMenu, type MoreMenuProps, type MoreRow, type MoreSection } from './MoreMenu';
+export { MoreMenu, useOpenMark, type MoreMenuProps, type MoreRow, type MoreSection } from './MoreMenu';
 export { NextStep, type NextStepProps } from './NextStep';
 export { PaperDock, type PaperDockProps } from './PaperDock';
 export { ChoiceField, type ChoiceFieldProps } from './ChoiceField';
@@ -22,7 +23,8 @@ export { Icon, type IconName } from './Icon';
 export { LegendDialog, type LegendDialogProps } from './LegendDialog';
 export { Logo, type LogoProps } from './Logo';
 export { MonthField, type MonthFieldProps } from './MonthField';
-export { MonthGrid, type GridCell, type GridDay, type GridRow, type GridSel, type MonthGridProps } from './MonthGrid';
+export { MonthGrid, todayNOf, type GridCell, type GridDay, type GridRow, type GridSel, type MonthGridProps } from './MonthGrid';
+export { FindBar, type FindBarProps, type FindChip, type FindOption, type FindSelect } from './FindBar';
 export { PageHeader, type PageHeaderProps } from './PageHeader';
 export { RangeField } from './RangeField';
 export { Select, type SelectProps } from './Select';
@@ -33,10 +35,13 @@ export { TimeField, useTimeOptions, type TimeFieldProps, type TimeQuick } from '
 export { UnsavedDialog, type UnsavedDialogProps } from './UnsavedDialog';
 export { Strip, type StripProps } from './Strip';
 export { Switch, type SwitchBoxProps } from './Switch';
+export { ValueText, type ValueTextProps } from './ValueText';
+export { pagesIn, PvPager, usePvPages } from './pvPages';
 export { Segmented, Tabs, type SegmentedProps, type SwitchProps, type TabItem } from './Tabs';
 export {
   TOAST_MAX,
   ToastItem,
+  ToastFilter,
   ToastProvider,
   toastAdd,
   toastMs,
@@ -50,10 +55,11 @@ export {
 } from './Toast';
 export { VirtualList, type VirtualListProps } from './VirtualList';
 export { installTips } from './tips';
-export { valueEvent, type ValueEvent } from './dropdown';
+export { matches, valueEvent, type ValueEvent } from './dropdown';
 export { useDirty } from './useDirty';
 export { useEscape } from './useEscape';
 export { useFloat, type FloatPos } from './useFloat';
 export { useMedia, useViewportHeight } from './useMedia';
 export { GoLink, type GoLinkProps } from './GoLink';
 export { KpiStrip, type KpiCell, type KpiStripProps } from './KpiStrip';
+export { useParts } from './useParts';

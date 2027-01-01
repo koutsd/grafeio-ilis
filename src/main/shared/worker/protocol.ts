@@ -27,8 +27,14 @@ import type { modelOfFile, tryFill } from '../../tplAdapt';
 import type { listModelOf, listTry } from '../../tplLists';
 import type { hkModelOf, mapModelOf, mapTry, sideModelOf } from '../../cellMapModel';
 import type { mapSource } from '../../cellMapCarry';
-import type { ChildOffice } from '../../../core/org';
-import type { loadMirror, officeRowsOf } from '../db/mirror';
+import type { BelowOffice, ChangeRow, ChildOffice, OrgFile, ClashOffice, PoolBelow, Seq } from '../../../core/org';
+import type { applyChangesFile } from '../db/applyChanges';
+import type { peekJournal } from '../db/journalPeek';
+import type { orderTryOn, ordersDoneOf } from '../db/orders';
+import type { clashesOf, loadMirror, officeRowsOf } from '../db/mirror';
+import type { poolsOf } from '../db/pool';
+import type { makeFacts, staleFacts } from '../facts';
+import type { runTableJob, runWhoJob } from '../db/tableRun';
 
 /** Drops the app state (the 2nd parameter of an engine): `[tpl, state, ...rest]` becomes `[tpl, ...rest]`. */
 type DropState<A extends unknown[]> = A extends [infer First, AppState, ...infer Rest] ? [First, ...Rest] : never;
@@ -78,9 +84,18 @@ export interface WorkerFns {
   /** The trial fill of the mapping screen on an .xlsx file: `[file, d, req]`. */
   tplTry: (file: string, d: ISODate, req: Parameters<typeof tryFill>[4]) => ReturnType<typeof tryFill>;
   /** The model of the list mapping of another unit (the file path as it is: `listModelOf` converts an .xls): `[file, form, sheet?]`. */
-  listModel: (file: string, form: 'froura' | 'outs', sheet?: string) => Promise<Awaited<ReturnType<typeof listModelOf>>['model']>;
+  listModel: (
+    file: string,
+    form: 'froura' | 'outs',
+    sheet?: string,
+  ) => Promise<Awaited<ReturnType<typeof listModelOf>>['model']>;
   /** The trial fill of the list mapping: `[file, form, d, req]`. */
-  listTry: (file: string, form: 'froura' | 'outs', d: ISODate, req: Parameters<typeof listTry>[6]) => ReturnType<typeof listTry>;
+  listTry: (
+    file: string,
+    form: 'froura' | 'outs',
+    d: ISODate,
+    req: Parameters<typeof listTry>[6],
+  ) => ReturnType<typeof listTry>;
   /**
    * The model of the screen «Χάρτης…» with the bytes of the file (`mapModelOf` converts an .xls):
    * `[file, phase, sheet?, ops?, keepDir?, moveTo?, kind?]`. `keepDir` = the folder «Πρότυπα εντύπων» (the kept copies
@@ -124,16 +139,66 @@ export interface WorkerFns {
   dutyCheck: (ym: Parameters<typeof dutyCheck>[1]) => ReturnType<typeof dutyCheck>;
   /** The state of the copy of office `id` in `<dir>/orgs`; never written (db/mirror.ts): `[dir, wasm, id]`. */
   mirrorState: (dir: string, wasm: string, id: string) => ReturnType<typeof loadMirror>;
-  /** One line per child office for a day: `[dir, wasm, children, date, remindDays]`. */
+  /** The journal head and rows of a database file for a package: `[wasm, file, ack?]` (L2.6). */
+  journalPeek: (wasm: string, file: string, ack?: Seq) => ReturnType<typeof peekJournal>;
+  /** Puts the rows of a package of changes into the copy file: `[wasm, file, rows]`; null = done, else the reason (L2.6). */
+  applyChanges: (wasm: string, live: string, rows: ChangeRow[]) => ReturnType<typeof applyChangesFile>;
+  /** L3.5a: the dry run of an order on the copy of office `id`: `[dir, wasm, id, cmd, today]`. */
+  orderTry: (
+    dir: string,
+    wasm: string,
+    id: string,
+    cmd: Parameters<typeof orderTryOn>[3],
+    today: ISODate,
+  ) => ReturnType<typeof orderTryOn>;
+  /** L3.5a: the ids of the orders a copy file says it did (its kv «ordersIn»): `[wasm, file]`. */
+  ordersDone: (wasm: string, file: string) => ReturnType<typeof ordersDoneOf>;
+  /** One line per child office for a day: `[dir, wasm, children, date, remindDays, below?]` (L5.4: `below` = the offices two or more steps down). */
   officeRows: (
     dir: string,
     wasm: string,
     children: ChildOffice[],
     date: ISODate,
     remindDays: number,
+    below?: BelowOffice[],
   ) => ReturnType<typeof officeRowsOf>;
-  /** The merged state of the copies of `children`, with the settings of the worker's own state: `[dir, wasm, children]`. */
-  mergedState: (dir: string, wasm: string, children: ChildOffice[]) => Promise<AppState>;
+  /** L3.6: the ΑΣΜ in the strength of two offices below: `[dir, wasm, children, today, below?]`. */
+  orgClashes: (
+    dir: string,
+    wasm: string,
+    children: ChildOffice[],
+    today: ISODate,
+    below?: BelowOffice[],
+    own?: ClashOffice,
+  ) => ReturnType<typeof clashesOf>;
+  /** L4.2: the pools of the offices below (cache files): `[dir, wasm, children, today, selfId]`. */
+  orgPool: (dir: string, wasm: string, children: ChildOffice[], today: ISODate, selfId: string, below?: PoolBelow[]) => ReturnType<typeof poolsOf>;
+  /** Makes the facts copy (day numbers) of office `id` for the window of `today`: `[dir, wasm, id, today]`. */
+  makeFacts: (dir: string, wasm: string, id: string, today: ISODate) => ReturnType<typeof makeFacts>;
+  /** The ids of the children whose facts copy is missing or old: `[dir, children, today]`. */
+  staleFacts: (dir: string, children: ChildOffice[], today: ISODate) => Promise<ReturnType<typeof staleFacts>>;
+  /** The merged state of the copies of `children`, with the settings of the worker's own state (and that state itself when `counted`): `[dir, wasm, children, org, counted]`. */
+  mergedState: (dir: string, wasm: string, children: ChildOffice[], org: OrgFile, counted: boolean) => Promise<AppState>;
+  /** One table of the page «Αναλύσεις»: `[scope, dir, wasm, children, def, when]`. */
+  tableRun: (
+    scope: Parameters<typeof runTableJob>[0],
+    dir: string,
+    wasm: string,
+    children: ChildOffice[],
+    def: Parameters<typeof runTableJob>[3],
+    when: Parameters<typeof runTableJob>[4],
+  ) => ReturnType<typeof runTableJob>;
+  /** The list behind one number of that table: `[scope, dir, wasm, children, def, row, col, when]`. */
+  tableWho: (
+    scope: Parameters<typeof runWhoJob>[0],
+    dir: string,
+    wasm: string,
+    children: ChildOffice[],
+    def: Parameters<typeof runWhoJob>[3],
+    row: string,
+    col: string,
+    when: Parameters<typeof runWhoJob>[6],
+  ) => ReturnType<typeof runWhoJob>;
 }
 
 /** The name of a worker function. */

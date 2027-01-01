@@ -16,11 +16,13 @@ import type { TplProfile } from '../core/model/tplStore';
 import type { AppState } from '../shared/domain';
 import { fullName, hkOn, type Person } from '../shared/domain';
 import { hkDate, type ISODate } from '../shared/dates';
-import { movesOn, hkOrgans, hkaiAdikLines, hkaiDiaLines, hkaiEgrLines, hkaiLeaveLines, hkaiPunLines, hkaiReqLines, lineText, outReason, personLine } from '../shared/hkaiText';
+import { movesOn, hkOrgans, hkaiAdikLines, hkaiDiaLines, hkaiEgrLines, hkaiLeaveLines, hkaiReqLines, lineText, outReason, personLine } from '../shared/hkaiText';
+import { hkPunLines } from '../core/hkai/hkaiCadreChanges';
 import { hkWho } from '../shared/punish';
 import { postBy, seatMap } from '../shared/rules';
 import { rankTxt } from '../shared/ranks';
-import { hkOffText } from '../shared/cadre';
+import { hkOffLine } from '../core/cadre/hkOff';
+import { hkOwnLines } from '../core/hkai/hkOwnParts';
 import { hkaiVeh, vehHkai, vehRowOf, vehicleRows } from '../core/assets/vehicles';
 import { assetCfgOf, catOf } from '../core/assets/assets';
 import { upper, upperKey } from '../shared/text';
@@ -57,7 +59,7 @@ export function backEntries(s: AppState, d: ISODate, f: BackFormat): Entry[] {
   };
   moves('enroll'); moves('delete');
   add('leaves', hkaiLeaveLines(s, d), person ? (_i, t) => spaced(t) : undefined);
-  add('punish', hkaiPunLines(s, d), person ? (_i, t) => spaced(t) : undefined);
+  add('punish', hkPunLines(s, d), person ? (_i, t) => spaced(t) : undefined);
   add('requests', hkaiReqLines(s, d), person ? (_i, t) => spaced(t) : undefined);
   add('misc', hkaiAdikLines(s, d), person ? (_i, t) => spaced(t) : undefined);
   const pm = new Map(s.people.map(p => [p.id, p] as const));
@@ -66,6 +68,7 @@ export function backEntries(s: AppState, d: ISODate, f: BackFormat): Entry[] {
     out.push({ sec: 'misc', text: dateIn(t, f.date), numbered: true });
   }
   const loi = s.hkaiManual?.[d]?.text?.loi?.trim(); if (loi) out.push({ sec: 'misc', text: loi, numbered: false });
+  for (const line of hkOwnLines(s, d)) out.push({ sec: 'misc', text: line, numbered: false });
   return out;
 }
 
@@ -196,7 +199,7 @@ async function leftColumn(run: Run, wb: Workbook, sheets: SheetModel[], form: Ba
     if (!from || !refS) { if (v != null && v !== '') warnings.push('Το έντυπο δεν έχει «' + what + '»: δεν γράφτηκε'); return; }
     const { r, c } = splitRef(refS); plan.push({ sheet: from.sheet, r: r - 1, c: c - 1, value: v });
   };
-  const off = hkOffText(s, d); if (off) put('off', off, 'Αξιωματικοί:');
+  const off = hkOffLine(s, d); if (off) put('off', off, 'Αξιωματικοί:');
   const pm = seatMap(s); const og = hkOrgans(s, d); const ly = og.ly != null ? pm.get(og.ly) : undefined, dy = og.dy != null ? pm.get(og.dy) : undefined;
   const who = (p: Person) => [rankTxt(p), p.spec ? '(' + p.spec + ')' : '', fullName(p)].filter(Boolean).join(' ');
   if (ly) put('ly', 'Λ/Υ: ' + who(ly), 'Υπαξιωματικοί:'); if (dy) put('dy', 'Δ/Υ: ' + who(dy), 'Υπαξιωματικοί:');
@@ -228,7 +231,7 @@ function vehTable(run: Run, sheets: SheetModel[], s: AppState, d: ISODate, f: Fo
     if (/^ΣΥΝΟΛ/.test(upperKey(t))) { total = r; break; } labels.push({ r, t });
   }
   if (labels.length < 2) return false;
-  if (!s.settings.hkai?.vehReg) { warnings.push('Ο πίνακας οχημάτων του εντύπου έχει γραμμή ανά είδος («' + labels.map(x => x.t).join('», «') + '»): γεμίζει μόνο με «Από το μητρώο οχημάτων» (Ρυθμίσεις της ΗΚΑΙ)· δεν γράφτηκε'); return true; }
+  if (!s.settings.hkai?.vehReg) { warnings.push('Ο πίνακας οχημάτων του εντύπου έχει γραμμή ανά είδος («' + labels.map(x => x.t).join('», «') + '»): γεμίζει μόνο με «Από το μητρώο οχημάτων» (ΗΚΑΙ › Στήσιμο › Πίσω σελίδα)· δεν γράφτηκε'); return true; }
   const cfg = assetCfgOf(s.settings); const idx = new Map<string, number | null>(); let none = 0, many = 0;
   for (const r of vehicleRows(s)) { const i = vehRowOf(r, labels.map(x => x.t), catOf(cfg, r.a.cat)?.name || ''); idx.set(r.key, i); if (i == null) none++; else if (i < 0) many++; }
   const model = sheets.find(x => x.name === f.sheet); const isF = (r: number, c: number) => !!model?.fx.has((r - 1) + ':' + (c - 1));

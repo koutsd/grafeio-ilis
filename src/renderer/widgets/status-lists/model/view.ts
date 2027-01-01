@@ -126,7 +126,7 @@ export function recordCounts(state: AppState, pm: Map<number, Person>, today: st
 }
 
 /** How long a record still lasts, or since when it ended. */
-export function leftTxt(s: Status, today: string): string {
+export function leftTxt(s: Pick<Status, 'from' | 'to' | 'open'>, today: string): string {
   if (s.to < today) {
     const d = daysBetween(s.to, today) - 1;
     return d === 1 ? 'έληξε χθες' : 'έληξε πριν από ' + d + ' ημ.';
@@ -142,14 +142,16 @@ export function leftTxt(s: Status, today: string): string {
         : 'λήγει σε ' + n + ' ημ.';
 }
 
-/** Loss of leave: which days did not count (duty, evening training), so it shows why the end moved. */
+const SKIP_WHY = { duty: 'υπηρεσία', night: 'βραδινή εκπαίδευση', nos: 'νοσοκομείο', pun: 'άλλη ποινή' };
+
+/** Which days of a penalty did not count (duty, evening training, hospital, another penalty), so it shows why the end moved. */
 export function skipTxt(state: AppState, s: Status): string {
   const k = skippedDays(state, s);
   return k.length
     ? ' · ' +
         punDays(s) +
         ' ημ. ποινή, δεν μετράνε: ' +
-        k.map((x) => dm(x.date) + ' ' + (x.why === 'duty' ? 'υπηρεσία' : 'βραδινή εκπαίδευση')).join(', ')
+        k.map((x) => dm(x.date) + ' ' + SKIP_WHY[x.why]).join(', ')
     : '';
 }
 

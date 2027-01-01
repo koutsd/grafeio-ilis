@@ -1,0 +1,434 @@
+/*
+ * The page «Αναλύσεις» (BEM block `tv`): head, sentences, bar, table box and dock.
+ *
+ * Purpose: the look of pages/tableview/ui/*.tsx. The page is as high as the window (`--tv-h`, ui/useFill.ts), so only
+ *   the table and the panel scroll. The heading rows, the first column and the closing lines stick to the box.
+ * Does NOT: style the shared Button or DateRangeField.
+ * Owner layer: renderer/pages/tableview. Imported by pages/pages.css into layer(pages).
+ * Why: tokens only (test/contrast.test.ts); every cell has a class, so there is no bare `td`/`th` rule.
+ * Covering test: test/contrast.test.ts, bench:styles.
+ */
+
+.tv {
+  display: flex;
+  flex-direction: column;
+  height: var(--tv-h, 80vh);
+  margin-bottom: -38px;
+  min-width: 0;
+}
+[data-density="compact"] .tv {
+  margin-bottom: -18px;
+}
+.tv__head {
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--gap-3);
+  flex-wrap: wrap;
+}
+.tv__titlebox {
+  position: relative;
+}
+.tv__title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+.tv__view {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font-weight: inherit;
+  cursor: pointer;
+}
+.tv__chev {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 2px 3px 8px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.tv__asof {
+  margin: 0;
+  color: var(--muted-fg);
+  font-size: 13px;
+  text-align: right;
+}
+.tv__asof--stale {
+  color: var(--warn);
+  font-weight: 700;
+}
+.tv__ages {
+  display: block;
+}
+.tv__say {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.tv__say p {
+  margin: 0;
+}
+.tv__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-2);
+  margin-bottom: 8px;
+}
+.tv__tool {
+  gap: 6px;
+  font-weight: 400;
+}
+.tv__main {
+  position: relative;
+  display: flex;
+  gap: var(--gap-3);
+  flex: 1;
+  min-height: 0;
+}
+.tv__box {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+.tv__box--dim {
+  opacity: 0.55;
+}
+/* the button of a long table stays in sight when the table is scrolled sideways */
+.tv__morecell {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.tv__morebtn {
+  position: sticky;
+  left: 10px;
+}
+.tv__t {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.tv__t thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.tv__t tfoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+}
+.tv__c,
+.tv__rh,
+.tv__h,
+.tv__sec,
+.tv__cut td {
+  padding: 4px 10px;
+  height: 28px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+  background: var(--card);
+  font-weight: 400;
+}
+.tv__heads .tv__h {
+  white-space: normal;
+}
+.tv__end .tv__rh {
+  white-space: normal;
+  min-width: 150px;
+}
+.tv__rh {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left;
+  border-right: 1px solid var(--border);
+}
+.tv__c--words {
+  text-align: left;
+}
+.tv__c--sec {
+  border-left: 1px solid var(--border);
+}
+.tv__c--zero {
+  color: var(--muted-fg);
+}
+/* the percentage next to its number: its own width, so the numbers of a column stay under each other */
+.tv__pct {
+  display: inline-block;
+  min-width: 6.5ch;
+  margin-left: 4px;
+  color: var(--muted-fg);
+  text-align: right;
+}
+/* more room before the pair than inside it, so the number reads with its own percentage */
+.tv__c--pct {
+  padding-left: 24px;
+}
+.tv__sec {
+  text-align: left;
+  border-left: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--muted-fg);
+  font-size: 13px;
+  font-weight: 700;
+}
+.tv__secs .tv__rh {
+  background: var(--muted);
+}
+.tv__heads .tv__h,
+.tv__heads .tv__rh {
+  background: var(--muted);
+  font-weight: 700;
+  border-bottom-width: 2px;
+  vertical-align: bottom;
+}
+.tv__h--on,
+.tv__heads .tv__h--on {
+  background: var(--selected);
+}
+.tv__headbtn,
+.tv__num {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.tv__num {
+  min-width: 24px;
+}
+.tv__headbtn:hover,
+.tv__num:hover {
+  text-decoration: underline;
+}
+.tv__r--we .tv__c,
+.tv__r--we .tv__rh {
+  background: var(--muted);
+}
+.tv__r--future .tv__c,
+.tv__r--future .tv__rh {
+  color: var(--muted-fg);
+}
+.tv__r--today .tv__c,
+.tv__r--today .tv__rh {
+  background: var(--selected);
+  border-top: 1px solid var(--primary);
+  border-bottom-color: var(--primary);
+  font-weight: 700;
+}
+.tv__r--group .tv__c,
+.tv__r--group .tv__rh {
+  background: var(--muted);
+  font-weight: 700;
+}
+.tv__c--ref {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.tv__cut td {
+  text-align: left;
+  color: var(--muted-fg);
+  font-size: 12px;
+  height: 22px;
+}
+/* the words stay in sight when the table scrolls to the side */
+.tv__cutsay {
+  position: sticky;
+  left: 10px;
+}
+.tv__dow {
+  display: inline-block;
+  min-width: 34px;
+  color: var(--muted-fg);
+  font-weight: 400;
+}
+.tv__count,
+.tv__tag {
+  margin-left: 8px;
+  color: var(--muted-fg);
+  font-size: 13px;
+  font-weight: 400;
+}
+.tv__r--today .tv__tag {
+  color: inherit;
+}
+.tv__end .tv__c,
+.tv__end .tv__rh {
+  background: var(--muted);
+  font-weight: 700;
+}
+.tv__end .tv__rh {
+  color: var(--muted-fg);
+  font-weight: 400;
+}
+.tv__end:first-child .tv__c,
+.tv__end:first-child .tv__rh {
+  border-top: 1px solid var(--border);
+}
+.tv__t--few {
+  width: auto;
+}
+/* the button that turns the table, in its top left corner */
+.tv__corner {
+  text-align: left;
+}
+.tv__secs .tv__corner,
+.tv__heads .tv__corner {
+  padding: 2px 6px;
+  vertical-align: top;
+}
+.tv__turn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: none;
+  color: var(--muted-fg);
+  cursor: pointer;
+}
+.tv__turn svg {
+  width: 17px;
+  height: 17px;
+}
+.tv__turn:hover {
+  background: var(--hover);
+  color: var(--foreground);
+}
+.tv__turn[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--foreground);
+}
+.tv__turn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.tv__t--turned .tv__rh {
+  white-space: normal;
+  width: 320px;
+  /* many columns would squeeze the names and what they mean into a thin strip */
+  min-width: 200px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.tv__t--turned .tv__rh--col .tv__headbtn {
+  font-weight: 700;
+  text-align: left;
+}
+.tv__means {
+  display: block;
+  color: var(--muted-fg);
+  font-size: 12px;
+  line-height: 1.3;
+}
+.tv__t--turned .tv__sec {
+  border-left: 0;
+}
+/* the name of the band stays in sight when the table is scrolled sideways */
+.tv__t--turned .tv__sec span {
+  position: sticky;
+  left: 10px;
+}
+.tv__total {
+  border-left: 1px solid var(--border);
+}
+/* the columns of a turned table carry the marks of the lines of the normal one */
+.tv__tc--we,
+.tv__heads .tv__tc--we,
+.tv__tc--group,
+.tv__heads .tv__tc--group {
+  background: var(--muted);
+}
+.tv__c.tv__tc--group {
+  font-weight: 700;
+}
+.tv__tc--future,
+.tv__heads .tv__tc--future {
+  color: var(--muted-fg);
+}
+.tv__tc--cut {
+  border-left: 2px solid var(--border);
+}
+.tv__tc--today,
+.tv__heads .tv__tc--today {
+  background: var(--selected);
+  border-left: 1px solid var(--primary);
+  border-right: 1px solid var(--primary);
+  font-weight: 700;
+}
+.tv__t--turned .tv__heads .tv__endh {
+  min-width: 150px;
+}
+.tv__endc {
+  background: var(--muted);
+  font-weight: 700;
+}
+/* the next columns of a long turned table */
+.tv__morecol {
+  min-width: 96px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.tv__heads .tv__morecol {
+  background: var(--muted);
+  border-bottom-width: 2px;
+}
+.tv__dock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-3);
+  padding-top: 8px;
+}
+.tv__dock-btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.tv__dock-n {
+  color: var(--muted-fg);
+  font-size: 13px;
+}
+/* A very low window (1024×768 at zoom 125 %): two closing lines that stay in place left room for one row and a half. */
+@media (max-height: 640px) {
+  .tv__t tfoot {
+    position: static;
+  }
+}
+/* a tree of offices: «▸» before a line with lines under it, the lines under it set in */
+.tv__twist {
+  display: inline-block;
+  width: 20px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--muted-fg);
+  text-align: left;
+}
+.tv__twist--btn {
+  cursor: pointer;
+}
+.tv__rh--under {
+  padding-left: calc(10px + var(--tv-depth) * 20px);
+}

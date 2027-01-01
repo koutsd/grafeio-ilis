@@ -13,11 +13,12 @@
 // Covering tests: test/own-leave-modes.test.ts, test/leave-no-col.test.ts, test/leave-text.test.ts,
 //   test/note-only.test.ts, test/note-only-excel.test.ts, test/declare-own-med.test.ts.
 import { norm, normGreek, upper } from '../lib/text';
-import { CADRE_ABS } from '../model/cadreRecord';
 import { LEAVE_KINDS, TYPES, type Status, type TypeKey } from '../model/status';
 import type { AppState } from '../model/state';
 import type { UserLists, ListItem, LeaveText } from '../model/lists';
 import { itemKey, listRows, MOVE_WHYS } from './ranks';
+import { isReadyKind } from './readyItems';
+import { noReprimands } from './reprimand';
 import {
   HK_A,
   HK_K,
@@ -69,11 +70,12 @@ export type LeaveMode = 'away' | 'kol' | 'present';
 // The user's own leave kind (not the base ones: Κανονική, Ειδική, ΑΜΔ, ΥΕΘΑ).
 function ownLeave(kind: string | undefined, lists?: UserLists): ListItem | undefined {
   const add = lists?.leaveKinds?.add;
-  if (!add?.length || !kind) return undefined;
-  const n = leaveNameKey(kind);
-  if (LEAVE_KINDS.some((b) => leaveNameKey(b) === n)) return undefined;
-  return userItem(lists, 'leaveKinds', kind);
+  if (!kind || (!add?.length && !isReadyKind(kind))) return undefined;
+  if (LEAVE_KINDS.some((b) => leaveNameKey(b) === leaveNameKey(kind))) return undefined;
+  return userItem(lists, 'leaveKinds', kind, { border: true }); // a saved status of a ready kind is read by it, also «ΤΑΠ»
 }
+const modeOfCol = (c: string | undefined, lists?: UserLists): LeaveMode =>
+  !c ? 'away' : c === LEAVE_NO_COL ? 'present' : isKolCol(c, lists) ? 'kol' : 'away';
 /** ΗΚΑΙ column of a leave kind: 'eid' for Ειδική, the user's own choice if valid, else 'ka'. */
 export function leaveCol(kind: string | undefined, lists?: UserLists): string {
   const k = itemKey(kind || '');
@@ -81,16 +83,15 @@ export function leaveCol(kind: string | undefined, lists?: UserLists): string {
   const own = ownLeave(kind, lists)?.col;
   return own && (LEAVE_COLS.some((c) => c[0] === own) || !!hkColOwn(own, lists)) ? own : typeHkOf('LEAVE', lists)!;
 }
-// How a leave counts: 'away' absent (the base kinds and those with an absent column), 'kol' prevented, 'present'
-// present; undefined: not a leave. It is asked for every person on every count, so it is cached per kind and per the
-// user's Λίστες.
+// How a leave counts: 'away' absent (the base kinds and those with an absent column), 'kol' prevented, 'present' present;
+// undefined: not a leave. Asked for every person on every count, so it is cached per kind and per the user's Λίστες.
 // @decision Michael 3/11
 const modeIdx = new WeakMap<object, { cols: unknown; m: Map<string, LeaveMode> }>(); // cols: the own columns (hkCols) that were valid when it was kept
 /** Counting mode of a status that is a leave; see the cache note above. undefined for other types. */
 export function leaveMode(st: Pick<Status, 'type' | 'kind'>, lists?: UserLists): LeaveMode | undefined {
   if (st.type !== 'LEAVE') return undefined;
   const add = lists?.leaveKinds?.add;
-  if (!add?.length) return 'away';
+  if (!add?.length) return isReadyKind(st.kind) ? modeOfCol(ownLeave(st.kind, lists)?.col, lists) : 'away';
   let e = modeIdx.get(add);
   if (!e || e.cols !== lists?.hkCols) {
     e = { cols: lists?.hkCols, m: new Map() };
@@ -100,8 +101,7 @@ export function leaveMode(st: Pick<Status, 'type' | 'kind'>, lists?: UserLists):
     key = st.kind || '';
   let r = m.get(key);
   if (r === undefined) {
-    const c = ownLeave(key, lists)?.col;
-    r = !c ? 'away' : c === LEAVE_NO_COL ? 'present' : isKolCol(c, lists) ? 'kol' : 'away';
+    r = modeOfCol(ownLeave(key, lists)?.col, lists);
     m.set(key, r);
   }
   return r;
@@ -190,12 +190,13 @@ export const apsMoveCol = (st: Pick<Status, 'type' | 'kind'>, lists?: UserLists)
 export const moveStatus = (st: Pick<Status, 'type' | 'kind'>): boolean => st.type === 'APS' && !!st.kind?.trim();
 /**
  * A record of the «Ιατρικά» screen: the medical ones and the «Άλλα» (ΣΤΕΠ, νοσοκομείο…), without the «μόνο σημείωση»
- * ones and without the move reasons.
+ * ones and without any APS status (the secondment and every own move reason, with or without `kind`, also in old data).
  * @decision Michael 2/12 (main #463): an own move reason is not a medical record.
+ * @decision Michael 15/12 (PR 2.32, M-15): the secondment is not medical either; both live in the tab «Κινήσεις».
  * @see test/move-reason-calendar.test.ts
  */
 export const medRecord = (st: Pick<Status, 'type' | 'kind'>, lists?: UserLists): boolean =>
-  (TYPES[st.type].cat === 'med' || TYPES[st.type].cat === 'other') && !medNote(st, lists) && !moveStatus(st);
+  (TYPES[st.type].cat === 'med' || TYPES[st.type].cat === 'other') && !medNote(st, lists) && st.type !== 'APS';
 /** The options «Μετρά ως / Στήλη ΗΚΑΙ» of a move reason, the default first. */
 export function moveColOpts(lists?: Pick<UserLists, 'hkCols'> | null, hk = 'ΗΚΑΙ'): [string, string][] {
   const own = hkColsOf(lists).filter((x) => x.grp === 'abs');
@@ -269,22 +270,7 @@ export function leaveTextOf(st: Pick<Status, 'type' | 'kind'>, lists?: UserLists
   const m = lists?.leaveText;
   return m ? m[leaveKey(st)] : undefined;
 }
-/**
- * Cadre statuses (the ΗΚΑΙ columns) as [code, name, ΗΚΑΙ column]. Base ones carry their code, the user's own use the
- * name as code. all: also the hidden ones (for records that already exist).
- */
-export function cadreAbsKinds(lists?: UserLists, all = false): [string, string, string][] {
-  const rows = listRows(lists, 'cadreAbs').filter((r) => all || !r.hidden);
-  return rows.map((r) =>
-    r.builtin ? CADRE_ABS.find((x) => x[1] === r.name)! : ([r.name, r.name, r.col || ''] as [string, string, string]),
-  );
-}
-/** By code, else by name: a user kind (e.g. «Πρατήριο») that later became a base one keeps its column. */
-export function cadreAbsOf(kind: string, lists?: UserLists): [string, string, string] | undefined {
-  const all = cadreAbsKinds(lists, true);
-  const k = itemKey(kind || '');
-  return all.find((x) => x[0] === kind) || (k ? all.find((x) => itemKey(x[1]) === k) : undefined);
-}
+export { cadreAbsKinds, cadreAbsOf } from './cadreAbsOwn';
 
 /**
  * Medical kinds: each of the user's own has a base type ΕΑ, ΕΥ, ΕΟ or ΕΑΡΒ (for the ΗΚΑΙ and whatever is not set in
@@ -332,12 +318,11 @@ export const medNoteXl = (s: Pick<Status, 'type' | 'kind'>, lists?: UserLists): 
 /** True when the user defined at least one «note only» medical kind. */
 export const hasNoteKinds = (lists: UserLists | undefined): boolean =>
   !!lists?.medKinds?.add?.some((x) => x.note && x.like && MED_LIKE.includes(x.like));
-// The statuses without the «note only» ones: everything that works by rules (duties, out, ΗΚΑΙ, Δύναμη, forms) reads
-// from here. Without such a medical kind it returns the same array (same identity, same cache); otherwise it is
-// cached per array and per list.
+// What every rule reads (duties, out, ΗΚΑΙ, Δύναμη, forms). With nothing to drop: the same array, else one cached per array.
 const liveIdx = new WeakMap<Status[], { k: object; out: Status[] }>();
-/** Statuses without the «note only» medical kinds (see the cache note above). */
-export function noNotes(statuses: Status[], lists: UserLists | undefined): Status[] {
+/** Statuses without the «note only» medical kinds and the reprimands (see the cache note above). */
+export function noNotes(all: Status[], lists: UserLists | undefined): Status[] {
+  const statuses = noReprimands(all, lists);
   if (!hasNoteKinds(lists)) return statuses;
   const k = lists!.medKinds!.add!;
   const c = liveIdx.get(statuses);
@@ -346,10 +331,10 @@ export function noNotes(statuses: Status[], lists: UserLists | undefined): Statu
   liveIdx.set(statuses, { k, out });
   return out;
 }
-// For the badges next to names: without the notes, except those marked «as a badge on the screens».
 const badgeIdx = new WeakMap<Status[], { k: object; out: Status[] }>();
-/** Statuses for the badges next to names (see the note above). */
-export function badgeStatuses(statuses: Status[], lists: UserLists | undefined): Status[] {
+/** Statuses for the badges next to names: without the notes not marked «as a badge on the screens». */
+export function badgeStatuses(all: Status[], lists: UserLists | undefined): Status[] {
+  const statuses = noReprimands(all, lists);
   if (!hasNoteKinds(lists)) return statuses;
   const k = lists!.medKinds!.add!;
   const c = badgeIdx.get(statuses);

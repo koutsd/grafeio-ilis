@@ -29,8 +29,10 @@ import {
 import type { ValueTable } from '../../../../shared/values';
 import type { StoreValue } from '../../../shared/model';
 import type { Toast } from '../../../shared/ui';
+import { carryCols, carrySay, sameTplName } from '../../../../core/reports/tplCarry';
 import { colsFrom, deep, syncMore } from './draft';
 import { LAST, STEP } from './flow';
+import { firstKind, fitStatus, kindShown } from './repShown';
 import type { PageProps, PageState } from './pageState';
 import { editedInExcel, repsOf, uid } from './text';
 
@@ -140,7 +142,7 @@ export async function takeTpl(c: PageCtx, t: RepTpl, kind: RepKind, keepCols: bo
     return;
   }
   if (t.built) c.setNote('Το πρότυπο άλλαξε στο Excel, οπότε οι στήλες διαβάζονται από το αρχείο.');
-  const k0: RepKind = !keepCols && kind === 'blank' ? 'people' : kind;
+  const k0: RepKind = !keepCols && kind === 'blank' ? firstKind(c.state.settings) : kind;
   c.setMode('upload');
   c.setBuild(null);
   if (!keepCols) {
@@ -156,29 +158,79 @@ export async function takeTpl(c: PageCtx, t: RepTpl, kind: RepKind, keepCols: bo
 export async function uploadTpl(c: PageCtx) {
   const { r } = c;
   // «Κενό» is only for «Φτιάξ' το εδώ»: with an uploaded Excel the kind goes back to the soldiers
-  const x = await window.api.repUpload(r.kind === 'blank' ? 'people' : r.kind);
+  const x = await window.api.repUpload(r.kind === 'blank' ? firstKind(c.state.settings) : r.kind);
   if (!x) return;
   if (!x.ok) {
     c.toast({ tone: 'bad', title: 'Δεν ανέβηκε.', text: x.error });
     return;
   }
-  c.setTpl(x.tpl);
+  // the same name as a saved Excel (a new version of it): ask first, so the list does not get a second row (P-188)
+  const old = sameTplName(c.tpls, x.tpl.name, c.tpl?.id);
+  if (old) {
+    c.setSame({ up: { tpl: x.tpl, insp: x.insp }, old });
+    return;
+  }
+  takeUploaded(c, x.tpl, x.insp);
+}
+
+// a «Κενός πίνακας» that gets rows from the app again: the first open kind
+function leaveBlank(c: PageCtx) {
+  const kind = firstKind(c.state.settings);
+  return fitStatus(c.state.settings, { kind, ...pickForKind('blank', c.r.pick, c.r.sort, kind) });
+}
+
+// a file just brought becomes the template of a new form
+function takeUploaded(c: PageCtx, tpl: RepTpl, insp: TplInspect) {
+  const { r } = c;
+  c.setTpl(tpl);
   c.setMode('upload');
   c.setBuild(null);
-  c.setInsp(x.insp);
+  c.setInsp(insp);
   c.setNote('');
   c.upd({
-    sheet: x.insp.sheet,
-    head: x.insp.head,
-    cols: colsFrom(x.insp),
+    sheet: insp.sheet,
+    head: insp.head,
+    cols: colsFrom(insp),
     cells: [],
-    name: nameFor(c, x.tpl.name),
+    name: nameFor(c, tpl.name),
     more: undefined,
-    ...(r.kind === 'blank' ? { kind: 'people', ...pickForKind('blank', r.pick, r.sort, 'people') } : {}),
+    ...(r.kind === 'blank' ? leaveBlank(c) : {}),
   });
   c.setSubInsp({});
   c.setTi(0);
   c.setStep(STEP.kind, true);
+}
+
+/**
+ * The answer to the question about a file with the name of a saved one. `replace`: the form takes the new file and keeps what
+ * it can (its columns, by their headings; «Το αρχείο άλλαξε»), the old file leaves the list when the form is saved and no
+ * other form uses it. Not `replace`: a second Excel with the same name, as before.
+ */
+export async function answerSame(c: PageCtx, replace: boolean) {
+  const same = c.same;
+  c.setSame(null);
+  if (!same) return;
+  const { up, old } = same;
+  if (!replace || !c.r.cols.length) {
+    takeUploaded(c, up.tpl, up.insp);
+    return;
+  }
+  c.replaces.current = old.id;
+  const before = c.r;
+  c.setTpl(up.tpl);
+  c.setMode('upload');
+  c.setBuild(null);
+  c.setSubInsp({});
+  c.setTi(0);
+  // the sheet the form used, when the new file still has it
+  const i =
+    before.sheet && before.sheet !== up.insp.sheet && up.insp.sheets.includes(before.sheet)
+      ? await inspectTpl(c, up.tpl, before.kind, before.sheet, undefined, true)
+      : (c.setInsp(up.insp), up.insp);
+  if (!i) return;
+  const got = carryCols(before.cols, i.headers);
+  c.upd({ sheet: i.sheet, head: i.head, cols: got.cols, cells: [] });
+  c.setNote(carrySay(got, before.cells.length, before.more?.length || 0));
 }
 
 /**
@@ -207,6 +259,9 @@ export interface BuildPre {
 export function startBuild(c: PageCtx, o: BuildOpts, name: string, jump = false, blank = false, pre?: BuildPre) {
   const { r } = c;
   const b: BuildOpts = deep(o);
+  // an empty start lists soldiers; with only στελέχη open the form is about them, and so are its columns
+  if (!pre && !blank && r.kind === 'cadre' && !kindShown(c.state.settings, 'people'))
+    b.cols = switchCols(b.cols, 'people', 'cadre');
   if (blank) {
     b.cols = colsForKind(b.cols, 'blank');
     b.nrows = BLANK_ROWS;
@@ -228,7 +283,7 @@ export function startBuild(c: PageCtx, o: BuildOpts, name: string, jump = false,
     ...(blank
       ? { kind: 'blank' as const, ...pickForKind('people', defaultPick(), 'name', 'blank'), split: 'none' as const }
       : r.kind === 'blank'
-        ? { kind: 'people' as const, ...pickForKind('blank', r.pick, r.sort, 'people') }
+        ? leaveBlank(c)
         : {}),
   });
   c.setTi(0);
@@ -243,7 +298,12 @@ export function startBuild(c: PageCtx, o: BuildOpts, name: string, jump = false,
 export async function setKind(c: PageCtx, kind: RepKind) {
   const { r, mode, tpl, build } = c;
   if (kind === r.kind) return;
-  c.upd({ kind, ...pickForKind(r.kind, r.pick, r.sort, kind), split: splitOk(kind) ? r.split : 'none' });
+  c.upd({
+    ...fitStatus(c.state.settings, { kind, ...pickForKind(r.kind, r.pick, r.sort, kind) }),
+    split: splitOk(kind) ? r.split : 'none',
+    ...(kind !== 'blank' && r.ana ? { ana: undefined } : {}), // a table of an analysis that changes kind is a plain table
+    ...(kind !== 'blank' && r.hk ? { hk: undefined } : {}), // so is a «ΗΚΑΙ» table
+  });
   if (mode === 'upload' && tpl) await inspectTpl(c, tpl, kind, r.sheet, r.head);
   if (mode === 'build' && build) {
     // back from «Κενός πίνακας»: a table cannot be made with no columns

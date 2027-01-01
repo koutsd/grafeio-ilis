@@ -21,16 +21,26 @@
 //   test/cell-map-lists.test.ts (name lists).
 import type { AppState } from '../model/state';
 import { upper } from '../lib/text';
-import { DOW_FULL, addDays, dmy, parseD, type ISODate } from '../lib/dates';
+import type { ISODate } from '../lib/dates';
 import { hkOn } from '../model/settingsAccess';
-import { dayTimes } from '../outs/dayTimes';
 import { hkColsOf } from '../people/hkRows';
 import { hkaiClassify } from '../duty/hkaiCount';
 import { seatMap } from '../duty/indexes';
+import { fillWords, type WordState } from '../forms/textWords';
 import { buildLexicon } from './lexicon';
-import { isMorePart, listLabel, listRows, morePart, type ListRow } from './cellMapLists';
+import { isMorePart, listKey, listLabel, listRows, morePart, type ListRow } from './cellMapLists';
+import { cadreGet, comboSlotText, personGet } from './cellMapCombo';
+import { seatText } from './cellMapSeatWords';
 import { cadreOn, cadrePart, cdOf, personPart } from './cellMapSources';
-import { isNamePart, type CellMap, type ListPart, type MapSlot, type SlotValue } from './cellMapTypes';
+import {
+  isNamePart,
+  type CellMap,
+  type ComboFields,
+  type ListPart,
+  type MapSlot,
+  type MultiFields,
+  type SlotValue,
+} from './cellMapTypes';
 import { HkEngine, liveCol } from './hkRules';
 
 export * from './cellMapTypes';
@@ -57,49 +67,13 @@ export const MAP_WORDS = [
   '{commander}',
   '{sergeant}',
 ] as const;
-const MONTH_GEN = [
-  'ΙΑΝΟΥΑΡΙΟΥ',
-  'ΦΕΒΡΟΥΑΡΙΟΥ',
-  'ΜΑΡΤΙΟΥ',
-  'ΑΠΡΙΛΙΟΥ',
-  'ΜΑΪΟΥ',
-  'ΙΟΥΝΙΟΥ',
-  'ΙΟΥΛΙΟΥ',
-  'ΑΥΓΟΥΣΤΟΥ',
-  'ΣΕΠΤΕΜΒΡΙΟΥ',
-  'ΟΚΤΩΒΡΙΟΥ',
-  'ΝΟΕΜΒΡΙΟΥ',
-  'ΔΕΚΕΜΒΡΙΟΥ',
-];
-
 /**
- * The text of a text cell for day `date`: every word of `MAP_WORDS` becomes the day or its hours. The writer makes
- * capitals.
- * @param s the state, for the hours of the day (`rules`, `settings`, `dayPlan`)
+ * The text of a text cell for day `date`: every known word (`TEXT_WORDS`, core/forms/textWords.ts) becomes its value.
+ * The writer makes capitals.
+ * @param s the state, for the hours of the day (`rules`, `settings`, `dayPlan`); the duty and strength words need the whole state
  */
-export function mapText(
-  text: string,
-  date: ISODate,
-  s: Pick<AppState, 'rules' | 'settings'> & Partial<Pick<AppState, 'dayPlan'>>,
-): string {
-  const day = parseD(date);
-  const times = dayTimes(s, date);
-  const { unit, unitName, signers } = s.settings;
-  // a function as the replacement: a «$» in a name is a name, not a pattern
-  const put = (value: string | undefined) => () => value || '';
-  return text
-    .replace(/\{unit1\}/g, put(unit?.[0]))
-    .replace(/\{unit2\}/g, put(unit?.[1]))
-    .replace(/\{unit3\}/g, put(unit?.[2]))
-    .replace(/\{unitName\}/g, put(unitName))
-    .replace(/\{commander\}/g, put(signers?.commander))
-    .replace(/\{sergeant\}/g, put(signers?.sergeant))
-    .replace(/\{out\}/g, times.out)
-    .replace(/\{backDn\}/g, dayTimes(s, addDays(date, 1)).backDn) // the ΔΝ return of day `date` is kept on the next day
-    .replace(/\{back\}/g, times.backOut)
-    .replace(/\{dateLong\}/g, day.getDate() + ' ' + MONTH_GEN[day.getMonth()] + ' ' + day.getFullYear())
-    .replace(/\{date\}/g, dmy(date))
-    .replace(/\{weekday\}/g, DOW_FULL[day.getDay()]);
+export function mapText(text: string, date: ISODate, s: WordState): string {
+  return fillWords(text, date, s);
 }
 
 /**
@@ -108,19 +82,24 @@ export function mapText(
  * 2nd person, not the 3rd, so no person is lost in the middle.
  * @returns the person index (from 0) for a list slot of `slots`
  */
-export function listRank(slots: MapSlot[]): (slot: { state: string; i: number }) => number {
+export function listRank(slots: MapSlot[]): (slot: { state: string; i: number } & MultiFields) => number {
   const numbers = slots.reduce((byState, slot) => {
-    if (slot.t === 'list') byState.set(slot.state, (byState.get(slot.state) || new Set<number>()).add(slot.i));
+    if (slot.t === 'list') byState.set(listKey(slot), (byState.get(listKey(slot)) || new Set<number>()).add(slot.i));
     return byState;
   }, new Map<string, Set<number>>());
   const order = new Map([...numbers].map(([state, set]) => [state, [...set].sort((a, b) => a - b)] as const));
-  return (slot) => Math.max(0, (order.get(slot.state) || []).indexOf(slot.i));
+  return (slot) => Math.max(0, (order.get(listKey(slot)) || []).indexOf(slot.i));
 }
 
 /** What a list cell writes for the person `row`, who is number `n` (from 0) of his list. An empty text gives null. */
-const listValue = (row: ListRow, part: ListPart, n: number): string | number | null => {
+const listValue = (row: ListRow, slot: { part: ListPart } & ComboFields & MultiFields, n: number): string | number | null => {
+  const combo = comboSlotText(slot, personGet(row.p));
+  if (combo !== undefined) return combo && slot.tag && row.code ? combo + ' (' + row.code + ')' : combo;
+  const { part } = slot;
   const value = isMorePart(part) ? morePart(row, part, n) : personPart(row.p, part);
-  return value === '' ? null : value;
+  if (value === '') return null;
+  // PC.3: the code of his state after the name («ΣΤΡ ΑΛΦΑ (ΝΟΣ)»)
+  return slot.tag && row.code && isNamePart(part) ? value + ' (' + row.code + ')' : value;
 };
 
 const isValueSlot = (slot: MapSlot): slot is Exclude<MapSlot, { t: 'back' }> => slot.t !== 'back';
@@ -138,6 +117,7 @@ export function mapValues(s: AppState, date: ISODate, map: CellMap): SlotValue[]
       hkaiClassify(s, date),
       buildLexicon({ lists: s.settings.lists }),
       hkOn(s.settings, 'prov') ? s.settings.hkai?.prov || {} : {},
+      map.slots.flatMap((slot) => (slot.t === 'count' ? [slot.row] : [])),
     );
     return engine;
   };
@@ -150,6 +130,7 @@ export function mapValues(s: AppState, date: ISODate, map: CellMap): SlotValue[]
     return lists.get(state)!;
   };
   const rank = listRank(map.slots);
+  const phase = map.phase || s.settings.phase;
   const ownCols = hkColsOf(s.settings.lists);
   return map.slots.filter(isValueSlot).map((slot) => {
     const at = { sheet: slot.sheet || map.sheet, ref: slot.ref };
@@ -158,22 +139,28 @@ export function mapValues(s: AppState, date: ISODate, map: CellMap): SlotValue[]
       const n = counts().count(slot.row, liveCol(slot.col, ownCols));
       return { ...at, value: n || (slot.zero ? 0 : null) };
     }
-    if (slot.t === 'text') return { ...at, value: mapText(slot.text, date, s) };
+    if (slot.t === 'text') return { ...at, value: mapText(seatText(slot, s.settings, phase), date, s) };
     if (slot.t === 'list') {
       const n = rank(slot);
-      const row = inList(slot.state)[n];
-      return { ...at, value: row ? listValue(row, slot.part, n) : null };
+      const row = inList(listKey(slot))[n];
+      const value = row ? listValue(row, slot, n) : null;
+      return { ...at, value, ...boldOf(slot, value) };
     }
     const cd = cdOf(slot.k);
     if (cd != null) {
       // a cadre duty of the day (`cd:<serviceId>`): nobody on it = the old text of the form must not stay
       const member = cadreOn(s, date, cd);
-      return { ...at, value: (member && cadrePart(member, slot.part)) || null };
+      const text = member && (comboSlotText(slot, cadreGet(member)) ?? cadrePart(member, slot.part));
+      return { ...at, value: text || null, ...boldOf(slot, text) };
     }
     const person = seats[slot.k] != null ? personById.get(seats[slot.k] as number) : undefined;
-    return { ...at, value: (person && personPart(person, slot.part)) || null };
+    const text = person && (comboSlotText(slot, personGet(person)) ?? personPart(person, slot.part));
+    return { ...at, value: text || null, ...boldOf(slot, text) };
   });
 }
+
+/** `{ bold: true }` for a combination cell with bold letters that has a value (PG.2); nothing else. */
+const boldOf = (slot: { bold?: true }, text: unknown): { bold?: true } => (slot.bold && text ? { bold: true } : {});
 
 /**
  * The rows each list has in the map: the different numbers `i` of its cells with a name. A list with no name column at
@@ -184,7 +171,7 @@ export function listCells(slots: MapSlot[]): Map<string, Set<number>> {
     slots.reduce(
       (rows, slot) =>
         slot.t === 'list' && (!named || isNamePart(slot.part))
-          ? rows.set(slot.state, (rows.get(slot.state) || new Set<number>()).add(slot.i))
+          ? rows.set(listKey(slot), (rows.get(listKey(slot)) || new Set<number>()).add(slot.i))
           : rows,
       new Map<string, Set<number>>(),
     );

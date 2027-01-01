@@ -8,10 +8,11 @@
 // Covering test: test/screens-main.test.ts, test/guard-page-view.test.ts.
 import type { ChangeEvent, KeyboardEvent } from 'react';
 import { dayName, daysBetween, dm } from '../../../../shared/dates';
-import { shortName } from '../../../../shared/domain';
+import { roomWord, shortName } from '../../../../shared/domain';
 import { statOf } from '../../../../shared/rules';
 import { PersonPicker, RkName, rkShort } from '../../../entities/person';
 import { cx } from '../../../shared/lib/cx';
+import { dutyShows } from '../../../shared/lib/dutyShows';
 import { Badge, Button, DateField, type ValueEvent } from '../../../shared/ui';
 import { nDays, skipBadge, when, type SkipItem } from '../model/skipsView';
 import { useSkips, type SkipsModel } from '../model/useSkips';
@@ -23,9 +24,9 @@ export interface SkipsViewProps {
 }
 
 const LEAD =
-  'Μία φορά εξαίρεση από τις υπηρεσίες, από–έως. Η αυτόματη συμπλήρωση και ο «Επόμενος» τον προσπερνούν εκείνες τις ' +
+  'Μία φορά εξαίρεση από τις υπηρεσίες, από–έως. Η αυτόματη συμπλήρωση τον προσπερνά εκείνες τις ' +
   'μέρες· με το χέρι μπαίνει μόνο με αιτία. Η σειρά δικαιοσύνης δεν αλλάζει: όταν τελειώσει, έρχεται η σειρά του με ' +
-  'βάση τις μέρες από την τελευταία του υπηρεσία. Παραμένει παρών (ΗΚΑΙ, Δύναμη).';
+  'βάση τις μέρες από την τελευταία του υπηρεσία. Παραμένει παρών (';
 
 // One exception: who and the last duty, the period, the reason, the badge and the two buttons.
 function skipRow(m: SkipsModel, x: SkipItem, tone: string, onPerson: SkipsViewProps['onPerson']) {
@@ -39,7 +40,7 @@ function skipRow(m: SkipsModel, x: SkipItem, tone: string, onPerson: SkipsViewPr
           </b>
         </button>
         <small>
-          {x.p.room != null ? 'Θ' + x.p.room : ''}
+          {x.p.room != null ? roomWord(m.state.settings, x.p.room) : ''}
           {last ? (x.p.room != null ? ' · ' : '') + 'τελευταία υπηρεσία ' + dm(last) : ''}
         </small>
       </span>
@@ -180,7 +181,7 @@ export function SkipsView({ onPerson }: SkipsViewProps) {
   const { items, now, next, past, quick } = m;
   return (
     <div className="skips">
-      <p className="skips__lead">{LEAD}</p>
+      <p className="skips__lead">{LEAD + (dutyShows(m.state.settings).hkai ? 'ΗΚΑΙ, ' : '') + 'Δύναμη).'}</p>
       {form(m)}
       <div className="skips__quick">
         <span>Γρήγορα:</span>

@@ -4,6 +4,7 @@
 // Does NOT: draw the grid, write anything or compute the numbers (core/cadre/duty*.ts).
 // Owner layer: renderer/pages/cadre. Why: ported from main (screens/cadreDuty.ts, #344, 17/11).
 // Covering test: test/cadre-duty-screens.test.ts.
+import { OfficeTag } from '../../../entities/person';
 import { useMemo, useRef, type ReactNode } from 'react';
 import { colShort } from '../../../../shared/cadre';
 import type { UserLists } from '../../../../shared/ranks';
@@ -25,23 +26,29 @@ import { monthLabel, rangeTxt, shiftMonth, type MonthIndex } from '../../../../s
 import type { AppState, Cadre, CadreDuty, CadreDutyCfg } from '../../../../shared/domain';
 import { rankTxt } from '../../../../shared/ranks';
 import { HK } from '../../../../shared/unit';
+import { normGreek } from '../../../../core/lib/text';
 import { useStore } from '../../../shared/model';
 import type { GridCell, GridRow } from '../../../shared/ui';
+import { cadreShows, type CadreShows } from './cadreShows';
 
 const sizeClass = (code: string) => (code.length > 3 ? 'mg-s4' : code.length === 3 ? 'mg-s3' : 'mg-s2');
+
+/** Separates a member id from the section id in the row id of a member who is in 2+ groups (PR 2.35). */
+export const ROW_SEP = '@';
+/** The member id of a grid row id: `s12@g2` and `s12` are both member `s12`. */
+export const rowCid = (rowId: string): string => rowId.split(ROW_SEP)[0];
 
 /**
  * The cell of a member on a day: a duty of the schedule (filled), a duty on the soldiers' posts (outlined «Σ»), a status
  * (faint) or «δεν θέλει» (✕).
  */
-export function dutyCell(x: DutyCell): GridCell {
+export function dutyCell(x: DutyCell, soldiers = true): GridCell {
   const tips: string[] = x.roster.map(
     (r) => (r.svc?.name || r.id) + (r.duty.why ? ' · αιτία: ' + r.duty.why : '') + (r.duty.auto ? ' (αυτόματη)' : ''),
   );
-  for (const q of x.seat)
-    tips.push(
-      q.svc ? q.svc.name + ' (από τις υπηρεσίες των στρατιωτών: ' + q.label + ')' : 'Υπηρεσία στρατιωτών: ' + q.label,
-    );
+  const from = soldiers ? ' (από τις υπηρεσίες των στρατιωτών: ' : ' (θέση: ';
+  const seatWord = soldiers ? 'Υπηρεσία στρατιωτών: ' : 'Θέση: ';
+  for (const q of x.seat) tips.push(q.svc ? q.svc.name + from + q.label + ')' : seatWord + q.label);
   if (x.state) tips.push(x.state.name + ' · ' + rangeTxt(x.state));
   if (x.noDuty) tips.push('Δεν θέλει υπηρεσία');
   const tip = tips.join('\n') || undefined;
@@ -60,7 +67,7 @@ export function dutyCell(x: DutyCell): GridCell {
 type CachedRow = { sig: string; row: GridRow };
 
 // The band over the rows of a section: the group, its services and the columns of the ΗΚΑΙ they count in.
-function bandOf(sec: DutySection, cfg: CadreDutyCfg, lists: UserLists | undefined): ReactNode {
+function bandOf(sec: DutySection, cfg: CadreDutyCfg, lists: UserLists | undefined, show: CadreShows): ReactNode {
   const g = sec.kind === 'group' ? cfg.groups.find((x) => x.id === sec.id) : undefined;
   const services =
     g?.services
@@ -72,7 +79,7 @@ function bandOf(sec: DutySection, cfg: CadreDutyCfg, lists: UserLists | undefine
           ', ' +
           v.perDay +
           ' τη μέρα' +
-          (v.hkCol ? ', στήλη ' + HK() + ': ' + (colShort(v.hkCol, lists) || v.hkCol) : '') +
+          (v.hkCol && show.hkai ? ', στήλη ' + HK() + ': ' + (colShort(v.hkCol, lists) || v.hkCol) : '') +
           ')',
       )
       .join(' · ') || 'χωρίς υπηρεσίες';
@@ -82,7 +89,7 @@ function bandOf(sec: DutySection, cfg: CadreDutyCfg, lists: UserLists | undefine
       {g
         ? ' · ' + services
         : sec.kind === 'free'
-          ? ' · μόνο όσα έχουν γίνει με το χέρι στις θέσεις των στρατιωτών'
+          ? ' · μόνο όσα έχουν γίνει με το χέρι στις θέσεις' + (show.soldiers ? ' των στρατιωτών' : '')
           : ''}
       {g && !sec.people.length ? ' · κανείς δεν έχει μπει (Στοιχεία υπηρεσιών του στελέχους)' : ''}
     </>
@@ -90,7 +97,7 @@ function bandOf(sec: DutySection, cfg: CadreDutyCfg, lists: UserLists | undefine
 }
 
 // The three narrow columns at the end of a member row: Σ, Όριο, Μεταφ.
-function personTails(lim: ReturnType<typeof monthLimit>, lt: string, ym: string): ReactNode[] {
+function personTails(lim: ReturnType<typeof monthLimit>, lt: string, ym: string, soldiers: boolean): ReactNode[] {
   const over = lim.done > lim.effBase + lim.extra ? 'mg-over2' : lim.done > lim.effBase ? 'mg-over' : undefined;
   const limTip =
     'Όριο ' +
@@ -104,7 +111,11 @@ function personTails(lim: ReturnType<typeof monthLimit>, lt: string, ym: string)
       key="s"
       className={over}
       data-tip={
-        lim.roster + ' πρόγραμμα + ' + lim.seat + ' θέσεις στρατιωτών' + (lim.hol ? ' · ΣΚ/αργίες: ' + lim.hol : '')
+        lim.roster +
+        ' πρόγραμμα + ' +
+        lim.seat +
+        (soldiers ? ' θέσεις στρατιωτών' : ' θέσεις') +
+        (lim.hol ? ' · ΣΚ/αργίες: ' + lim.hol : '')
       }
       data-tip-side="left"
     >
@@ -135,13 +146,21 @@ interface PersonParts {
   lt: string;
   sig: string;
 }
-function personParts(state: AppState, c: Cadre, index: MonthIndex, ym: string, sec: string): PersonParts {
+function personParts(
+  state: AppState,
+  c: Cadre,
+  index: MonthIndex,
+  ym: string,
+  sec: string,
+  soldiers: boolean,
+): PersonParts {
   const cells = personCells(state, c, index);
   const lim = monthLimit(state, c, ym);
   const lt = limitText(state, c, ym, lim);
   const code = cells.map((x) => cellCode(x) + (x.noDuty ? '!' : '') + (x.roster[0]?.duty.why ? '?' : '')).join('|');
   const sig = [
     sec,
+    soldiers,
     rankTxt(c),
     c.spec,
     c.last,
@@ -161,9 +180,16 @@ function personParts(state: AppState, c: Cadre, index: MonthIndex, ym: string, s
   ].join('~');
   return { cells, lim, lt, sig };
 }
-function personRow(c: Cadre, p: PersonParts, ym: string, onInfo: (c: Cadre) => void): GridRow {
+function personRow(
+  c: Cadre,
+  p: PersonParts,
+  ym: string,
+  onInfo: (c: Cadre) => void,
+  id: string,
+  soldiers: boolean,
+): GridRow {
   return {
-    id: c.id,
+    id,
     head: (
       <button
         type="button"
@@ -174,10 +200,11 @@ function personRow(c: Cadre, p: PersonParts, ym: string, onInfo: (c: Cadre) => v
       >
         <b>{rankTxt(c)}</b>
         {c.spec ? ' (' + c.spec + ')' : ''} {c.last} {c.first}
+        <OfficeTag sub={c.sub} />
       </button>
     ),
-    cells: p.cells.map(dutyCell),
-    tails: personTails(p.lim, p.lt, ym),
+    cells: p.cells.map((x) => dutyCell(x, soldiers)),
+    tails: personTails(p.lim, p.lt, ym, soldiers),
   };
 }
 
@@ -197,28 +224,33 @@ export function usePersonRows(
   // why a ref: a cached row keeps its click handler, which must open the member through the handler of NOW
   const infoRef = useRef(onInfo);
   infoRef.current = onInfo;
+  const show = cadreShows(state.settings);
   return useMemo(() => {
     const cfg = dutyCfgOf(state.settings);
     const old = cache.current;
     const next = new Map<string, CachedRow>();
     const out: GridRow[] = [];
+    // a member in 2+ groups has a row in each section; the later rows get `id@section` (the menu strips it, `rowCid`)
+    const shown = new Set<string>();
     for (const sec of visibleSecs) {
-      out.push({ id: 'band:' + sec.id, head: null, cells: [], band: bandOf(sec, cfg, state.settings.lists) });
+      out.push({ id: 'band:' + sec.id, head: null, cells: [], band: bandOf(sec, cfg, state.settings.lists, show) });
       for (const c of sec.people) {
         const key = c.id + '|' + sec.id;
-        const parts = personParts(state, c, index, ym, sec.id);
+        const rid = shown.has(c.id) ? c.id + ROW_SEP + sec.id : c.id;
+        shown.add(c.id);
+        const parts = personParts(state, c, index, ym, sec.id, show.soldiers);
         const hit = old.get(key);
         const use =
-          hit && hit.sig === parts.sig
+          hit && hit.sig === parts.sig && hit.row.id === rid
             ? hit
-            : { sig: parts.sig, row: personRow(c, parts, ym, (x) => infoRef.current(x)) };
+            : { sig: parts.sig, row: personRow(c, parts, ym, (x) => infoRef.current(x), rid, show.soldiers) };
         next.set(key, use);
         out.push(use.row);
       }
     }
     cache.current = next;
     return out;
-  }, [visibleSecs, index, ym, ...dep]);
+  }, [visibleSecs, index, ym, show.hkai, show.soldiers, ...dep]);
 }
 
 /** One cell of a service row: «does not run», empty, or the first three letters of who does it. */
@@ -242,15 +274,18 @@ function svcCell(
 }
 
 /** The rows «Ανά υπηρεσία»: a band per group, then a row per service with the first three letters of who does it. */
-export function useSvcRows(index: MonthIndex, gf: string, ym: string): GridRow[] {
+export function useSvcRows(index: MonthIndex, gf: string, ym: string, q = ''): GridRow[] {
   const { state } = useStore();
   const cfg = dutyCfgOf(state.settings);
   const by = useMemo(() => duByDay(state, ym), [state.cadreDuties, ym]);
   const pmap = useMemo(() => new Map(state.cadreList.map((c) => [c.id, c])), [state.cadreList]);
   return useMemo(() => {
     const out: GridRow[] = [];
+    const key = normGreek(q);
     for (const g of cfg.groups) {
       if (gf !== 'all' && gf !== 'g:' + g.id) continue;
+      // PE.2: with a search, a group with no matching service has no band
+      if (key && !g.services.some((x) => normGreek(x.name + ' ' + x.short).includes(key))) continue;
       out.push({
         id: 'band:' + g.id,
         head: null,
@@ -261,7 +296,7 @@ export function useSvcRows(index: MonthIndex, gf: string, ym: string): GridRow[]
           </>
         ),
       });
-      for (const v of g.services) {
+      for (const v of g.services.filter((x) => !key || normGreek(x.name + ' ' + x.short).includes(key))) {
         const tally = { filled: 0, gaps: 0 };
         const cells = index.days.map((d) => svcCell(v, d.d, by, pmap, tally));
         out.push({
@@ -282,5 +317,5 @@ export function useSvcRows(index: MonthIndex, gf: string, ym: string): GridRow[]
       }
     }
     return out;
-  }, [cfg, index, by, pmap, gf]);
+  }, [cfg, index, by, pmap, gf, q]);
 }

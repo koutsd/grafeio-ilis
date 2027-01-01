@@ -5,7 +5,7 @@
 //   shows it. Nothing is forbidden: by hand a person is always placed, with a confirmation.
 // Covering test: test/screens-main.test.ts, test/perf.test.ts, test/guard-page-view.test.ts.
 import { useState, type ChangeEvent, type CSSProperties } from 'react';
-import { dutyStartOf, shortName, unitOf, WEEK, type Person } from '../../../../shared/domain';
+import { dutyStartOf, roomLong, roomsOn, shortName, unitOf, WEEK, type Person } from '../../../../shared/domain';
 import type { ISODate } from '../../../../shared/dates';
 import { cx } from '../../../shared/lib/cx';
 import {
@@ -38,8 +38,8 @@ const LEGEND_TAIL =
   ' κάνει παρά τη Σ.Ι./το πόστο · μέρα με γραμμή: καμία υπηρεσία εκείνη τη μέρα.\n' +
   '      Ισχύει στην επιλογή ατόμου και στην αυτόματη συμπλήρωση· με το χέρι μπαίνει πάντα, με επιβεβαίωση. ' +
   'Οι μόνιμοι Λ/Υ και Δ/Υ μπαίνουν πάντα στην κενή θέση, με προειδοποίηση. ' +
-  '«Καμία υπηρεσία» (τελευταία στήλη): δεν μπαίνει πουθενά στη συμπλήρωση, ούτε σε νέες υπηρεσίες. ' +
-  'Κάθε νέα υπηρεσία («+ Νέα υπηρεσία») γίνεται μόνη της στήλη εδώ.';
+  '«Καμία υπηρεσία» (πρώτη στήλη μετά το όνομα): δεν μπαίνει πουθενά στη συμπλήρωση, ούτε σε νέες υπηρεσίες. ' +
+  'Κάθε νέα υπηρεσία («Νέα υπηρεσία…») γίνεται μόνη της στήλη εδώ.';
 
 function toolbar(w: WhoModel, onSkip: () => void) {
   const { state, q, setQ, setOnly, unit, setUnit, room, setRoom, UNITS, rooms } = w;
@@ -65,6 +65,7 @@ function toolbar(w: WhoModel, onSkip: () => void) {
         }}
         items={UNITS}
       />
+      {roomsOn(state.settings) && (
       <Select
         className="ui-select"
         aria-label="Θάλαμος"
@@ -78,10 +79,11 @@ function toolbar(w: WhoModel, onSkip: () => void) {
         <option value="">Όλοι οι θάλαμοι</option>
         {rooms.map(([r, n]) => (
           <option key={r} value={String(r)}>
-            Θάλαμος {r} · {n}
+            {roomLong(state.settings, r)} · {n}
           </option>
         ))}
       </Select>
+      )}
       {room != null && (
         <Button
           size="sm"
@@ -119,7 +121,7 @@ function filters(w: WhoModel) {
         parts={[
           onlyP && shortName(onlyP),
           unit !== 'all' && unit,
-          room != null && 'Θάλαμος ' + room,
+          room != null && roomLong(w.state.settings, room),
           filter !== 'all' && FILTERS.find((f) => f[0] === filter)![1],
           colLbl,
           dq.trim() && '«' + dq.trim() + '»',
@@ -152,6 +154,16 @@ function head(w: WhoModel) {
     // biome-ignore lint/a11y/useFocusableInteractive: frozen DOM, the header row is not focusable
     <div className="ptable__head whod__head" role="row" style={{ gridTemplateColumns: grid }}>
       <span>Στρατιώτης</span>
+      <button
+        type="button"
+        className="whod__colhd"
+        aria-pressed={colF === NONE_KEY}
+        data-tip="Καμία υπηρεσία: η συμπλήρωση δεν βάζει τον στρατιώτη σε καμία υπηρεσία. Πάτα: μόνο όσοι το έχουν"
+        onClick={() => setColF(colF === NONE_KEY ? null : NONE_KEY)}
+      >
+        <span className="whod__lbl">Καμία υπηρεσία</span>
+        <small className={cx(noneN > 0 && 'has-n')}>{noneN ? noneN + (noneN === 1 ? ' άτομο' : ' άτομα') : 'κανείς'}</small>
+      </button>
       {cols.map((c, i) => (
         <button
           key={c.key}
@@ -165,16 +177,6 @@ function head(w: WhoModel) {
           <small className={cx(colN[i] > 0 && 'has-n')}>{colN[i] ? 'όχι ' + colN[i] : 'όλοι'}</small>
         </button>
       ))}
-      <button
-        type="button"
-        className="whod__colhd"
-        aria-pressed={colF === NONE_KEY}
-        data-tip="Καμία υπηρεσία: η συμπλήρωση δεν βάζει τον στρατιώτη σε καμία υπηρεσία. Πάτα: μόνο όσοι το έχουν"
-        onClick={() => setColF(colF === NONE_KEY ? null : NONE_KEY)}
-      >
-        <span className="whod__lbl">Καμία υπηρεσία</span>
-        <small className={cx(noneN > 0 && 'has-n')}>{noneN ? noneN + ' άτομα' : 'κανείς'}</small>
-      </button>
       <span
         className="whod__dayhd"
         data-tip={
@@ -227,6 +229,7 @@ function table(w: WhoModel) {
               hintTip={h?.tip}
               hintBad={h?.bad}
               lists={lists}
+              rooms={w.roomCfgOf}
               onCell={act.cell}
               onDay={act.day}
               onReset={act.reset}
@@ -271,7 +274,7 @@ function legend() {
       {' δεν κάνει (το όρισες εσύ) · '}
       <b className="whod__lg is-auto">—</b>
       {' δεν κάνει λόγω Σ.Ι. ή πόστου ('}
-      <GoLink view="templates" params={{ tab: 'duty', dsub: 'si' }}>
+      <GoLink view="guard" params={{ gopen: 'sistat' }}>
         Ρυθμίσεις › Σ.Ι.
       </GoLink>
       {') · '}

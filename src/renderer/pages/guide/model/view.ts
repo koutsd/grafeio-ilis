@@ -1,4 +1,4 @@
-// Pure helpers of the «Οδηγός χρήσης» screen: the markup parser of the topic text, the accent-free search and the
+// Pure helpers of the «Βοήθεια» screen: the markup parser of the topic text, the accent-free search and the
 // ΗΚΑΙ ↔ ΗΚΑΛ text swap.
 // Purpose: `parseGuide`, `searchGuide`, `hk`, `titleOf`, `byId`, `plain`, `INLINE`, for the guide screen and its tests.
 // Does NOT: render anything or touch React (ui/), hold the texts (src/renderer/guideText.ts) or read the navigation.
@@ -7,6 +7,7 @@
 // Covering test: test/guide.test.ts, test/guide-view.test.ts.
 import { normGreek } from '../../../../shared/text';
 import { HK } from '../../../../shared/unit';
+import { guideView, visibleLines, type GuideView } from '../../../guideShown';
 import { GUIDE, type GuideTopic } from '../../../guideText';
 
 /** Every guide topic by its id. */
@@ -33,11 +34,12 @@ export type Block =
 /**
  * Splits a topic body into blocks, line by line.
  * @param body - the topic text with its light markup (`## `, `- `, `1. `, `> `, `! `, `|`)
+ * @param line - which marked lines show (guideShown.ts); missing = all
  * @returns blocks in order; blank lines end a paragraph and are dropped
  */
-export function parseGuide(body: string): Block[] {
+export function parseGuide(body: string, line?: GuideView['line']): Block[] {
   const out: Block[] = [];
-  for (const raw of body.split('\n')) {
+  for (const raw of visibleLines(body, line)) {
     const line = raw.trim();
     const last = out[out.length - 1];
     if (!line) {
@@ -72,15 +74,21 @@ export function parseGuide(body: string): Block[] {
 
 /** A line without its markup, for the search (links keep their label, tables use « · »). */
 export const plain = (s: string) =>
-  s
+  visibleLines(s)
+    .join('\n')
+    .replace(/\(\(fek:[A-Za-z]+\|([^)]+)\)\)/g, '$1')
     .replace(/\[\[([a-z-]+)\|([^\]]+)\]\]/g, '$2')
     .replace(/\[\[([a-z-]+)\]\]/g, (_, id) => titleOf(id))
     .replace(/\*\*|`/g, '')
     .replace(/^(## |- |\d+\. |> |! |\|)/, '')
     .replace(/ \| /g, ' · ');
 
-/** Inline markup: `**bold**`, `` `key` ``, `[[id]]` or `[[id|label]]` (global; use it with `matchAll`). */
-export const INLINE = /\*\*(.+?)\*\*|`([^`]+)`|\[\[([a-z-]+)(?:\|([^\]]+))?\]\]/g;
+/**
+ * Inline markup: `**bold**`, `` `key` ``, `[[id]]` or `[[id|label]]`, and `((fek:rule|label))` = the place where a rule of
+ * a ΦΕΚ changes (global; use it with `matchAll`).
+ */
+export const INLINE =
+  /\*\*(.+?)\*\*|`([^`]+)`|\[\[([a-z-]+)(?:\|([^\]]+))?\]\]|\(\(fek:([A-Za-z]+)\|([^)]+)\)\)/g;
 
 /** One search result: the topic, up to 3 matching lines and the order score. */
 export type Hit = { topic: GuideTopic; lines: string[]; score: number };
@@ -89,18 +97,19 @@ export type Hit = { topic: GuideTopic; lines: string[]; score: number };
  * Searches the guide: every word must be in the title, the keywords or the text (accents ignored).
  * Topics that match in the title come first.
  * @param q - what the user typed
+ * @param view - the open topics and lines (guideShown.ts); missing = everything
  * @returns hits, best first; empty for an empty query
  */
-export function searchGuide(q: string): Hit[] {
+export function searchGuide(q: string, view: GuideView = guideView({})): Hit[] {
   const words = normGreek(q).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const hits: Hit[] = [];
-  for (const t of GUIDE) {
-    const lines = t.body
-      .split('\n')
+  for (const t of GUIDE.filter((x) => view.topic(x.id))) {
+    const lines = visibleLines(t.body, view.line)
       .map(plain)
       .filter((l) => l.trim());
-    const all = normGreek(`${hk(t.title)} ${t.keys || ''} ${lines.join(' ')}`);
+    // both words of the report find: the title as written and as the unit says it
+    const all = normGreek(`${t.title} ${hk(t.title)} ${t.keys || ''} ${lines.join(' ')}`);
     if (!words.every((w) => all.includes(w))) continue;
     const title = normGreek(hk(t.title));
     const found = lines.filter((l) => words.some((w) => normGreek(l).includes(w)));

@@ -1,54 +1,57 @@
-// «Ρυθμίσεις › Λίστες» card: the lists the forms and the Excel drop-downs offer (ranks, specialties, medicals…).
-// Purpose: `ListsCard` (Michael, 13/10): the basic items are hidden, never deleted; the own ones are deleted only if
-//   nobody has them. Each own item says explicitly how it counts (ΗΚΑΙ row or column, penalty text).
-// Does NOT: hold state (model/useLists.ts) or the rules (model/listsView.ts, model/listsPlans.ts).
-// Owner layer: renderer/pages/settings. Why: moved verbatim from screens/lists.ts (Phase 6); the markup, keys and text
-//   nodes are exactly what the htm version rendered.
-// Covering test: test/screens-settings-guide.test.ts, test/lists.test.ts.
-import { LIST_NAME } from '../../../../../shared/ranks';
-import { Card, Select, type ValueEvent } from '../../../../shared/ui';
-import { listHelp } from '../../model/listsView';
-import { useLists } from '../../model/useLists';
-import { addError, addRow } from './ListAddForm';
-import { baseLeaveRows, listRow } from './ListRow';
+// «Ρυθμίσεις › Λίστες» card: the lists the forms and the Excel drop-downs offer (ranks, specialties…).
+// Purpose: `ListsCard` puts the shared list editor on the general lists and says, under it, where the five lists of the
+//   statuses went (PA.1, Michael 15/12): Ιατρικά, Είδη ποινής, Είδη άδειας, Καταστάσεις στελεχών, Λόγοι κίνησης.
+// Does NOT: hold state or rules (features/list-edit does).
+// Owner layer: renderer/pages/settings. Why: a page may not import another page, so the editor lives in a feature.
+// Covering test: test/pa1-lists-tab.test.ts, test/screens-settings-guide.test.ts.
+import { Fragment } from 'react';
+import type { Settings } from '../../../../../core/model/settings';
+import { ListEditor, SETTINGS_LISTS, listsRoute } from '../../../../features/list-edit';
+import { fnShown, tabShown } from '../../../../shared/lib/functions';
+import { joinWords } from '../../../../shared/lib/joinWords';
+import { useStore } from '../../../../shared/model';
+import { GoLink } from '../../../../shared/ui';
 
-/** The «Λίστες» card of «Ρυθμίσεις». */
+const MOVED_LINKS = [
+  ['med', 'Ιατρικά'],
+  ['pun', 'Ποινές'],
+  ['leave', 'Άδειες'],
+  ['kin', 'Κινήσεις'],
+] as const;
+
+/** The names of the moved lists whose status page is open; with all five open the sentence reads as before. */
+function movedNames(st: Pick<Settings, 'hide'>): string {
+  const names = [
+    fnShown(st, 'records.med') && 'Ιατρικά',
+    fnShown(st, 'records.pun') && 'Είδη ποινής',
+    fnShown(st, 'records.leave', 'p') && 'Είδη άδειας',
+    fnShown(st, 'cadre') && fnShown(st, 'records.leave') && 'Καταστάσεις στελεχών',
+    fnShown(st, 'records.kin') && 'Λόγοι κίνησης',
+  ];
+  return joinWords(names, 'και');
+}
+
+/** The «Λίστες» card of «Ρυθμίσεις», and the grey line that points to the new place of the five status lists. */
 export function ListsCard() {
-  const m = useLists();
-  const { id, ids, rows } = m;
+  const { state } = useStore();
+  const names = movedNames(state.settings);
+  const links = MOVED_LINKS.filter(([kind]) => tabShown(state.settings, 'records', kind));
   return (
-    <Card
-      title="Λίστες"
-      actions={
-        <Select
-          className="ui-select"
-          aria-label="Ποια λίστα"
-          value={id}
-          onChange={(e: ValueEvent) => m.select(e.target.value as typeof id)}
-        >
-          {ids.map((v) => (
-            <option key={v} value={v}>
-              {LIST_NAME[v]}
-            </option>
+    <>
+      <ListEditor ids={SETTINGS_LISTS} />
+      {names && (
+        <p className="note" data-lists-moved="">
+          {names} είναι τώρα στη σελίδα κάθε κατάστασης › Λίστες.
+          {links.map(([kind, label]) => (
+            <Fragment key={kind}>
+              {' '}
+              <GoLink view="records" params={listsRoute(kind).params}>
+                {label} ›
+              </GoLink>
+            </Fragment>
           ))}
-        </Select>
-      }
-    >
-      <p className="note" style={{ marginTop: 0 }}>
-        {listHelp()[id]}
-        {id === 'siUnarmed'
-          ? ' Όποιο βασικό απενεργοποιήσεις δεν ισχύει πια.'
-          : ' Ό,τι κρύψεις δεν προτείνεται πια, αλλά όσοι το έχουν ήδη το κρατούν.'}
-        {id === 'soldierRanks' || id === 'origins' || id === 'specs'
-          ? ' Στο Excel η λίστα μπαίνει με την επόμενη εγγραφή ή με «Ενημέρωση Excel».'
-          : ''}
-      </p>
-      <ul className="hist">
-        {rows.map((r) => listRow(m, r))}
-        {baseLeaveRows(m)}
-      </ul>
-      {addRow(m)}
-      {addError(m)}
-    </Card>
+        </p>
+      )}
+    </>
   );
 }

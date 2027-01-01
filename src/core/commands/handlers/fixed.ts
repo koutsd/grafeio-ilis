@@ -57,7 +57,14 @@ export function handleSetFixed(s: AppState, c: CommandOf<'setFixed'>, ctx: Ctx):
   const gone = Object.fromEntries([...keys].filter((k) => was[k] && was[k] !== fixed[k]).map((k) => [k, was[k]]));
   const drop = dropFixed(s.guards, ctx.today, gone);
   const fixedTo = Object.fromEntries(Object.entries(s.settings.fixedTo || {}).filter(([k]) => fixed[k]));
-  const r = putFixed({ ...s, guards: drop.guards, settings: { ...s.settings, fixed, fixedTo } }, ctx.today, keys);
+  // «Και ΣΚ / αργίες» (PR 2.19): only the seats of this service change, and only while they have a permanent person
+  const offWk = Object.fromEntries(
+    Object.entries(s.settings.fixedNoWk || {}).filter(([k]) => fixed[k] && (!c.noWk || !keys.has(k))),
+  ) as Partial<Record<string, true>>;
+  for (const k of keys) if (c.noWk?.[k] && fixed[k]) offWk[k] = true;
+  const { fixedNoWk: _was, ...base } = s.settings;
+  const settings = { ...base, fixed, fixedTo, ...(Object.keys(offWk).length ? { fixedNoWk: offWk } : {}) };
+  const r = putFixed({ ...s, guards: drop.guards, settings }, ctx.today, keys);
   const who = posts.filter((x) => mine[x.k]).map((x) => x.label + ' ' + shortName(pm.get(mine[x.k])!));
   const changed = Object.keys({ ...s.guards, ...r.state.guards }).filter((d) => s.guards[d] !== r.state.guards[d]);
   return {

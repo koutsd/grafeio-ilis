@@ -9,13 +9,17 @@ import type { FormOut } from '../../../../../shared/api';
 import type { FormKind } from '../../../../../shared/sources';
 import { Badge, Button, Card, MoreMenu, type MoreRow, type MoreSection } from '../../../../shared/ui';
 import { base } from '../../../../widgets/sources-alert';
-import { defaultBinding, defaultText } from '../../model/formsView';
+import { defaultBinding, defaultText, formRowId } from '../../model/formsView';
 import { formList } from '../../model/sourcesView';
 import { useForms } from '../../model/useForms';
 import { ListMapDialog } from '../../../../features/list-map';
 import { CellMapDialog, HkMapDialog } from '../../../../features/cell-map';
 import { TplMapDialog } from '../../../../features/tpl-map';
 import { FormDialog } from './FormDialog';
+import { FolderAsk } from './FolderAsk';
+import { GeneralRow } from './GeneralRow';
+import { fnShown } from '../../../../shared/lib/functions';
+import { paperShown } from '../../../../shared/lib/sectionRules';
 import { monthDir } from '../../model/essoView';
 
 type FormsModel = ReturnType<typeof useForms>;
@@ -97,7 +101,7 @@ function formActions(m: FormsModel, f: FormKind, label: string, b: FormBinding) 
           Το Excel της μονάδας…
         </Button>
       )}
-      <Button size="sm" variant="ghost" onClick={() => pickDir(f)}>
+      <Button size="sm" variant="ghost" data-folder-btn="" onClick={() => pickDir(f)}>
         Φάκελος…
       </Button>
       {sections.length > 0 && <MoreMenu small sections={sections} name={'Περισσότερα: ' + label} />}
@@ -110,7 +114,7 @@ function formRow(m: FormsModel, outs: FormOut[], f: FormKind, label: string) {
   const b = forms[f] || {};
   const out = outs.filter((o) => o.form === f);
   return (
-    <li key={f} className="srcrow">
+    <li key={f} id={formRowId(f)} className="srcrow">
       <div className="srcrow__main">
         <b>{label}</b>
         {b.file && (
@@ -139,7 +143,13 @@ function formRow(m: FormsModel, outs: FormOut[], f: FormKind, label: string) {
           <small key={o.file} className={o.error ? 'txt-bad' : ''}>
             {base(o.file)}
             {': '}
-            {o.error ? o.error : o.pending ? 'περιμένει (ανοιχτό στο Excel)' : o.stale ? 'παλιό: ' + o.stale : 'ενημερωμένο ' + o.at}
+            {o.error
+              ? o.error
+              : o.pending
+                ? 'περιμένει (ανοιχτό στο Excel)'
+                : o.stale
+                  ? 'παλιό: ' + o.stale
+                  : 'ενημερωμένο ' + o.at}
             {' · '}
             <Button size="sm" variant="link" onClick={() => printFile(o.file)}>
               Εκτύπωση
@@ -171,13 +181,20 @@ function formRow(m: FormsModel, outs: FormOut[], f: FormKind, label: string) {
 export function FormsCard({ outs }: { outs: FormOut[] }) {
   const m = useForms();
   const { state, forms, dlg, setDlg, mapDlg, setMapDlg, listDlg, setListDlg, cellDlg, setCellDlg, saveTemplate } = m;
+  const { ask, answerAsk } = m;
+  const list = formList(state.settings).filter(([f]) => paperShown(state.settings, f));
+  if (!list.length) return null;
   return (
     <Card title="Έντυπα: το Excel της μονάδας και ο φάκελος">
       <p className="note" style={{ marginTop: 0 }}>
         Κάθε έντυπο μπορεί να βγαίνει από το Excel της μονάδας σου (αρχείο και φύλλο) σε δικό του φάκελο. Ό,τι έχει ήδη
         βγει για σήμερα ή επόμενη μέρα <b>ενημερώνεται μόνο του</b> όταν αλλάξεις κάτι στην εφαρμογή.
       </p>
-      <ul className="srclist">{formList(state.settings).map(([f, label]) => formRow(m, outs, f, label))}</ul>
+      {fnShown(state.settings, 'guard') && (
+        <GeneralRow openMap={(form, file) => setCellDlg({ form, file })} pickOwn={(form) => void m.pickTpl(form)} />
+      )}
+      <ul className="srclist">{list.map(([f, label]) => formRow(m, outs, f, label))}</ul>
+      {ask && <FolderAsk papers={ask.papers} onAnswer={answerAsk} />}
       {dlg && (
         <FormDialog
           form={dlg.form}

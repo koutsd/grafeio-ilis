@@ -10,11 +10,27 @@
 import type { ISODate } from '../lib/dates';
 
 export type EssoSeries = 'Α' | 'Β' | 'Γ' | 'Δ';
-// from: when it started in the app («Νέα ΕΣΣΟ»)
+// from: when it started in the app («Νέα ΕΣΣΟ»); end: the planned end of training (PB.4a, optional and additive: an
+// older version ignores it)
 export interface Esso {
   s: EssoSeries;
   y: number;
   from?: ISODate;
+  end?: ISODate;
+}
+/**
+ * PD.2a: a guest ΕΣΣΟ of a unit that «Λειτουργεί και ως Κέντρο»: the series (same shape as `Esso`) and the days it is in
+ * (`to` missing = not decided yet). @see core/esso/guests.ts
+ */
+export interface GuestEsso {
+  s: EssoSeries;
+  y: number;
+  from: ISODate;
+  to?: ISODate;
+  /** PD.2d: ids of men of this series who stay in the organic strength after «Τέλος ΕΣΣΟ» (missing = nobody; an older version ignores it). */
+  stay?: number[];
+  /** Ids of men with this same series who are organic from the start, so never guests (missing = nobody; an older version ignores it). */
+  own?: number[];
 }
 // art: the word above («Ο», «Η», «ΤΟ» or empty) · title: the post («ΑΛΧΙΑΣ ΙΛΗΣ») · name: name under the signature
 // (optional)
@@ -36,7 +52,10 @@ export type SigForm =
   | 'cadreLeave'
   | 'cadrePlan'
   | 'cadreDuty'
+  | 'dutyTotals'
   | 'monthCal'
+  | 'unitSum'
+  | 'personCard'
   | 'assets'
   | 'vehicles'
   | 'reports';
@@ -67,4 +86,6 @@ export interface HdDoc {
   op: string[][];
   t2: string;
   t3: string;
+  /** The free line of the commander (PR 2.26). Optional and additive: missing or empty = no line on the paper. */
+  free?: string;
 }

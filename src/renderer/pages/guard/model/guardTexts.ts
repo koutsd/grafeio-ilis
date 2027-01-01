@@ -8,7 +8,8 @@ import { dm } from '../../../../shared/dates';
 import { postTxt, type AppState, type Person, type Settings } from '../../../../shared/domain';
 import { freshLine, freshSeats } from '../../../../core/duty/noDutyYet';
 import { postsOf, postsOn } from '../../../../shared/rules';
-import { fillToast, labelMap } from '../../../entities/fill-warn';
+import { dropWeaponWarns, fillToast, labelMap } from '../../../entities/fill-warn';
+import { dutyShows } from '../../../shared/lib/dutyShows';
 import { rkShort } from '../../../entities/person';
 import { openNewAvgRule } from './ruleLink';
 import type { GuardBase } from './useGuardBase';
@@ -71,7 +72,8 @@ export function fillWarnToast(
   const fresh = freshLine(freshSeats(before, after, dates));
   const text = plain + (fresh ? ' ' + fresh + '.' : '');
   const link = fresh && setRules ? [{ label: 'Κανόνες', fn: () => openNewAvgRule(setRules) }] : [];
-  return { ...fillToast(text, cmdText, filled, labelMap(postsOf(before.settings))), link };
+  const said = dutyShows(before.settings).weapons ? cmdText : dropWeaponWarns(cmdText);
+  return { ...fillToast(text, said, filled, labelMap(postsOf(before.settings))), link };
 }
 
 /**
@@ -133,7 +135,16 @@ export async function fillWeekend(
   if (!ns) return;
   fr.reset();
   const plain =
-    'Συμπληρώθηκε το ΠΣΚ ' + dm(psk[0]) + '–' + dm(psk[2]) + fr.from + ', μία μέρα μετά την άλλη, με τους κανόνες και ανάμεσά τους.';
+    'Συμπληρώθηκε το ΠΣΚ ' +
+    dm(psk[0]) +
+    '–' +
+    dm(psk[2]) +
+    fr.from +
+    ', μία μέρα μετά την άλλη, με τους κανόνες και ανάμεσά τους.';
   const t = fillWarnToast(plain, state, ns, psk, cmdText, setRules);
   toast({ ...t, actions: [undoMark(), ...t.link] });
 }
+
+/** PR 2.19 (Q7, P-205): why a second duty on one day in a training centre needs a written reason. */
+export const TWO_RULE_TXT =
+  'Σε αυτή τη μονάδα δεν επιτρέπονται δύο υπηρεσίες την ίδια μέρα. Γράψε αιτία για να μπει και στις δύο.';

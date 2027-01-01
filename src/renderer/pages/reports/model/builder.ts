@@ -130,9 +130,10 @@ export function addTable({
   upd,
   setTi,
   setVi,
-}: Pick<BuildCtx, 'o' | 'setO' | 'more' | 'r' | 'upd' | 'setTi' | 'setVi'>) {
+  blankAs = 'people',
+}: Pick<BuildCtx, 'o' | 'setO' | 'more' | 'r' | 'upd' | 'setTi' | 'setVi'> & { blankAs?: RepKind }) {
   const id = uid();
-  const k: RepKind = r.kind === 'blank' ? 'people' : r.kind; // the new table is about what the first one is about; not «Κενός πίνακας» (the user picks that on «Ποιους αφορά»)
+  const k: RepKind = r.kind === 'blank' ? blankAs : r.kind; // the new table is about what the first one is about; not «Κενός πίνακας» (the user picks that on «Ποιους αφορά»)
   const { nopeople: _n, ...o0 } = o;
   setO({
     ...o0,
@@ -200,7 +201,9 @@ export function kindOf({ set, more, r, upd }: Pick<BuildCtx, 'set' | 'more' | 'r
     more: (r.more || []).map((x: RepTable) => {
       if (x.id !== id) return x;
       const p = pickForKind(x.kind, x.pick, x.sort, k);
-      return { ...x, kind: k, sort: p.sort, pick: subPick(p.pick) };
+      // a table of an analysis that gets another kind is a plain table again (its cells came from the analysis)
+      const { ana: _a, hk: _h, ...plain } = x;
+      return { ...(k === 'blank' ? x : plain), kind: k, sort: p.sort, pick: subPick(p.pick) };
     }),
   });
 }

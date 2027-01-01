@@ -8,14 +8,18 @@
 import { useState } from 'react';
 import { cadreDutiesIn, type CadreDutyIn } from '../../../../core/cadre/dutyIn';
 import { findFill } from '../../../features/cadre-edit';
+import { proposedCadreFree } from '../../../../core/cadre/leaveDays';
+import { cadreLeaveNotes } from '../../../../core/cadre/leaveNotes';
+import { leavePaidText } from '../../../../core/cadre/leavePaid';
 import { cadreClash, cadreStatusOf } from '../../../../shared/cadre';
 import { daysTxt, leaveOverdraft } from '../../../../shared/cadreBalance';
 import { monthLabel, planCode, rangeTxt } from '../../../../shared/cadrePlan';
 import { rankTxt } from '../../../../shared/ranks';
 import { useNav, useStore } from '../../../shared/model';
 import { useToast, warnN, type ToastIn } from '../../../shared/ui';
-import { apalAfter, type PlanOp, type PlanPick } from './planOps';
+import { apalAfter, askedDuties, type PlanOp, type PlanPick } from './planOps';
 import { inText } from '../../../../core/lib/text';
+import { fileWhere, folderAction } from '../../../shared/lib/folderTail';
 
 /** The question state: the range and the kind that fall on an existing status. */
 export interface PlanAsk {
@@ -37,14 +41,17 @@ function stateToast(
   label: string,
   over: { name: string; year: number; left: number }[],
   apal: number | null,
+  notes: string[],
+  paid: string | null,
 ): ToastIn {
   const items = [
     ...over.map((o) => o.name + ' ' + o.year + ': θα μείνει ' + daysTxt(o.left) + ' μέρες'),
     ...(apal != null ? ['Δεν έχει αρκετές απαλλαγές: θα μείνουν ' + daysTxt(apal)] : []),
+    ...notes,
   ];
   return {
     ...(items.length ? { tone: 'warn' as const, items } : {}),
-    text: rankTxt(p.c) + ' ' + p.c.last + ': ' + label + ' ' + rangeTxt(p),
+    text: rankTxt(p.c) + ' ' + p.c.last + ': ' + label + ' ' + rangeTxt(p) + (paid ? '. ' + paid : ''),
   };
 }
 
@@ -65,13 +72,18 @@ export function usePlanWrite(ym: string, filter: string) {
     const who = rankTxt(p.c) + ' ' + p.c.last;
     const when = rangeTxt(p);
     if (op.t === 'state') {
-      const over = leaveOverdraft(state, p.c.id, { kind: op.kind, from: p.from, to: p.to });
+      // the grid has no window: the non-working days at the two ends are free by themselves
+      const off = proposedCadreFree(state.settings, op.kind, p.from, p.to);
+      const cand = { kind: op.kind, from: p.from, to: p.to, ...(off ? { free: off } : {}) };
+      const over = leaveOverdraft(state, p.c.id, cand);
+      const notes = cadreLeaveNotes(state, p.c.id, cand);
       const apal = planCode(op.kind, state.settings).fam === 'apal' ? apalAfter(state, p.c, p.from, p.to, today) : null;
-      const abs = { cid: p.c.id, kind: op.kind, from: p.from, to: p.to };
+      const paid = leavePaidText(state, p.c.id, cand);
+      const abs = { cid: p.c.id, ...cand };
       if (!(await run({ t: 'addCadreAbs', abs, replace, ...(free ? { free: true } : {}) }, false))) return;
       const st = cadreStatusOf({ id: '', cid: p.c.id, kind: op.kind, from: p.from, to: p.to }, lists);
       toast({
-        ...stateToast(p, inText(st.label), over, apal),
+        ...stateToast(p, inText(st.label), over, apal, notes, paid),
         actions: [...(free?.length ? [findFill(free[0], nav)] : []), undoMark()],
       });
     } else if (op.t === 'noduty') {
@@ -84,8 +96,10 @@ export function usePlanWrite(ym: string, filter: string) {
   // the duties of the member inside the range (from today on): asks whether they come out, otherwise writes at once
   const proceed = (p: PlanPick, op: PlanOp, replace: boolean) => {
     const list = op.t === 'state' ? cadreDutiesIn(state, p.c.id, op.kind, p.from, p.to, today) : [];
-    if (list.length) setFreeAsk({ pick: p, op, replace, list });
-    else write(p, op, replace);
+    // duties of a closed function are not asked about: he leaves them, as «Βγάλ' τον από αυτές»
+    const asked = askedDuties(state.settings, list);
+    if (asked.length) setFreeAsk({ pick: p, op, replace, list: asked });
+    else write(p, op, replace, list.length ? [] : undefined);
   };
   const choose = (p: PlanPick, op: PlanOp, close: () => void) => {
     close();
@@ -102,7 +116,8 @@ export function usePlanWrite(ym: string, filter: string) {
         toast({ tone: 'warn', title: 'Βγήκε, με ' + warnN(r.warnings.length), items: r.warnings });
       else if (!print)
         toast({
-          text: 'Βγήκε ' + r.file.split(/[\\/]/).pop() + ': πρόγραμμα αδειών ' + monthLabel(ym).toLowerCase() + '.',
+          text: 'Βγήκε ' + fileWhere(r.file) + ': πρόγραμμα αδειών ' + monthLabel(ym).toLowerCase() + '.',
+          actions: [folderAction()],
         });
     } finally {
       setXl('');

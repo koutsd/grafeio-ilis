@@ -4,9 +4,11 @@
 // Owner layer: renderer/pages/settings. Why: ported from main (screens/docHeads.ts WhereTab).
 // Covering test: test/screens-settings-guide.test.ts, test/doc-head.test.ts.
 import { TODAY_NAME, headName, headUseOf, headsOf, setDefault, toggleUse } from '../../../../../shared/docHead';
+import { paperShown } from '../../../../shared/lib/sectionRules';
 import { useStore } from '../../../../shared/model';
 import { Badge } from '../../../../shared/ui';
-import { HEAD_FORMS, formLabel } from '../../model/headsView';
+import { allState, starAll, tickAll } from '../../../../../core/forms/headsAll';
+import { HEAD_FORMS, formLabel } from '../../../../entities/doc-head';
 
 /** The table. */
 export function WhereTab() {
@@ -39,7 +41,7 @@ export function WhereTab() {
             </tr>
           </thead>
           <tbody>
-            {HEAD_FORMS.map((f) => {
+            {HEAD_FORMS.filter((f) => paperShown(st, f)).map((f) => {
               const u = headUseOf(st, f);
               return (
                 <tr key={f}>
@@ -95,11 +97,52 @@ export function WhereTab() {
               );
             })}
           </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">
+                <span className="hd-doc">Όλα τα χαρτιά</span>
+              </th>
+              {all.map((h) => {
+                const n = allState(st, HEAD_FORMS, h.id);
+                const every = n.on === n.total;
+                return (
+                  <td key={h.id} className={n.def === n.total ? 'is-def' : ''}>
+                    <span className="hd-cell">
+                      <input
+                        type="checkbox"
+                        className="ui-check"
+                        checked={every}
+                        ref={(el) => {
+                          if (el) el.indeterminate = n.on > 0 && !every;
+                        }}
+                        aria-label={'Όλα τα χαρτιά: επιτρέπεται η «' + h.name + '»'}
+                        data-tip={every ? 'Βγάλ’ τη από όλα τα χαρτιά' : 'Βάλ’ τη σε όλα τα χαρτιά'}
+                        onChange={() => save(tickAll(st, HEAD_FORMS, h.id), 'όλα τα χαρτιά: επικεφαλίδες')}
+                      />
+                      <button
+                        type="button"
+                        className={'hd-star' + (n.def === n.total ? ' is-on' : '')}
+                        aria-pressed={n.def === n.total}
+                        aria-label={'Όλα τα χαρτιά: αρχική η «' + h.name + '»'}
+                        data-tip="Κάν’ τη αρχική σε όλα τα χαρτιά"
+                        onClick={() =>
+                          save(starAll(st, HEAD_FORMS, h.id), 'όλα τα χαρτιά: αρχική επικεφαλίδα «' + h.name + '»')
+                        }
+                      >
+                        {n.def === n.total ? '★' : '☆'}
+                      </button>
+                    </span>
+                  </td>
+                );
+              })}
+              <td className="hd-tbl__def" />
+            </tr>
+          </tfoot>
         </table>
       </div>
       <p className="note" style={{ margin: '10px 0 0' }}>
-        Νέα επικεφαλίδα δεν μπαίνει πουθενά μόνη της· την τσεκάρεις εδώ. Τα έγγραφα με αστέρι στην «{TODAY_NAME}»
-        βγαίνουν ακριβώς όπως τώρα.
+        Η γραμμή «Όλα τα χαρτιά» κάνει την αλλαγή σε όλα μαζί. Νέα επικεφαλίδα δεν μπαίνει πουθενά μόνη της· την
+        τσεκάρεις εδώ. Τα έγγραφα με αστέρι στην «{TODAY_NAME}» βγαίνουν ακριβώς όπως τώρα.
       </p>
     </div>
   );

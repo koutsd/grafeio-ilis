@@ -3,6 +3,7 @@
 // Does NOT: change anything (the steps come from model/rulesView.ts `fairSteps`).
 // Owner layer: renderer/pages/guard. Why: moved verbatim from screens/guard.ts (Phase 6); same markup and text nodes.
 // Covering test: test/ux-names.test.ts, test/guard-page-view.test.ts.
+import { dutyShows } from '../../../shared/lib/dutyShows';
 import { Badge } from '../../../shared/ui';
 import { fairSteps } from '../model/rulesView';
 import type { RulesModel } from '../model/useRulesDialog';
@@ -17,7 +18,8 @@ export function orderTab(d: RulesModel, onTab: (tab: string) => void) {
   return (
     <div className="rl-tab">
       <p className="note">
-        Έτσι διαλέγει η αυτόματη συμπλήρωση και το «Επόμενος». Δίπλα σε κάθε όνομα το «Γιατί:» λέει ποιο βήμα τον έφερε.
+        Έτσι διαλέγει η αυτόματη συμπλήρωση και η λίστα «Μπορούν». Δίπλα σε κάθε όνομα το «Γιατί:» λέει ποιο βήμα τον
+        έφερε.
       </p>
       <ol className="rl-steps">
         {steps.map((step, i) => (
@@ -29,8 +31,8 @@ export function orderTab(d: RulesModel, onTab: (tab: string) => void) {
         ))}
       </ol>
       <span className="note">
-        Πριν από όλα μπαίνουν οι μόνιμοι Λ/Υ και Δ/Υ. ΕΠΟΠ, ΟΒΑ και στελέχη δεν μπαίνουν ποτέ από την αυτόματη
-        συμπλήρωση, μόνο με το χέρι. Το ίδιο όσοι έχουν πόστο (και στο Λ/Υ-Δ/Υ).
+        Πριν από όλα μπαίνουν οι μόνιμοι Λ/Υ και Δ/Υ. {dutyShows(d.st).cadre ? 'ΕΠΟΠ, ΟΒΑ και στελέχη' : 'ΕΠΟΠ και ΟΒΑ'}{' '}
+        δεν μπαίνουν ποτέ από την αυτόματη συμπλήρωση, μόνο με το χέρι. Το ίδιο όσοι έχουν πόστο (και στο Λ/Υ-Δ/Υ).
       </span>
       <span className="note">
         Τι έχει κάνει ο καθένας: <TabLink onGo={() => onTab('check')}>Υπηρεσίες › Έλεγχος</TabLink>

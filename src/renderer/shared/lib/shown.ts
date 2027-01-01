@@ -1,7 +1,8 @@
-// Which screens and tabs are shown («Ρυθμίσεις › Οθόνες και καρτέλες»).
+// Which screens and tabs are shown («Ρυθμίσεις › Λειτουργίες»).
 //
 // Purpose: the table of screens and tabs that can be hidden, and the rules every menu, tab bar, the «Σήμερα» page and
-//   Ctrl+K read: `isShown`, `shownTabs`, `pickTab`, `firstShown`, `lastTab`, `hideNext`, `hiddenNow`, `settingShown`.
+//   Ctrl+K read: `isShown`, `shownTabs`, `pickTab`, `firstShown`, `lastTab`, `hideNext`, `hiddenNow` (the sections of «Ρυθμίσεις» are
+//   in sectionRules.ts).
 // Does NOT: change data or files. Only the view hides; the data and every Excel/Word output stay as they are. Main never
 //   reads `settings.hide`.
 // Owner layer: renderer/shared/lib (app, pages and widgets read it).
@@ -23,27 +24,29 @@ export const HIDE_V2 = '@2';
 /** Prefix of an id that hides a screen for the office switch only: it also hides the always-shown screens. */
 export const SCOPE_HIDE = '!';
 
-/** Every screen that can be hidden, with its tabs, in the order of «Ρυθμίσεις › Οθόνες και καρτέλες». */
+/** Every screen that can be hidden, with its tabs, in the order of «Ρυθμίσεις › Λειτουργίες». */
 // biome-ignore format: one screen per line reads as the table on the settings page
 export const SCREEN_TABLE: ScreenRow[] = [
   ['home', 'Σήμερα', false, []],
-  ['people', 'Στρατιώτες', true, [['list', 'Λίστα', true], ['imer', 'Ημερολόγιο κωλυομένων'], ['cal', 'Ημερολόγιο μήνα']]],
-  ['cadre', 'Στελέχη', true, [['list', 'Λίστα', true], ['plan', 'Πρόγραμμα αδειών'], ['duty', 'Υπηρεσίες στελεχών']]],
-  ['guard', 'Υπηρεσίες', false, [['posts', 'Θέσεις'], ['check', 'Έλεγχος υπηρεσιών'], ['who', 'Ποιος κάνει τι'], ['skips', 'Εξαιρέσεις']]],
+  ['people', 'Στρατιώτες', false, [['list', 'Λίστα'], ['imer', 'Ημερολόγιο κωλυομένων'], ['cal', 'Ημερολόγιο μήνα']]],
+  ['cadre', 'Στελέχη', false, [['list', 'Λίστα'], ['plan', 'Πρόγραμμα αδειών'], ['duty', 'Υπηρεσίες στελεχών'], ['measures', 'Ευεργετικά Μέτρα']]],
+  ['guard', 'Υπηρεσίες', false, [['posts', 'Θέσεις'], ['check', 'Έλεγχος υπηρεσιών'], ['who', 'Ποιος κάνει τι'], ['skips', 'Εξαιρέσεις'], ['sistat', 'Σ.Ι. και καταστάσεις'], ['setup', 'Ρύθμιση']]],
   ['outs', 'Εξοδούχοι', false, []],
   ['strength', 'Δύναμη', false, []],
   ['hkai', 'ΗΚΑΙ', false, []],
-  ['records', 'Καταστάσεις', false, [['med', 'Ιατρικά'], ['pun', 'Ποινές'], ['leave', 'Άδειες'], ['req', 'Αιτήσεις']]],
+  ['records', 'Καταστάσεις', false, [['med', 'Ιατρικά'], ['pun', 'Ποινές'], ['leave', 'Άδειες'], ['req', 'Αιτήσεις'], ['kin', 'Κινήσεις']]],
   ['reports', 'Έντυπα', false, []],
+  ['analyses', 'Αναλύσεις', false, []],
+  ['ends', 'Λήξεις', false, []],
   ['hd', 'Ημερήσια Διαταγή', false, []],
   ['weapons', 'Οπλισμός', false, [['weapons', 'Όπλα ανά άτομο'], ['moves', 'Κινήσεις'], ['mitroo', 'Μητρώο όπλων'], ['yliko', 'Υλικό']]],
   ['vehicles', 'Οχήματα', false, []],
   ['notes', 'Σημειώσεις', false, []],
   ['exchange', 'Ανταλλαγή', false, []],
   ['templates', 'Ρυθμίσεις', true, []],
-  ['guide', 'Οδηγός', true, []],
-  ['history', 'Ιστορικό', true, []],
-  ['diag', 'Διάγνωση', true, []],
+  ['guide', 'Βοήθεια', false, []],
+  ['history', 'Ιστορικό', false, []],
+  ['diag', 'Διάγνωση', false, []],
 ];
 const SCREEN = new Map(SCREEN_TABLE.map((s) => [s[0], s]));
 const lockedTab = (view: string, tab: string) => !!SCREEN.get(view)?.[3].find((t) => t[0] === tab)?.[2];
@@ -95,6 +98,18 @@ function hideSet(st: Hide): Set<string> {
   return s;
 }
 
+const ownCache = new WeakMap<string[], string[]>();
+/** The list without the marks of the office switch (`!view`), in the ids of this app. */
+function ownHide(st: Hide): string[] {
+  if (!Array.isArray(st.hide)) return [];
+  let own = ownCache.get(st.hide);
+  if (!own) {
+    own = [HIDE_V2, ...[...hideSet(st)].filter((id) => !id.startsWith(SCOPE_HIDE))];
+    ownCache.set(st.hide, own);
+  }
+  return own;
+}
+
 /**
  * The screen (and, when given, its tab) is shown. Unknown ids show; the always-shown ones never hide.
  * @see test/shown.test.ts
@@ -109,6 +124,10 @@ export function isShown(st: Hide, view: string, tab?: string): boolean {
   return tab === undefined || lockedTab(view, tab) || !h.has(view + '.' + tab);
 }
 
+/** As {@link isShown}, for what a page SAYS and not where it leads: the office switch closes screens, not functions. */
+export const isOpen = (st: Hide, view: string, tab?: string): boolean =>
+  !SCREEN.has(view) || isShown({ hide: ownHide(st) }, view, tab);
+
 /** The tabs that stay (values not in the table, e.g. «Excel» on the phone, stay). */
 export function shownTabs<T extends { value: string }>(st: Hide, view: string, items: T[]): T[] {
   return items.filter((it) => isShown(st, view, it.value));
@@ -122,9 +141,9 @@ export function pickTab(st: Hide, view: string, tab: string): string {
 
 /** The first shown screen in menu order (the start screen when «Σήμερα» is hidden). */
 export const firstShown = <V extends string>(st: Hide, order: readonly V[]): V =>
-  order.find((v) => isShown(st, v)) ?? ('people' as V);
+  order.find((v) => isShown(st, v)) ?? ('templates' as V); // Ρυθμίσεις never hides, so the switches can open again
 
-/** Nobody hides the last shown tab of a screen: its box stays locked. */
+/** The last shown tab of a screen: hiding it hides the whole screen instead ({@link hideNext}). */
 export function lastTab(st: Hide, view: string, tab: string): boolean {
   const l = SCREEN.get(view)?.[3] || [];
   return isShown(st, view, tab) && l.filter((t) => isShown(st, view, t[0])).length <= 1;
@@ -139,25 +158,21 @@ export function hideNext(st: Hide, id: string, hidden: boolean): string[] {
   if (canHide(id)) {
     if (hidden) h.add(id);
     else h.delete(id);
+    // a screen keeps at least one tab: when the last shown tab goes, the screen is hidden instead (like `fromMain`)
+    const [v, t] = id.split('.');
+    const tabs = SCREEN.get(v)?.[3] ?? [];
+    if (hidden && t !== undefined && tabs.length && tabs.every(([x]) => h.has(v + '.' + x))) {
+      for (const [x] of tabs) h.delete(v + '.' + x);
+      h.add(v);
+    }
   }
   const ids = [...h].filter(canHide);
   return ids.length ? [HIDE_V2, ...ids] : [];
 }
 
-/** What is hidden now, for the line «Κρυφά τώρα»: a whole screen, or else its tabs one by one. */
+/** What is closed now: a whole screen, or else its tabs one by one. */
 export function hiddenNow(st: Hide, name: (v: string) => string = (v) => SCREEN.get(v)![1]): string[] {
   return SCREEN_TABLE.flatMap(([v, , , tabs]) =>
     !isShown(st, v) ? [name(v)] : tabs.filter(([t]) => !isShown(st, v, t)).map(([, l]) => name(v) + ' › ' + l),
   );
 }
-
-/**
- * Settings sections that serve only a hidden part hide with it.
- * @param key - section key of «Ρυθμίσεις» (`assets`, `cadreDuty`; the others always show)
- */
-export const settingShown = (st: Hide, key: string): boolean =>
-  key === 'assets'
-    ? isShown(st, 'weapons') && (isShown(st, 'weapons', 'mitroo') || isShown(st, 'weapons', 'yliko'))
-    : key === 'cadreDuty'
-      ? isShown(st, 'cadre', 'duty')
-      : true;

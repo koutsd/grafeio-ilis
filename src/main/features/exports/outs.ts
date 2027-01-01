@@ -21,8 +21,12 @@ import { readMeta, writeMeta } from '../../app/meta';
 import { noteMade } from '../../../core/forms/madeDays';
 import type { OutRec } from '../../app/types';
 import { X, produce } from './build';
+import { OwnOnlyError } from './forms';
 import { seatsOfDays } from '../../../core/forms/paperSeats';
 import { holdsBack, staleText } from './staleHold';
+import { followRename, kindRenamed, retireRenamed } from './renamedKind';
+import { poolsNow } from '../org/poolCache';
+import { dutyState } from './dutyState';
 
 // ------------------------------------------------------------------ Excel files already made: they update themselves
 // Every form made for today or a later day is written again when something changes in the app (Michael, 11/10).
@@ -56,6 +60,8 @@ export function rememberOut(o: OutRec) {
   const t = today();
   const all = readOuts();
   const prev = all.find((x) => x.file === o.file);
+  // the unit changed ΗΚΑΙ ↔ ΗΚΑΛ: the paper of the same day with the old name goes to «_προηγούμενα» (P-216 a)
+  const kept = retireRenamed(all, o);
   // the print of this file is not forgotten when the file is made again: the state of the paper needs it (PR 2.8)
   const printed = prev?.printedAt
     ? {
@@ -65,7 +71,7 @@ export function rememberOut(o: OutRec) {
         printedSeats: prev.printedSeats,
       }
     : {};
-  writeOuts([...all.filter((x) => x.file !== o.file && lastDay(x) >= t), { ...printed, madeDay: t, ...o }]);
+  writeOuts([...kept.filter((x) => x.file !== o.file && lastDay(x) >= t), { ...printed, madeDay: t, ...o }]);
   const made = noteMade(readMeta().madeDays, o.kind, o.date as ISODate);
   if (made) writeMeta({ madeDays: made });
 }
@@ -103,6 +109,21 @@ export function markPrinted(file: string): boolean {
   writeOuts(list);
   return true;
 }
+/** The history line of an automatic rewrite (not undoable: it is a file, not data). */
+function auditRefresh(file: string, day: ISODate): void {
+  store.addAudit(
+    {
+      at: nowHM(),
+      day,
+      text: 'Ενημερώθηκε μόνο του το ' + path.basename(file) + ' (άλλαξαν δεδομένα)',
+      files: [path.basename(file)],
+      source: 'auto',
+      undoable: false,
+    },
+    null,
+    false,
+  );
+}
 /**
  * Refreshes the made forms in the I/O queue; true when at least one file was rewritten.
  * @param settingsOnly the refresh comes only from a change of the settings: a form of today or an earlier day that
@@ -135,7 +156,7 @@ async function regenFormsNow(settingsOnly: boolean): Promise<boolean> {
         o.size = st.size; // merely opened and saved: same values
       }
       const s = store.state;
-      const errs = preflight(o.kind, s, o.date).filter((c) => c.level === 'err');
+      const errs = preflight(o.kind, dutyState(o.kind, s, poolsNow()), o.date).filter((c) => c.level === 'err');
       if (errs.length) {
         o.pending = true;
         o.error = 'Ο προέλεγχος βρήκε λάθος: ' + errs[0].text;
@@ -143,7 +164,7 @@ async function regenFormsNow(settingsOnly: boolean): Promise<boolean> {
       }
       const r = await produce(o.kind, o.date, s, o.sigs, o.headId, o.appTpl);
       const h = await X.zipHash(r.data);
-      if (h === o.hash) {
+      if (h === o.hash && !kindRenamed(path.basename(o.file), r.name)) {
         o.pending = false;
         o.error = undefined;
         o.stale = undefined;
@@ -155,6 +176,7 @@ async function regenFormsNow(settingsOnly: boolean): Promise<boolean> {
         o.stale = staleText(o.date, t);
         continue;
       }
+      followRename(o, r.name); // ΗΚΑΙ → ΗΚΑΛ: new name, the old file goes to «_προηγούμενα» (P-216 a)
       // an automatic rewrite keeps a copy in «_προηγούμενα» only every few minutes (P-253 c)
       await writeAll([{ dir: path.dirname(o.file), name: path.basename(o.file), data: r.data }], {
         prevEvery: PREV_EVERY,
@@ -168,19 +190,13 @@ async function regenFormsNow(settingsOnly: boolean): Promise<boolean> {
       o.error = undefined;
       o.stale = undefined;
       any = true;
-      store.addAudit(
-        {
-          at: nowHM(),
-          day: t,
-          text: 'Ενημερώθηκε μόνο του το ' + path.basename(o.file) + ' (άλλαξαν δεδομένα)',
-          files: [path.basename(o.file)],
-          source: 'auto',
-          undoable: false,
-        },
-        null,
-        false,
-      );
+      auditRefresh(o.file, t);
     } catch (e) {
+      // a πυροβολαρχία with no own ΗΚΑΠ file has nothing to refresh: skip quietly (PB.2b)
+      if (e instanceof OwnOnlyError) {
+        o.pending = false;
+        continue;
+      }
       o.pending = true;
       o.error = e instanceof Error ? e.message : String(e);
     }

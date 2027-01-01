@@ -10,15 +10,26 @@ import { isHol, type DutyStat } from '../../../../shared/rules';
 import { fileNameOf } from '../../../../shared/fileNames';
 import { norm } from '../../../../shared/text';
 import { RkName, rkFull } from '../../../entities/person';
+import { dutyShows } from '../../../shared/lib/dutyShows';
 import { ExcelSheet } from '../../../widgets/excel-preview';
 import { ExportButton } from '../../../widgets/export';
-import { ActiveFilter, Badge, Button, Card, MonthField, Segmented, VirtualList, type ValueEvent } from '../../../shared/ui';
+import {
+  ActiveFilter,
+  Badge,
+  Button,
+  Card,
+  MonthField,
+  Segmented,
+  VirtualList,
+  type ValueEvent,
+} from '../../../shared/ui';
 import { checkLayout, handCell, kindLabel, monLbl, type CheckRow } from '../model/checkView';
-import { LIM_TIP } from '../model/limit';
+import { LIM_TIP, LIM_TIP_SOLDIERS } from '../model/limit';
 import { useDutyCheck, type DutyCheckModel } from '../model/useDutyCheck';
 import type { DutyMonth } from '../model/useDutyMonth';
 import { CheckPvButton } from './CheckPvButton';
 import { limCell } from './LimitParts';
+import { SoldierTotals } from './SoldierTotals';
 import { MonthSelect } from './MonthSelect';
 import { seriesNote } from '../../../../core/esso/seriesNote';
 
@@ -224,7 +235,7 @@ function checkList(c: Check, onOpen: DutyCheckProps['onOpen']) {
               {sortHead(c, 'hol', 'Αργ.', 'Υπηρεσίες σε ΣΚ ή επίσημη αργία')}
               {sortHead(c, 'last', 'Τελευταία')}
               {sortHead(c, 'idle', 'Μέρες', 'Μέρες χωρίς υπηρεσία')}
-              {limOn && sortHead(c, 'lim', 'Όριο', LIM_TIP)}
+              {limOn && sortHead(c, 'lim', 'Όριο', dutyShows(state.settings).cadre ? LIM_TIP : LIM_TIP_SOLDIERS)}
             </div>
           }
           renderRow={checkRow(c, lay.cols, limOn, onOpen)}
@@ -255,28 +266,31 @@ export function DutyCheck({ onOpen, m, onHand }: DutyCheckProps) {
             ✎ Γράψε με το χέρι…
           </Button>
           <Badge
-          tone="ok"
-          data-tip="Βγαίνει από το ημερολόγιο υπηρεσιών (ποιος, ποια μέρα, ποια θέση) (Κ-03)"
-          data-tip-side="left"
-        >
-          Ενημερώνεται αυτόματα
+            tone="ok"
+            data-tip="Βγαίνει από το ημερολόγιο υπηρεσιών (ποιος, ποια μέρα, ποια θέση) (Κ-03)"
+            data-tip-side="left"
+          >
+            Ενημερώνεται αυτόματα
           </Badge>
         </>
       }
     >
-      {colsTools(c)}
+      {view !== 'per' && colsTools(c)}
       <div className="toolbar">
         <Segmented
           value={view}
           onChange={setView}
           items={[
             { value: 'list', label: 'Λίστα' },
+            { value: 'per', label: 'Σύνολα περιόδου' },
             { value: 'grid', label: 'Μηνιαίο πλέγμα (Excel)' },
           ]}
         />
         {view === 'grid' && gridTools(c)}
       </div>
-      {view === 'grid' ? (
+      {view === 'per' ? (
+        <SoldierTotals />
+      ) : view === 'grid' ? (
         <ExcelSheet
           model={grid!}
           fileName={fileNameOf(state.settings, 'check', { text: norm(mon) })}
@@ -287,7 +301,7 @@ export function DutyCheck({ onOpen, m, onHand }: DutyCheckProps) {
       ) : (
         checkList(c, onOpen)
       )}
-      <p className="note" style={{ margin: '8px 0 0' }}>
+      <p className="note" hidden={view === 'per'} style={{ margin: '8px 0 0' }}>
         {view === 'list' && !allM ? monLbl(ym) + ': μετρούν μόνο οι υπηρεσίες του μήνα, χωρίς τις προηγούμενες. ' : ''}
         {seriesNote(state.settings, ym) + ' '}
         Κάθε υπηρεσία κρατιέται με την ημερομηνία της (★ = ΣΚ ή αργία).{' '}

@@ -49,6 +49,8 @@ export interface Rules {
   // armed duty (Michael, 24/10): the weapon comes out this many minutes before the number (default 15, armed.ts)
   armBefore?: number;
   armAfter?: number; // ... and goes back this many minutes after (default 15)
+  // false = armed duties no longer put the weapon out and in by themselves (Michael 19/12); missing = on, as always
+  armAuto?: false;
   // out/return times and training per weekday (getDay), only what differs from the default (shared/returns.ts)
   week?: Record<number, DayPlan>;
 }
@@ -63,6 +65,8 @@ export interface DayPlan {
   backOut?: string;
   backDn?: string;
   train?: boolean;
+  /** PR 2.21: the rooms that go out on this day, instead of the rule of the weekday («Άλλοι θάλαμοι αυτό το ΣΚ…»). */
+  rooms?: number[];
 }
 /**
  * Correction of one person's return (Michael, 24/10), when something changed by word of mouth: day = the day of his

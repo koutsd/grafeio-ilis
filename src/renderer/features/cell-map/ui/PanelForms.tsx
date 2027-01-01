@@ -11,61 +11,36 @@ import { useMemo } from 'react';
 import type { ISODate } from '../../../../core/lib/dates';
 import { dmy } from '../../../../core/lib/dates';
 import { upper } from '../../../../core/lib/text';
-import { SEEN_WORDS } from '../../../../core/excel-in/cellMapSeen';
-import { MAP_WORDS, SEAT_PARTS, mapText, type MapSlot, type SeatPart } from '../../../../core/excel-in/cellMap';
+import { SEAT_PARTS, mapText, type MapSlot, type SeatPart } from '../../../../core/excel-in/cellMap';
 import { PART_LABEL, svcCaption, type SvcOpt } from '../../../../core/excel-in/cellMapEdit';
+import { SEAT_WORDS, hasSeatWord, seatText } from '../../../../core/excel-in/cellMapSeatWords';
+import { TEXT_WORDS } from '../../../../core/forms/textWords';
+import type { Phase } from '../../../../core/model/duty';
 import { oldKey, permsOf } from '../../../../core/excel-in/cellMapOldIndex';
-import { useStore } from '../../../shared/model';
-import { Alert, Button, Select, type ValueEvent } from '../../../shared/ui';
+import { useStore, useWordSample } from '../../../shared/model';
+import { Alert, Button, Select, ValueText, type ValueEvent } from '../../../shared/ui';
+import { comboSlot } from '../model/combo';
+import { useHours, hoursFields } from '../model/useHours';
 import type { Panel } from '../model/usePanel';
-
-const WORD_LABEL: Record<string, string> = {
-  '{date}': 'Ημερομηνία 16/11/2026',
-  '{dateLong}': 'Ημερομηνία 16 ΝΟΕΜΒΡΙΟΥ 2026',
-  '{weekday}': 'Ημέρα (ΔΕΥΤΕΡΑ)',
-  '{out}': 'Ώρα εξόδου 17:00',
-  '{back}': 'Ώρα επιστροφής 22:00',
-  '{backDn}': 'Επιστροφή ΔΝ 06:00',
-  ...Object.fromEntries(SEEN_WORDS.map((w) => [w.word, w.label])),
-};
+import { HoursField } from './HoursField';
+import { PartField } from './PartField';
 
 /** Puts `add` into the map and takes the cells `drop` out. */
 export type Apply = (add: MapSlot[], drop?: string[]) => void;
 
 const cellsText = (n: number) => (n === 1 ? 'στο κελί' : 'στα ' + n + ' κελιά');
 
-/** The picker «what the cell writes of the person». */
-function PartField({ id, panel }: { id: string; panel: Panel }) {
-  return (
-    <div className="field">
-      <label className="field__label" htmlFor={id}>
-        Τι γράφει από το άτομο
-      </label>
-      <Select
-        id={id}
-        className="ui-input"
-        value={panel.part}
-        onChange={(e: ValueEvent) => panel.setPart(e.target.value as SeatPart)}
-      >
-        {SEAT_PARTS.map((part) => (
-          <option key={part} value={part}>
-            {PART_LABEL[part]}
-          </option>
-        ))}
-      </Select>
-    </div>
-  );
-}
+const SEAT_OPTIONS = SEAT_PARTS.map((part) => ({ value: part, label: PART_LABEL[part] }));
 
 /** A person of a service seat: the service, the part of the person and the seat of every selected cell. */
-export function SeatForm({ panel, svcs, apply }: { panel: Panel; svcs: SvcOpt[]; apply: Apply }) {
+export function SeatForm({ panel, svcs, apply, date }: { panel: Panel; svcs: SvcOpt[]; apply: Apply; date: ISODate }) {
   if (!svcs.length)
     return (
       <Alert tone="warn">
-        <span>Το έντυπο δεν έχει ενεργές υπηρεσίες. Φτιάξε τες στις Ρυθμίσεις › Υπηρεσίες.</span>
+        <span>Το έντυπο δεν έχει ενεργές υπηρεσίες. Φτιάξε τες στις Υπηρεσίες › Ρύθμιση.</span>
       </Alert>
     );
-  const { seatsPicked, dup, part } = panel;
+  const { seatsPicked, dup, part, combo } = panel;
   return (
     <div className="cmap__form">
       <div className="field">
@@ -85,7 +60,16 @@ export function SeatForm({ panel, svcs, apply }: { panel: Panel; svcs: SvcOpt[];
           ))}
         </Select>
       </div>
-      <PartField id="cm-part" panel={panel} />
+      <PartField
+        id="cm-part"
+        options={SEAT_OPTIONS}
+        part={part}
+        onPart={(p) => panel.setPart(p as SeatPart)}
+        combo={combo}
+        onCombo={panel.setCombo}
+        date={date}
+        seat={panel.seatOf(panel.refs[0], 0)}
+      />
       <div className="cmap__seats">
         {panel.refs.map((ref, i) => (
           <div key={ref} className="cmap__seat">
@@ -111,7 +95,7 @@ export function SeatForm({ panel, svcs, apply }: { panel: Panel; svcs: SvcOpt[];
         <Button
           disabled={!seatsPicked.length || dup}
           why={dup ? 'Η ίδια θέση είναι σε δύο κελιά' : !seatsPicked.length ? 'Διάλεξε θέση' : undefined}
-          onClick={() => apply(seatsPicked.map((x): MapSlot => ({ ref: x.ref, t: 'seat', k: x.k, part })))}
+          onClick={() => apply(seatsPicked.map((x): MapSlot => comboSlot({ ref: x.ref, t: 'seat', k: x.k, part }, combo)))}
         >
           Βάλε {cellsText(seatsPicked.length)}
         </Button>
@@ -128,18 +112,20 @@ export function CadreForm({
   panel,
   cadre,
   apply,
+  date,
 }: {
   panel: Panel;
   cadre: { value: string; label: string }[];
   apply: Apply;
+  date: ISODate;
 }) {
   if (!cadre.length)
     return (
       <Alert tone="warn">
-        <span>Δεν υπάρχουν υπηρεσίες στελεχών. Φτιάξε τες στις Ρυθμίσεις › Υπηρεσίες στελεχών.</span>
+        <span>Δεν υπάρχουν υπηρεσίες στελεχών. Φτιάξε τες στα Στελέχη › Υπηρεσίες στελεχών.</span>
       </Alert>
     );
-  const { refs, part, cdSvc } = panel;
+  const { refs, part, cdSvc, combo } = panel;
   return (
     <div className="cmap__form">
       <div className="field">
@@ -159,13 +145,22 @@ export function CadreForm({
           ))}
         </Select>
       </div>
-      <PartField id="cm-cd-part" panel={panel} />
+      <PartField
+        id="cm-cd-part"
+        options={SEAT_OPTIONS}
+        part={part}
+        onPart={(p) => panel.setPart(p as SeatPart)}
+        combo={combo}
+        onCombo={panel.setCombo}
+        date={date}
+        cadre
+      />
       <p className="tm__help">Αν κανείς δεν έχει την υπηρεσία εκείνη τη μέρα, το κελί μένει άδειο.</p>
       <div className="cmap__put">
         <Button
           disabled={!cdSvc}
           why="Διάλεξε υπηρεσία"
-          onClick={() => apply(refs.map((ref): MapSlot => ({ ref, t: 'seat', k: cdSvc, part })))}
+          onClick={() => apply(refs.map((ref): MapSlot => comboSlot({ ref, t: 'seat', k: cdSvc, part }, combo)))}
         >
           Βάλε {cellsText(refs.length)}
         </Button>
@@ -174,10 +169,30 @@ export function CadreForm({
   );
 }
 
+/** What a «Κείμενο» cell of a services map needs for the seat words (PC.2): the form, its seats, the cells of the draft. */
+export interface TextSeat {
+  phase: Phase;
+  seats: { k: string; label: string }[];
+  slots: MapSlot[];
+  /** The text the file has in the first cell. */
+  oldText: string;
+}
+
 /** A text with the day in it; the buttons add a word that the app changes to the date or the weekday. */
-export function TextForm({ panel, date, apply }: { panel: Panel; date: ISODate; apply: Apply }) {
+export function TextForm({ panel, date, apply, seat }: { panel: Panel; date: ISODate; apply: Apply; seat?: TextSeat }) {
   const { state } = useStore();
-  const { text, refs } = panel;
+  const { text, refs, first } = panel;
+  const old = seat?.oldText || '';
+  const h = useHours(first, seat?.slots || [], refs[0], old);
+  const words = seat ? [...TEXT_WORDS, ...SEAT_WORDS] : TEXT_WORDS;
+  const extra = seat ? hoursFields(text, h.hours) : {};
+  const fields = (): MapSlot[] => refs.map((ref): MapSlot => ({ ref, t: 'text', text: text.trim(), ...extra }));
+  const phaseOf = seat?.phase || state.settings.phase;
+  // the chip of a seat word shows its value for the seat chosen below
+  const chipSample = (w: string) =>
+    hasSeatWord(w) && h.hours.k ? seatText({ text: w, k: h.hours.k, hf: h.hours.hf, hs: h.hours.hs, ...(h.hours.hn ? { hn: true as const } : {}) }, state.settings, phaseOf) : sample(w);
+  const made = seatText({ text, ...extra }, state.settings, phaseOf);
+  const sample = useWordSample(date);
   // PR 2.15: the text is the name of the permanent person of a post: «Μόνιμη θέση…» makes the cell follow the post
   const perms = useMemo(() => permsOf(state), [state.settings.fixed, state.people, state.gone]);
   const perm = perms.get(oldKey(text));
@@ -187,28 +202,34 @@ export function TextForm({ panel, date, apply }: { panel: Panel; date: ISODate; 
         <label className="field__label" htmlFor="cm-txt">
           Κείμενο{refs.length > 1 ? ' (το ίδιο σε κάθε κελί)' : ''}
         </label>
-        <input id="cm-txt" className="ui-input" value={text} onChange={(e) => panel.setText(e.target.value)} />
+        <ValueText
+          id="cm-txt"
+          label="Κείμενο"
+          value={text}
+          onChange={panel.setText}
+          sample={chipSample}
+          words={words}
+          placeholder="π.χ. ΕΞΟΔΟΣ {out}"
+        />
       </div>
-      <div className="cmap__acts">
-        {MAP_WORDS.map((word) => (
-          <Button
-            key={word}
-            size="sm"
-            variant="outline"
-            onClick={() => panel.setText((text.replace(/\s+$/, '') + ' ' + word).trim())}
-          >
-            + {WORD_LABEL[word]}
-          </Button>
-        ))}
-      </div>
+      {seat && hasSeatWord(text) && (
+        <HoursField
+          hours={h.hours}
+          set={h.set}
+          phase={seat.phase}
+          seats={seat.seats}
+          oldText={old}
+          showHours={text.includes('{hours}')}
+        />
+      )}
       <p className="tm__help">
-        Για τις {dmy(date)} θα γράψει: <b>{upper(mapText(text, date, state)) || '(κενό)'}</b>
+        Για τις {dmy(date)} θα γράψει: <b>{upper(mapText(made, date, state)) || '(κενό)'}</b>
       </p>
       <div className="cmap__acts cmap__put">
         <Button
           disabled={!text.trim()}
           why="Γράψε το κείμενο"
-          onClick={() => apply(refs.map((ref): MapSlot => ({ ref, t: 'text', text: text.trim() })))}
+          onClick={() => apply(fields())}
         >
           Βάλε
         </Button>

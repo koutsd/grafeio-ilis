@@ -65,6 +65,8 @@ describe('cadre page view', () => {
       'Δυναμικό στελεχών: 3 · κωλυόμενοι 1 · απόντες 2 (αύριο 13/10)' + tail,
     );
     expect(cadreSub(0, {}, '')).toBe('Δυναμικό στελεχών: 0' + tail);
+    // a read-only total: no row moves there
+    expect(cadreSub(3, counts, '', true)).toBe('Δυναμικό στελεχών: 3 · κωλυόμενοι 1 · απόντες 2 σήμερα');
   });
 
   it('labels a day other than today and leaves today empty', () => {
@@ -79,10 +81,10 @@ describe('cadre page view', () => {
 
   it('words the export toast with the file name, the inactive note and the day', () => {
     expect(exportToastText('C:\\x\\Στελέχη.xlsx', true, D, D)).toBe(
-      'Βγήκε Στελέχη.xlsx: στελέχη, καταστάσεις, εκτός δύναμης, για σήμερα.',
+      'Βγήκε Στελέχη.xlsx στο C: › x: στελέχη, καταστάσεις, εκτός δύναμης, για σήμερα.',
     );
     expect(exportToastText('/tmp/a.xlsx', false, '2026-10-13', D)).toBe(
-      'Βγήκε a.xlsx: στελέχη, καταστάσεις, για ' + dayName('2026-10-13', D).toLowerCase() + ' 13/10.',
+      'Βγήκε a.xlsx στο tmp: στελέχη, καταστάσεις, για ' + dayName('2026-10-13', D).toLowerCase() + ' 13/10.',
     );
   });
 

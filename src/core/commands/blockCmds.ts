@@ -1,6 +1,7 @@
-// The shapes of the commands `addBlock`, `editBlock` (a service of a form) and `setFixed` / `fixedDays`, parts of the `Command` union in types.ts.
+// The shapes of the commands `addBlock`, `editBlock`, `addServices` (the services of a form) and `setFixed` / `fixedDays`, parts of the `Command` union in types.ts.
 //
-// Purpose: `BlockCmd` = `AddBlockCmd`, `EditBlockCmd` (the two widest command shapes) and `FixedCmd`, kept apart so types.ts stays under 400 lines.
+// Purpose: `AddBlockCmd`, `EditBlockCmd`, `AddServicesCmd` (PB.3a, the wizard «Οδηγός υπηρεσιών») and `FixedCmd`, kept apart so types.ts
+//   stays under 400 lines; `BlockCmd` is the union types.ts uses.
 // Does NOT: contain any logic or runtime code; it is types only. The handlers are in blocks.ts and handlers/.
 // Owner layer: core/commands (pure: no fs, no Electron, no React).
 // Why: moved verbatim out of types.ts (the file-size ratchet, rule 6) when main #526/#527 added fields; the union and
@@ -29,10 +30,23 @@ export type AddBlockCmd = {
   cadreAs?: string;
   // «Αυστηρά άοπλη» (main #527): kept only for an unarmed duty of soldiers
   only?: 'unarmed';
+  /** PD.1: the ARMED seats are «Χαλαρά» (`BlockDef.armLoose`); kept only for an armed duty of soldiers. */
+  armLoose?: true;
+  /** PD.1: the UNARMED seats of an armed duty are «Αυστηρά» (`BlockDef.unarmedStrict`); kept only with unarmed seats. */
+  unarmedStrict?: true;
+  /** PD.2a: «Μοιράζεται με την ΕΣΣΟ» (`BlockDef.essoShare`); kept only for a service of soldiers. */
+  essoShare?: true;
+  /** PD.1: the unarmed seats of an armed new service, as indexes in the order of its seats (0 = first); kept only when armed. */
+  unarmedAt?: number[];
   /** First day the service is in force (P-177); missing = always, as before. Old undo entries do not have it. */
   from?: ISODate;
   /** The codes of the posts, in order (P-016, the code the clerk saw in the dialog); missing = the next free ones (Υ1…). */
   codes?: string[];
+  /**
+   * PC.4a: the index in the set's list of services where the new one goes (clamped to 0…length); missing = at the end, as
+   * before. One command, so one undo. Old undo entries do not have it.
+   */
+  at?: number;
 };
 
 // nums/per (Michael, 4/11): numbers and people per number; the old n = nums. armed/hidden/armWeapon change from here
@@ -67,15 +81,40 @@ export type EditBlockCmd = {
   stay?: { days: number; from: ISODate; at?: string } | null;
   // «Αυστηρά άοπλη» (main #527): null = off, missing = as it is
   only?: 'unarmed' | null;
+  // PD.1: «Χαλαρά» armed seats / «Αυστηρά» unarmed seats of an armed duty: true = on, null = off, missing = as it is
+  armLoose?: true | null;
+  unarmedStrict?: true | null;
+  // PD.2a: «Μοιράζεται με την ΕΣΣΟ»: true = on, null = off, missing = as it is
+  essoShare?: true | null;
 };
+
+/** One service of the wizard: the fields of `addBlock` without `t` and `phase` (the command gives the set). */
+export type ServiceIn = Omit<AddBlockCmd, 't' | 'phase'>;
+
+/**
+ * Where the services of `addServices` go: `current` = an existing set (`phase`); `new` = a new set of services named
+ * `name`, a copy of `from` (the services, the seats and the services maps, exactly as `addPhase` makes it) or, with
+ * `empty`, a set with no services of its own (only the permanent Λ/Υ-Δ/Υ of `from` stays, and no map is copied).
+ */
+export type ServicesSet = { kind: 'current'; phase: Phase } | { kind: 'new'; name: string; from: Phase; empty: boolean };
+
+/**
+ * Command `addServices` (PB.3a, «Οδηγός υπηρεσιών»): the whole wizard as ONE change = one undo. It runs `addPhase` (when
+ * the set is new) and then `addBlock` for each service, in order, on the same state. Putting the set in force is NOT here
+ * (`setPhase` changes every day; the user picks it in the Θέσεις). @see test/pb3-svc-wizard.test.ts
+ */
+export type AddServicesCmd = { t: 'addServices'; set: ServicesSet; services: ServiceIn[] };
+
+
 
 /**
  * `setFixed`: the permanent people of ONE service (seat key → person id; a missing seat = none) and their seats from today, one undo.
  * `fixedDays`: every day by the app, the new days of the permanent people. @see test/fixed-auto.test.ts
  */
 export type FixedCmd =
-  | { t: 'setFixed'; block: string; fixed: Partial<Record<string, number>> }
+  // noWk (PR 2.19): the seats of this service whose person does not come on a weekend or a holiday; missing = as it is
+  | { t: 'setFixed'; block: string; fixed: Partial<Record<string, number>>; noWk?: Partial<Record<string, true>> }
   | { t: 'fixedDays' };
 
 /** The commands of this file, as one part of the `Command` union. */
-export type BlockCmd = AddBlockCmd | EditBlockCmd | FixedCmd;
+export type BlockCmd = AddBlockCmd | EditBlockCmd | AddServicesCmd | FixedCmd;

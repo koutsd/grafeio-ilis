@@ -7,12 +7,17 @@
 // Covering test: test/status-fix.test.ts, test/ux-names.test.ts.
 import type { StatusPlan } from '../../../../core/duty/planChange';
 import { planStatusChanges } from '../../../../shared/rules';
+import { planDeclare } from '../../../../core/duty/planPun';
 import { isAbsence } from '../../../../core/statuses/overlap';
+import { dm } from '../../../../shared/dates';
 import { TYPES } from '../../../../shared/domain';
 import { timeNames } from '../../../../shared/hours';
+import { fnShown } from '../../../shared/lib/functions';
 import { rkShort } from '../../../entities/person';
 import { preProblem } from '../../../entities/status';
 import { closeOffered, type DeclareDerived } from './derive';
+import { warnsSomething } from './warns';
+import { droppedText } from './leaveGate';
 import type { DeclareState } from './state';
 import type { StatusPick } from './statusPicks';
 
@@ -36,8 +41,12 @@ function whenError(s: DeclareState, v: DeclareDerived): string | null {
   const tn = timeNames(cmd.type);
   if (!cmd.pids.length) return NO_PERSON;
   if (v.isKol && !cmd.note.trim()) {
-    return 'Γράψε τι υπηρεσία είναι, π.χ. «Υπηρεσία ΣΤΕΠ». Φαίνεται στη Δύναμη και στο Σήμερα.';
+    const ask = fnShown(s.store.state.settings, 'guard')
+      ? 'Γράψε τι υπηρεσία είναι, π.χ. «Υπηρεσία ΣΤΕΠ».'
+      : 'Γράψε τι είναι, π.χ. «ΣΤΕΠ».';
+    return ask + ' Φαίνεται στη Δύναμη και στο Σήμερα.';
   }
+  if (v.stop) return v.stop;
   if (v.tOut == null || v.tBack == null) {
     return 'Η ώρα ' + (v.tOut == null ? tn.fromG : tn.toG) + ' δεν διαβάζεται. Γράψε π.χ. 14:00 ή άφησέ την κενή.';
   }
@@ -51,6 +60,17 @@ function whenError(s: DeclareState, v: DeclareDerived): string | null {
   }
   return null;
 }
+
+/** «Τι θα αλλάξει»: a penalty that follows άρθρα 25–26 is planned with the real days of each man. */
+export const planOf = (base: DeclareState['base'], v: DeclareDerived, today: string): StatusPlan =>
+  v.full.punOrder ? planDeclare(base, v.full, today) : planStatusChanges(base, v.cmds, today);
+
+/** The days of a saved penalty that differ from the ones written, for the toast. */
+const realDays = (v: DeclareDerived): string => {
+  if (!v.full.punOrder || !v.depEnds.length) return '';
+  const texts = [...new Set(v.depEnds.map((x) => dm(x.from) + '–' + dm(x.to)))];
+  return ' · ' + texts.join(', ');
+};
 
 /** «Αποθήκευση»: runs the command, closes, and tells what was done (with «Αναίρεση» and maybe «Βρες αντικαταστάτη»). */
 const applyOf = (s: DeclareState, v: DeclareDerived, plan: StatusPlan | null, onClose: () => void) => async () => {
@@ -72,7 +92,7 @@ const applyOf = (s: DeclareState, v: DeclareDerived, plan: StatusPlan | null, on
   const names = medPicks.length > 1 ? medPicks.map((x) => x.short).join(' + ') : med ? med.name : t.label;
   const w = cmd.pids.length === 1 ? rkShort(pm.get(cmd.pids[0])!) : cmd.pids.length + ' άτομα';
   const acts = [undoMark()];
-  if (plan?.conflicts.length) {
+  if (plan?.conflicts.length && fnShown(store.state.settings, 'guard')) {
     acts.unshift({
       label: 'Βρες αντικαταστάτη',
       fn: () => nav.go('guard', { guardDate: plan.conflicts[0].date, gseat: plan.conflicts[0].k }),
@@ -84,7 +104,9 @@ const applyOf = (s: DeclareState, v: DeclareDerived, plan: StatusPlan | null, on
         ? (extend ? 'Παράταση ' : 'Διορθώθηκε ') + (cmd.type === 'PUN' ? 'η ποινή' : names) + ': '
         : cmd.type === 'PUN'
           ? 'Ποινή: '
-          : 'Δηλώθηκε ' + names + ': ') + w,
+          : 'Δηλώθηκε ' + names + ': ') +
+      w +
+      realDays(v),
     actions: acts,
   });
 };
@@ -104,10 +126,17 @@ export function declareActions(
       setErr(bad);
       return;
     }
+    // G1 part 3: the men who go over a limit with no permission are named and taken out; the others go on after a second press
+    if (v.gate?.blocked.length) {
+      setCmd((c) => ({ ...c, pids: v.gate!.allowed }));
+      setErr(droppedText(v.gate));
+      return;
+    }
     // overlap or «no out»: a warning and a confirmation, not a ban (Michael, 17/10)
-    const p = planStatusChanges(base, v.cmds, store.today);
+    const p = planOf(base, v, store.today);
     // an out on the days of an absence is asked on its own line (`outs`, P-237), not as an overlap
     const overlaps = TYPES[v.full.type].cat === 'out' ? p.overlaps : p.overlaps.filter((o) => TYPES[o.status.type].cat !== 'out');
+    const err = { overlaps, blocked: p.blocked, outs: p.outs };
     if (overlaps.length + p.blocked.length + p.outs.length && !ack) {
       // leave overlap (Michael 28/11): which one the grids show is asked under the warning, the new one by default
       const asks = isAbsence(v.full) ? overlaps.filter((o) => isAbsence(o.status)) : [];
@@ -116,8 +145,10 @@ export function declareActions(
       setCloseIt(closeOffered(asks, v.full.from));
       setDropOuts(true);
       setAck(true);
-      setErr({ overlaps, blocked: p.blocked, outs: p.outs });
-      return;
+      setErr(err);
+      // with «Εξοδούχοι» closed the exits are not asked about: the answer the dialog proposes is taken (declare, and
+      // the exits of those days leave), and it goes straight on
+      if (warnsSomething(err, fnShown(store.state.settings, 'outs'))) return;
     }
     setStep(4);
   };

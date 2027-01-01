@@ -5,7 +5,7 @@
 // Owner layer: renderer/pages/cadre. Why: ported from main (screens/cadreDuty.ts, #344, 17/11).
 // Covering test: test/cadre-duty-screens.test.ts.
 import { useMemo, useState } from 'react';
-import { dutyCfgOf, monthLimit, nameOf, personOf, runsOn, type Reason } from '../../../../shared/cadreDuty';
+import { dutyCfgOf, inGroup, monthLimit, nameOf, personOf, runsOn, type Reason } from '../../../../shared/cadreDuty';
 import { dm, dmy, type ISODate } from '../../../../shared/dates';
 import type { Cadre, CadreService } from '../../../../shared/domain';
 import { rankTxt } from '../../../../shared/ranks';
@@ -15,14 +15,15 @@ import { daysLabel, rangeReasons, reasonTip } from '../model/dutyReasons';
 
 const dayText = (days: ISODate[]) => daysLabel(days, { one: dmy, short: dm });
 
-/** The ⚠ mark next to an item; strong (red) when the limit and the extra are over. */
+/** The ⚠ mark next to an item; strong (red) when the limit and the extra are over. Its reasons are the title (P-119 b). */
 function Warn({ reasons }: { reasons: Reason[] }) {
   if (!reasons.length) return null;
   return (
     <b
       className={'mg-menu__warn' + (reasons.some((r) => r.strong) ? ' is-strong' : '')}
       role="img"
-      aria-label="Προειδοποίηση"
+      aria-label={'Προειδοποίηση: ' + reasons.map((r) => r.text).join(' · ')}
+      title={reasonTip(reasons)}
     >
       ⚠
     </b>
@@ -44,8 +45,8 @@ export function PersonMenu({ c, days, onPick, onRemove, onInfo }: PersonMenuProp
   const cfg = dutyCfgOf(state.settings);
   const p = personOf(state, c.id);
   const [all, setAll] = useState(false);
-  const mine = cfg.groups.find((g) => g.id === p.group);
-  const groups = !all && mine ? [mine] : cfg.groups;
+  const mine = cfg.groups.filter((g) => inGroup(p, g.id));
+  const groups = !all && mine.length ? mine : cfg.groups;
   const has = days.some((d) => state.cadreDuties?.some((x) => x.cid === c.id && x.date === d));
   const n = days.length;
   const list = useMemo(
@@ -72,8 +73,8 @@ export function PersonMenu({ c, days, onPick, onRemove, onInfo }: PersonMenuProp
   );
   // one line on purpose: test/ux-names.test.ts reads the source and wants a GoLink, never plain text
   const settingsLink = (
-    <GoLink view="templates" params={{ tab: 'cadreDuty' }}>
-      Ρυθμίσεις › Υπηρεσίες στελεχών
+    <GoLink view="cadre" params={{ cview: 'duty', cpart: 'limits' }}>
+      Στελέχη › Υπηρεσίες › Όρια
     </GoLink>
   );
   return (
@@ -117,6 +118,18 @@ export function PersonMenu({ c, days, onPick, onRemove, onInfo }: PersonMenuProp
             ))}
           </div>
         ))}
+        {list.flatMap(({ items }) => items).some((x) => x.reasons.length) && (
+          <div className="mg-menu__note" data-why-list="">
+            {list
+              .flatMap(({ items }) => items)
+              .filter((x) => x.reasons.length)
+              .map(({ v, reasons }) => (
+                <div key={v.id}>
+                  ⚠ {v.short}: {reasons.map((r) => r.text).join(' · ')}
+                </div>
+              ))}
+          </div>
+        )}
         {mine && (
           <button type="button" role="menuitem" className="mg-menu__it" onClick={() => setAll(!all)}>
             <span className="muted">{all ? 'Μόνο της ομάδας του' : 'Όλες οι υπηρεσίες…'}</span>
@@ -218,6 +231,11 @@ export function SvcMenu({ svc, days, onPick, onRemove }: SvcMenuProps) {
             <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {rankTxt(c)} {c.last}
             </span>
+            {reasons.length > 0 && (
+              <small className="muted mg-menu__why" data-why="">
+                {reasons.map((r) => r.text).join(' · ')}
+              </small>
+            )}
             <small className="muted">
               {lim.done}/{lim.effBase}
               {lim.extra ? '+' + lim.extra : ''}

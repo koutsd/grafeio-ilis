@@ -3,7 +3,7 @@
 // Οι ετικέτες που κόβει το Word σε κομμάτια (runs) ενώνονται πρώτα μέσα στην παράγραφο. Τιμή με πολλές γραμμές = πολλές παράγραφοι
 // με την ίδια μορφή (αν η ετικέτα είναι μόνη της στην παράγραφο), αλλιώς αλλαγές γραμμής.
 import JSZip from 'jszip';
-import { HD_TAGS } from '../core/forms/hd';
+import { FREE_TAG, HD_TAGS, hdWordsList } from '../core/forms/hd';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const unesc = (s: string) =>
@@ -55,6 +55,16 @@ export function fillParagraph(p: string, tags: Record<string, string>): string {
   const lines = sub(text).split('\n');
   return para(lines.map((l, i) => (i ? `<w:r>${rpr}<w:br/></w:r>` : '') + mk(l)).join(''));
 }
+/** The date of every part of a Word the app writes: a fixed one, so the same order always gives the same bytes. */
+const PART_DATE = new Date(Date.UTC(2020, 0, 1));
+/**
+ * Writes the zip with the same date on every part. JSZip puts the time of the call on each part it writes, so two runs a
+ * second apart gave different bytes (a flaky test, and `sameOnDisk` never saw an equal Word).
+ */
+export function zipOut(zip: JSZip): Promise<Buffer> {
+  for (const f of Object.values(zip.files)) f.date = PART_DATE;
+  return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+}
 export async function fillDocx(buf: Buffer, tags: Record<string, string>): Promise<Buffer> {
   const zip = await JSZip.loadAsync(buf);
   for (const name of Object.keys(zip.files)) {
@@ -65,8 +75,13 @@ export async function fillDocx(buf: Buffer, tags: Record<string, string>): Promi
       xml.replace(P_RE, (p) => fillParagraph(p, tags)),
     );
   }
-  return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+  return zipOut(zip);
 }
+/** What to tell the user when his Word has none of the words: what to add and the words (P-088 b). */
+export const noWordsText = (): string =>
+  'Το Word δεν έχει καμία λέξη που συμπληρώνει η εφαρμογή. Γράψε μέσα στο Word, εκεί που θες την τιμή, μια λέξη μέσα σε άγκιστρα, π.χ. {ΗΜΕΡΟΜΗΝΙΑ}. Οι λέξεις που γράφει η εφαρμογή: ' +
+  hdWordsList() +
+  '.';
 // ο έλεγχος ενός δικού σου προτύπου: ζιπ με word/document.xml και τουλάχιστον μία ετικέτα
 export async function checkTemplate(buf: Buffer): Promise<string | null> {
   try {
@@ -77,15 +92,15 @@ export async function checkTemplate(buf: Buffer): Promise<string | null> {
     const text = [...xml.replace(P_RE, (p) => p + '\n').matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|\n/g)]
       .map((m) => (m[1] === undefined ? '\n' : unesc(m[1])))
       .join('');
-    return /\{(ΗΜΕΡΟΜΗΝΙΑ|ΑΥΔΜ|ΔΝ|ΙΛΧΟΣ|ΑΞ\d|ΟΠ\d|ΤΜΗΜΑ[23]|ΥΠΟΓΡΑΦΗ|ΚΕΦΑΛΙΔΑ)\}/.test(text)
+    return /\{(ΗΜΕΡΟΜΗΝΙΑ|ΑΥΔΜ|ΔΝ|ΙΛΧΟΣ|ΑΞ\d|ΟΠ\d|ΤΜΗΜΑ[23]|ΥΠΟΓΡΑΦΗ|ΚΕΦΑΛΙΔΑ|ΕΛΕΥΘΕΡΗ_ΓΡΑΜΜΗ)\}/.test(text)
       ? null
-      : 'Το αρχείο δεν έχει καμία ετικέτα, π.χ. {ΗΜΕΡΟΜΗΝΙΑ} ή {ΟΠ3}.';
+      : noWordsText();
   } catch {
     return 'Δεν διαβάζεται ως αρχείο Word (.docx).';
   }
 }
 
-const KNOWN_WORDS = new Set([...HD_TAGS, 'ΚΕΦΑΛΙΔΑ']); // = HEAD_TAG, declared further down
+const KNOWN_WORDS = new Set([...HD_TAGS, 'ΚΕΦΑΛΙΔΑ', FREE_TAG]); // = HEAD_TAG, declared further down
 /**
  * Splits the `{…}` words of a template into those the app fills and those it leaves as they are.
  * @see test/hd-tpl-words.test.ts
@@ -118,8 +133,8 @@ const lab = (a: string, tag: string) =>
   tr(cell(W[0], par('')) + cell(W[1], par(a)) + cell(W[2], par(':', { jc: 'center' })) + cell(W[3], par(tag)));
 /** The tag of the place where a designed header goes (hdDocxHead.ts). */
 export const HEAD_TAG = 'ΚΕΦΑΛΙΔΑ';
-/** designed: the «ΜΟΝΑΔΑ: …» line becomes the tag {ΚΕΦΑΛΙΔΑ} (the designed header goes there); else unchanged. */
-export async function builtinTemplate(designed = false): Promise<Buffer> {
+/** designed: the «ΜΟΝΑΔΑ: …» line becomes the tag {ΚΕΦΑΛΙΔΑ} (the designed header goes there); else unchanged. `week`: the title of the officer of the week (`weekOfficer`; the tag stays {ΙΛΧΟΣ}). `free`: a row for the free line after the last numbered section (the plain template has none, so it stays as it was). */
+export async function builtinTemplate(designed = false, free = false, week = 'ΙΛΧΟΣ ΕΒΔΟΜΑΔΟΣ'): Promise<Buffer> {
   const gap = full(par(''));
   const sec = (k: string) =>
     ['ΕΓΓΡΑΦΕΣ', 'ΔΙΑΓΡΑΦΕΣ', 'ΑΔΕΙΕΣ', 'ΠΟΙΝΕΣ', 'ΛΟΙΠΑ']
@@ -137,13 +152,14 @@ export async function builtinTemplate(designed = false): Promise<Buffer> {
     U('ΟΡΓΑΝΑ ΥΠΗΡΕΣΙΑΣ', 'left') +
     lab('ΑΥΔΜ', '{ΑΥΔΜ}') +
     lab('Δ/Ν {ΙΛΗΣ}', '{ΔΝ}') +
-    lab('ΙΛΧΟΣ ΕΒΔΟΜΑΔΟΣ', '{ΙΛΧΟΣ}') +
+    lab(week, '{ΙΛΧΟΣ}') +
     gap +
     U('ΜΕΤΑΒΟΛΕΣ ΑΞΙΩΜΑΤΙΚΩΝ', 'left') +
     sec('ΑΞ') +
     gap +
     U('ΜΕΤΑΒΟΛΕΣ ΟΠΛΙΤΩΝ', 'left') +
     sec('ΟΠ') +
+    (free ? full(par('{' + FREE_TAG + '}')) : '') +
     gap +
     U('ΤΜΗΜΑ 2°') +
     U('4° ΓΡΑΦΕΙΟ') +
@@ -152,8 +168,8 @@ export async function builtinTemplate(designed = false): Promise<Buffer> {
     gap +
     U('ΤΜΗΜΑ 3°') +
     U('ΔΙΟΙΚΗΤΙΚΗ ΜΕΡΙΜΝΑ – ΤΡΟΦΟΔΟΣΙΑ') +
-    U('ΜΙΣΘΟΔΟΣΙΑ:', 'left') +
-    full(par('{ΤΜΗΜΑ3}')) +
+    U('ΜΙΣΘΟΔΟΣΙΑ:') +
+    full(par('{ΤΜΗΜΑ3}', { jc: 'center' })) +
     gap +
     tr(
       cell(W[0], par(''), { bottom: 'single' }) +
@@ -176,5 +192,5 @@ export async function builtinTemplate(designed = false): Promise<Buffer> {
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
   );
   zip.file('word/document.xml', doc);
-  return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+  return zipOut(zip);
 }

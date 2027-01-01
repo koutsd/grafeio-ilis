@@ -5,6 +5,7 @@
 // Covering test: test/ux-settings-start.test.ts.
 import { platoonsOf, roomCfg } from '../../../../shared/domain';
 import type { Settings } from '../../../../shared/domain';
+import { DEFAULT_SETTINGS } from '../../../../core/model/settings';
 
 /** One step of «Πρώτα βήματα»: `done` false = it is missing and `now` says what is missing. */
 export interface StartStep {
@@ -13,39 +14,68 @@ export interface StartStep {
   text: string;
   done: boolean;
   now: string;
+  /** `now` is an example nobody saved (the values of a new app): the row shows it grey with the word «Παράδειγμα». */
+  example?: boolean;
   /** The section it opens (`tab` route key). */
   tab: string;
 }
 
-/** The three first steps. «Μονάδα»: a name and a place; «Θάλαμοι»: always set (defaults); «Δυναμολόγιο»: a bound file. */
-export function startSteps(st: Pick<Settings, 'unitName' | 'place' | 'rooms' | 'sources'>): StartStep[] {
+/** True when the stored unit texts are not the example values a new app starts with. */
+const unitChanged = (st: Pick<Settings, 'unitName' | 'place' | 'unit'>): boolean =>
+  st.unitName !== DEFAULT_SETTINGS.unitName ||
+  st.place !== DEFAULT_SETTINGS.place ||
+  (st.unit || []).some((line, i) => line !== DEFAULT_SETTINGS.unit[i]);
+
+/**
+ * The three first steps (PR 2.28, P-003: a step shows ✓ only after the user saved it, never because of the example values of
+ * a new app). «Μονάδα»: the card was saved (`unitSaved`), or the texts differ from the example (an older unit that set it up
+ * before this mark); «Θάλαμοι»: `settings.rooms` exists (it is written only by the card); «Δυναμολόγιο»: a bound file.
+ * @param soldiers - soldiers in the strength: with some, the roster step is done with or without a linked Excel (M3)
+ * @param inUse - the app already holds soldiers: an office in use counts the unit and the rooms as set up, so an update never
+ *   shows its saved values as an example (the company walk of 15/12 found this on an office that kept the example name).
+ */
+export function startSteps(
+  st: Pick<Settings, 'unitName' | 'place' | 'unit' | 'unitSaved' | 'rooms' | 'sources'>,
+  inUse = false,
+  soldiers = 0,
+): StartStep[] {
   const unit = [st.unitName, st.place].map((x) => (x || '').trim()).filter(Boolean);
+  const unitDone = unit.length === 2 && (inUse || !!st.unitSaved || unitChanged(st));
   const rooms = roomCfg(st);
   const platoons = platoonsOf(st).length;
+  const roomsDone = inUse || !!st.rooms;
   const roster = st.sources?.people;
   return [
     {
       key: 'unit',
       title: 'Η μονάδα μου',
       text: 'Το όνομα και ο τόπος γράφονται στα χαρτιά.',
-      done: unit.length === 2,
+      done: unitDone,
       now: unit.length === 2 ? unit.join(' · ') : 'Λείπει το όνομα ή ο τόπος της μονάδας',
+      ...(unit.length === 2 && !unitDone ? { example: true } : {}),
       tab: 'unit',
     },
     {
       key: 'rooms',
       title: 'Θάλαμοι και ουλαμοί',
       text: 'Από αυτούς βγαίνουν οι εξοδούχοι και οι υπηρεσίες ανά θάλαμο.',
-      done: true,
-      now: `${rooms.n} θάλαμοι · ${platoons} ${platoons === 1 ? 'ουλαμός' : 'ουλαμοί'}`,
+      done: roomsDone,
+      now:
+        (rooms.n === 0 ? 'Χωρίς θαλάμους' : `${rooms.n} θάλαμοι`) +
+        ` · ${platoons} ${platoons === 1 ? 'ουλαμός' : 'ουλαμοί'}`,
+      ...(roomsDone ? {} : { example: true }),
       tab: 'rooms',
     },
     {
       key: 'import',
       title: 'Το Δυναμολόγιο από Excel',
       text: 'Φέρνεις τους στρατιώτες από το Excel που έχεις ήδη.',
-      done: !!roster,
-      now: roster ? 'Έχει δεθεί αρχείο Excel' : 'Δεν έχεις φέρει ακόμα Δυναμολόγιο από Excel',
+      done: !!roster || soldiers > 0,
+      now: roster
+        ? 'Έχει δεθεί αρχείο Excel'
+        : soldiers > 0
+          ? soldiers + (soldiers === 1 ? ' στρατιώτης' : ' στρατιώτες') + ' στη δύναμη. Μπορείς να συνδέσεις και Excel…'
+          : 'Δεν έχεις φέρει ακόμα Δυναμολόγιο από Excel',
       tab: 'import',
     },
   ];
@@ -56,7 +86,8 @@ export interface OftenRow {
   key: string;
   title: string;
   text: string;
-  go: { tab: string; dsub?: string };
+  /** A section of this screen, or (PA.6b) a place inside another screen: the duty setup lives in Υπηρεσίες now. */
+  go: { tab: string } | { view: string; params: Record<string, string> };
 }
 
 /** The settings people change most, and «ΕΣΣΟ» (a new series starts there). */
@@ -65,13 +96,13 @@ export const OFTEN: OftenRow[] = [
     key: 'hol',
     title: 'Αργίες',
     text: 'Ποιες μέρες μετρούν ως αργία για τη μονάδα.',
-    go: { tab: 'duty', dsub: 'hol' },
+    go: { view: 'guard', params: { gopen: 'hol' } },
   },
   {
     key: 'blocks',
     title: 'Οι υπηρεσίες της μονάδας',
     text: 'Ποιες υπηρεσίες υπάρχουν και πόσες θέσεις έχουν.',
-    go: { tab: 'duty', dsub: 'blocks' },
+    go: { view: 'guard', params: { gopen: 'blocks' } },
   },
   { key: 'look', title: 'Εμφάνιση', text: 'Χρώματα, μέγεθος οθόνης και μενού.', go: { tab: 'look' } },
   {

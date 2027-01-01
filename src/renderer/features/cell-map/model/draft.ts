@@ -15,7 +15,7 @@ import type { AppState } from '../../../../core/model/state';
 import type { ISODate } from '../../../../core/lib/dates';
 import { upper } from '../../../../core/lib/text';
 import { stateOn } from '../../../../core/duty/posts';
-import { listLabel } from '../../../../core/excel-in/cellMapLists';
+import { listKey, listLabel } from '../../../../core/excel-in/cellMapLists';
 import { listRank, mapText, mapValues, type MapSlot, type RowOp } from '../../../../core/excel-in/cellMap';
 import {
   deadSeats,
@@ -28,6 +28,8 @@ import {
 } from '../../../../core/excel-in/cellMapEdit';
 import { DN_ASK, dnToExit, dnTwice } from '../../../../core/excel-in/cellMapDn';
 import { oldSay } from '../../../../core/excel-in/cellMapOld';
+import { comboProps } from '../../../../core/excel-in/cellMapCombo';
+import { hoursProps } from '../../../../core/excel-in/cellMapHoursProps';
 import { cadreServices } from '../../../../core/excel-in/cellMapSources';
 import type { OldCell } from '../../../../core/excel-in/cellMapOld';
 import { PART_SHORT } from './lists';
@@ -97,9 +99,13 @@ const withCells = (d: Draft, slots: MapSlot[], props: MapSlot[]): Draft => ({
 });
 
 /** Puts `add` into the map and takes the cells `drop` out; a proposal on any of these cells is answered. */
-export function applySlots(d: Draft, add: MapSlot[], drop: string[] = []): Draft {
+export function applySlots(d: Draft, add: MapSlot[], drop: string[] = [], texts?: Record<string, string>): Draft {
   const refs = [...add.map((slot) => slot.ref), ...drop];
-  return withCells(d, putSlots(dropSlots(d.slots, drop), add), dropSlots(d.props, refs));
+  const slots = putSlots(dropSlots(d.slots, drop), add);
+  // PC.2: a combination put on a cell gives its form to the proposals of the same column;
+  // PG.2: so does a text cell with the hours or number word of a seat (`texts` = the old texts of the sheet on the screen)
+  const props = hoursProps(slots, comboProps(dropSlots(d.props, refs), add), add, texts);
+  return withCells(d, slots, props);
 }
 
 /** Accepts the proposals of the cells `refs`: they enter the map. */
@@ -186,9 +192,14 @@ type RankOf = (slot: { state: string; i: number }) => number;
 export function shortLabel(slot: MapSlot, svcs: SvcOpt[], date: ISODate, state: AppState, rank?: RankOf): string {
   if (slot.t === 'text') return upper(mapText(slot.text, date, state));
   if (slot.t === 'count' || slot.t === 'back') return '';
-  const tail = slot.part === 'who' || slot.part === 'name' ? '' : ' (' + PART_SHORT[slot.part] + ')';
+  const tail =
+    slot.parts?.length
+      ? ' (συνδυασμός)'
+      : slot.part === 'who' || slot.part === 'name'
+        ? ''
+        : ' (' + PART_SHORT[slot.part] + ')';
   if (slot.t === 'list')
-    return listLabel(slot.state).replace(/ \(.*$/, '') + ' ' + ((rank ? rank(slot) : slot.i) + 1) + tail;
+    return listLabel(listKey(slot)).replace(/ \(.*$/, '') + ' ' + ((rank ? rank(slot) : slot.i) + 1) + tail;
   const seat = svcs.flatMap((svc) => svc.seats).find((x) => x.k === slot.k);
   const cadre = cadreServices(state.settings).find((x) => x.value === slot.k);
   return seat ? seat.label + tail : cadre ? cadre.label + tail : '(' + slot.k + ')';

@@ -16,6 +16,8 @@ import { CommandPalette } from './CommandPalette';
 import { MOBILE_MORE } from './routes';
 import type { ScreenId } from './screenId';
 import { useReadOnly } from '../shared/model';
+import { fnShown, sidesOf } from '../shared/lib/functions';
+import { CadreDeclare } from '../features/cadre-edit';
 import { useStore } from './store';
 import type { OverlayState } from './useOverlays';
 
@@ -45,6 +47,7 @@ function Cards({ overlays: o }: Pick<OverlaysProps, 'overlays'>) {
         <CadreSheet
           cid={o.cadreId}
           list={o.cadreOrder}
+          initialTab={o.cadreTab}
           onMove={(id: string) => guard(() => setCadreId(id))}
           onClose={() => guard(() => setCadreId(null))}
         />
@@ -71,20 +74,29 @@ function Cards({ overlays: o }: Pick<OverlaysProps, 'overlays'>) {
 function Layers({ overlays: o, renderNavItem }: Pick<OverlaysProps, 'overlays' | 'renderNavItem'>) {
   const { state } = useStore();
   const { layer, setLayer } = o;
-  // a read-only office: the two dialogs that save (Ctrl+N, Ctrl+Shift+N, Ctrl+K, any `nav.declare`) never open
+  // a read-only office: the two dialogs that save (Ctrl+N, Ctrl+Shift+N, Ctrl+K, any `nav.declare`) never open.
+  // L3.5c: in the view of ONE office the declaration opens (its command becomes an order); the note stays closed.
   const ro = useReadOnly();
+  const roOrder = useReadOnly('order');
+  // «Στρατιώτες» closed: every «Δήλωσε κατάσταση» is for the στελέχη («Ρυθμίσεις › Λειτουργίες»)
+  const cadreOnly = !!state && sidesOf(state.settings) === 'c';
+  // a closed function opens no window of its own: «Σημειώσεις», and the question about old duties («Υπηρεσίες»)
+  const open = (fn: string) => !state || fnShown(state.settings, fn);
   return (
     <>
-      {!ro && layer && layer.kind === 'declare' && (
+      {!roOrder && layer && layer.kind === 'declare' && !cadreOnly && (
         <DeclareStatusDialog initial={layer.data || {}} onClose={() => setLayer(null)} />
       )}
-      {!ro && layer && layer.kind === 'note' && <NoteDialog start={layer.data} onClose={() => setLayer(null)} />}
+      {!ro && layer && layer.kind === 'declare' && cadreOnly && <CadreDeclare onClose={() => setLayer(null)} />}
+      {!ro && layer && layer.kind === 'note' && open('notes') && (
+        <NoteDialog start={layer.data} onClose={() => setLayer(null)} />
+      )}
       {layer && layer.kind === 'more' && (
         <Sheet title={<h2 style={{ fontSize: '18px' }}>Άλλα</h2>} onClose={() => setLayer(null)}>
           <div className="morelist">{MOBILE_MORE.map((v) => renderNavItem(v))}</div>
         </Sheet>
       )}
-      {!ro && !o.baseLater && !layer && state && needsBaselineReview(state) && (
+      {!ro && !o.baseLater && !layer && state && open('guard') && needsBaselineReview(state) && (
         <BaselineReviewDialog onClose={() => o.setBaseLater(true)} />
       )}
     </>

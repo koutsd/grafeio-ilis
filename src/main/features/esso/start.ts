@@ -28,7 +28,7 @@ import { writeOuts } from '../exports';
 import { stamp } from '../../sources';
 import { afterRoster, createNew, notify } from '../sources';
 import { archiveNow, copyInto, newRoot, settleAuto } from './archive';
-import { allowCadreFiles, markNewMen, startAudit, stayOf } from './startParts';
+import { allowCadreFiles, bedsOf, importTyped, markNewMen, rosterNameOf, roomRows, startAudit, stayOf } from './startParts';
 import { essoBusy, okEssoDir, setEssoBusy } from './guard';
 
 /** The reason of a failed start: Greek first, the technical text after it (the result has one string only). */
@@ -50,7 +50,7 @@ function failedStart(archiveDir: string, err: unknown) {
 /** The unit kind and header of the wizard's first step, when they are well formed; else undefined. */
 function unitHead(o: EssoStart) {
   return o.unit &&
-    (o.unit.unitKind === 'ili' || o.unit.unitKind === 'lochos') &&
+    (o.unit.unitKind === 'ili' || o.unit.unitKind === 'lochos' || o.unit.unitKind === 'pyr') &&
     Array.isArray(o.unit.unit) &&
     o.unit.unit.length === 3 &&
     o.unit.unit.every((x) => typeof x === 'string') &&
@@ -108,7 +108,7 @@ export async function startEsso(o: EssoStart): Promise<EssoResult> {
     const u = unitHead(o);
     try {
       store.transact(() => {
-        store.commit(freshState(prev, e, today(), dir, u, stay));
+        store.commit(freshState(prev, e, today(), dir, u, stay, bedsOf(o, prev)));
       });
     } catch (err) {
       return failedStart(arch.dir, err);
@@ -139,7 +139,7 @@ export async function startEsso(o: EssoStart): Promise<EssoResult> {
       try {
         const copy = copyInto(dir, ros.file);
         srcMeta.allow([copy]);
-        const r = runCmd({ t: 'importPeople', rows: ros.rows, source: path.basename(copy), deactivateMissing: !stay.size });
+        const r = runCmd({ t: 'importPeople', rows: roomRows(ros.rows, o), source: path.basename(copy), deactivateMissing: !stay.size });
         if (!r.ok) warnings.push('Δεν μπήκαν οι στρατιώτες από το ' + path.basename(copy) + ': ' + r.error);
         else {
           afterRoster({
@@ -157,11 +157,10 @@ export async function startEsso(o: EssoStart): Promise<EssoResult> {
       if (bindingOf('people'))
         for (const k of NEW_KINDS.filter((x) => inRoster(x) && !bindingOf(x))) made(k, await createNew(k));
       else made('people', await createNew('people'));
-    } else
-      made(
-        'people',
-        await createNew('people', typeof o.rosterName === 'string' ? o.rosterName.slice(0, 120) : undefined),
-      );
+    } else {
+      warnings.push(...importTyped(o, e, stay.size));
+      made('people', await createNew('people', rosterNameOf(o)));
+    }
     made('duties', await createNew('duties'));
     notify();
     return { ok: true, archive: arch.dir, dir, files: [...new Set(files)], warnings };

@@ -15,14 +15,12 @@ import { statOf } from './dutyStats';
 import { dutyAhead } from './holdBack';
 import { isHol } from './holidays';
 import { dutyPool, isEpop, seatMap } from './indexes';
-import { dutyBlock } from './leaveHours';
 import { fixedIds, isFixed, postBy, postsOn } from './posts';
 import { isUnarmed, strictKeys, strictKeyTxt, strictOnly, strictTier } from './strictUnarmed';
-import { capBlock } from './whoDoes';
+import { armBlock } from './unarmed';
 import { secondDuty } from './twoPerDay';
 import type { DutyKind, Post } from '../model/duty';
 import type { AppState } from '../model/state';
-import { live } from '../people/kinds';
 
 /**
  * «Γιατί αυτός;»: the averages of holidays and duties of everybody for a day, once for all the posts of the day, not
@@ -50,9 +48,8 @@ export function whyAll(s: AppState, date: ISODate): Record<string, string> {
 // him in the order, who could go here, is in an armed post that nobody of the ones without a post today would take.
 function reservedFor(s: AppState, date: ISODate, post: Post, pid: number, fair: Map<number, Fair>): boolean {
   const g = s.guards[date] || {};
-  const lists = s.settings.lists;
   const all = postsOn(s.settings, date).filter((y) => y.armed && y.kind !== 'ly');
-  const no = (q: number, y: Post) => !!(dutyBlock(live(s), date, q, y, lists) || capBlock(s, date, q, y));
+  const no = (q: number, y: Post) => !!armBlock(s, date, q, y);
   if (!all.length || !all.every((y) => no(pid, y))) return false;
   const can = (q: number, y: Post) => !no(q, y) && !ruleBlock(s, date, q, undefined, y.k);
   const cmp = fairCompare(isHol(s.settings, date), fairKey(s, post), date);
@@ -78,6 +75,7 @@ const TYPE_NAME: Partial<Record<DutyKind, string>> = {
   sk: 'σκοπιά',
   mg: 'μαγειρεία',
   tae: 'ΤΑΕ',
+  ly: 'Λ/Υ – Δ/Υ', // never the code word on a screen (P-100 a, P-265 c)
   other: 'άλλη υπηρεσία',
 };
 

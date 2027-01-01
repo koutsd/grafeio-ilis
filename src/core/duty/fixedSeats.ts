@@ -11,6 +11,7 @@
 import { addDays, type ISODate } from '../lib/dates';
 import type { AppState } from '../model/state';
 import { fixedAway } from './autofill';
+import { fixedOnDay } from './fixedWeekend';
 import { dutyIndexOf } from './dutyIndex';
 import { personMap } from './indexes';
 import { postsOf, postsOn } from './posts';
@@ -63,7 +64,7 @@ export function putFixed(s: AppState, today: ISODate, again?: ReadonlySet<string
     let g = was;
     for (const x of postsOn(s.settings, d)) {
       const start = from.get(x.k);
-      if (!start || d < start) continue;
+      if (!start || d < start || !fixedOnDay(s, d, x.k)) continue; // «Και ΣΚ / αργίες» off
       const pid = fixed[x.k]!;
       if (g[x.k]) {
         if (g[x.k] !== pid) out.busy++;

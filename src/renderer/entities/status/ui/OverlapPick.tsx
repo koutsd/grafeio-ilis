@@ -7,6 +7,10 @@
 // Owner layer: renderer/entities/status. Why: Michael 28/11: the same question in «Δήλωση», «Διόρθωση…», the request
 //   approval and «Άδειες».
 // Covering test: test/proanaxorisi-overlap.test.ts.
+import type { ReactNode } from 'react';
+import { fnShown } from '../../../shared/lib/functions';
+import { joinWords } from '../../../shared/lib/joinWords';
+import { useStore } from '../../../shared/model/store';
 
 /** One choice of `OverlapPick`. */
 export interface OverlapOpt {
@@ -26,19 +30,34 @@ export interface OverlapPickProps {
   note?: boolean;
   /** Another question line in place of «Στις μέρες …, ποια άδεια φαίνεται…» (PR 2.5: «Έχει ήδη Νοσοκομείο από …»). */
   label?: string;
+  /** The radio group, when another question uses the same cards (the second penalty): its name, its label for a
+   *  screen reader and what stands next to the question. */
+  name?: string;
+  aria?: string;
+  extra?: ReactNode;
 }
 
 /** Both choices keep the soldier absent: only what the grids show changes. */
-export function OverlapPick({ range, opts, value, onChange, note = true, label }: OverlapPickProps) {
+export function OverlapPick(props: OverlapPickProps) {
+  const { range, opts, value, onChange, note = true, label, name = 'ovpick', aria = 'Επικάλυψη αδειών', extra } = props;
+  const { state } = useStore();
+  // «δεν μπαίνει σε υπηρεσία ή έξοδο»: only the open functions are named
+  const stays = joinWords(
+    [fnShown(state.settings, 'guard') && 'υπηρεσία', fnShown(state.settings, 'outs') && 'έξοδο'],
+    'ή',
+  );
   return (
-    <div className="field overlap-pick" role="radiogroup" aria-label="Επικάλυψη αδειών">
-      <span className="field__label">{label ?? 'Στις μέρες ' + range + ', ποια άδεια φαίνεται στα πλέγματα;'}</span>
+    <div className="field overlap-pick" role="radiogroup" aria-label={aria}>
+      <span className="field__label">
+        {label ?? 'Στις μέρες ' + range + ', ποια άδεια φαίνεται στα πλέγματα;'}
+        {extra && <> {extra}</>}
+      </span>
       {opts.map((o) => (
         <label key={o.key} className={'overlap-pick__opt' + (value === o.key ? ' overlap-pick__opt--on' : '')}>
           <input
             type="radio"
             className="ui-check"
-            name="ovpick"
+            name={name}
             checked={value === o.key}
             onChange={() => onChange(o.key)}
           />
@@ -50,8 +69,8 @@ export function OverlapPick({ range, opts, value, onChange, note = true, label }
       ))}
       {note && (
         <span className="field__help">
-          Και με τις δύο επιλογές δεν μπαίνει σε υπηρεσία ή έξοδο σε καμία από τις μέρες. Αλλάζεις την επιλογή αργότερα
-          από τις Άδειες.
+          {(stays ? 'Και με τις δύο επιλογές δεν μπαίνει σε ' + stays + ' σε καμία από τις μέρες. ' : '') +
+            'Αλλάζεις την επιλογή αργότερα από τις Άδειες.'}
         </span>
       )}
     </div>

@@ -29,7 +29,9 @@ export function lookOf(s: AppState) {
         max,
         Math.max(
           (min * L.sz) / 10,
-          ...vals.map((v) => (v == null || v === '' ? 0 : widthChars(upperOrd(String(v)), { name: L.font, sz: L.sz, b }))),
+          ...vals.map((v) =>
+            v == null || v === '' ? 0 : widthChars(upperOrd(String(v)), { name: L.font, sz: L.sz, b }),
+          ),
         ),
       ) * 10,
     ) / 10;
@@ -157,9 +159,11 @@ export const ROSTER_W: Record<string, number> = {
   ΘΕΣΗ: 20,
   'ΓΡΑΜΜΗ ΗΚΑΙ': 16,
   'ΓΡΑΜΜΗ ΗΚΑΛ': 16,
+  'ΓΡΑΜΜΗ ΗΚΑΠ': 16,
   ΚΑΤΑΣΤΑΣΗ: 22,
   'ΣΤΗΛΗ ΗΚΑΙ': 18,
   'ΣΤΗΛΗ ΗΚΑΛ': 18,
+  'ΣΤΗΛΗ ΗΚΑΠ': 18,
 };
 
 // Thin borders and the two greys of the cadre books (light: weekend, dark: holiday); shared by the plan and the duty book

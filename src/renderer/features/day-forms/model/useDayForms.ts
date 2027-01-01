@@ -5,26 +5,21 @@
 // the order they did in the single component.
 // Covering test: test/reports-flow.test.ts.
 import { useMemo, useState } from 'react';
-import type { ExportKind } from '../../../../shared/api';
-import { preflight, type Check } from '../../../../shared/preflight';
+import type { Check } from '../../../../shared/preflight';
 import { GO } from '../../../shared/lib/exportGo';
 import { useNav, useStore } from '../../../shared/model';
 import { exportAll } from './exportAll';
-import { dayItems, repCheck, type Done, type Item } from './items';
+import { dayItems, itemChecks, startTicks, type Done, type Item } from './items';
 
 /** Everything the dialog draws and calls. */
 export function useDayForms(onClose: () => void) {
   const { state, today, tomorrow, sync } = useStore();
   const nav = useNav();
   const items = dayItems(state, today, tomorrow);
-  const checks = useMemo(
-    () =>
-      items.map((it) => (it.rep ? repCheck(state, it.rep, it.date) : preflight(it.kind as ExportKind, state, it.date))),
-    [state, today, tomorrow],
-  ); // eslint-disable-line react-hooks/exhaustive-deps
+  const checks = useMemo(() => items.map((it) => itemChecks(state, it)), [state, today, tomorrow]); // eslint-disable-line react-hooks/exhaustive-deps
   const bad = checks.map((cs) => cs.some((c) => c.level === 'err'));
-  // με ✕ δεν βγαίνει (όπως και από το κουμπί του κάθε εντύπου), τα άλλα βγαίνουν κανονικά
-  const [on, setOn] = useState(() => items.map((_, i) => !bad[i]));
+  // με ✕ δεν βγαίνει (όπως και από το κουμπί του κάθε εντύπου)· ό,τι θέλει κάτι από εσένα ξεκινά χωρίς ✓ (P-092 a)
+  const [on, setOn] = useState(() => startTicks(checks));
   const [busy, setBusy] = useState<'' | 'xl' | 'print'>('');
   const [done, setDone] = useState<Record<number, Done | 'run'>>({});
   const [hids, setHids] = useState<Record<number, string | undefined>>({}); // «Επικεφαλίδα:» of each form, only for this time
@@ -39,5 +34,23 @@ export function useDayForms(onClose: () => void) {
   };
   const go = (print: boolean) => exportAll({ state, items, pick, sync, setBusy, setDone, hids }, print);
   const finished = Object.keys(done).length > 0 && !busy;
-  return { today, items, checks, bad, on, setOn, busy, done, pick, nWarn, show, go, finished, hids, setHids, infoOpen, setInfoOpen };
+  return {
+    today,
+    items,
+    checks,
+    bad,
+    on,
+    setOn,
+    busy,
+    done,
+    pick,
+    nWarn,
+    show,
+    go,
+    finished,
+    hids,
+    setHids,
+    infoOpen,
+    setInfoOpen,
+  };
 }

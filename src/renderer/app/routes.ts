@@ -55,11 +55,14 @@ const TABLE: Record<ScreenId, Omit<ScreenEntry, 'id'>> = {
   reports: { name: 'Έντυπα', icon: Icon.print, component: lazyScreen('reports') },
   hd: { name: 'Ημερήσια Διαταγή', icon: Icon.notes, component: HdTab },
   notes: { name: 'Σημειώσεις', icon: Icon.notes, component: NotesScreen },
+  analyses: { name: 'Αναλύσεις', icon: Icon.strength, component: lazyScreen('analyses') },
+  // its menu row is the last one of the group «Καταστάσεις» (NAV_GROUPS, PA.1)
+  ends: { name: 'Λήξεις', icon: Icon.history, component: lazyScreen('ends') },
   // in the menus only when the office has a parent or children (Shell.tsx)
   exchange: { name: 'Ανταλλαγή', icon: Icon.file, component: lazyScreen('exchange') },
   history: { name: 'Ιστορικό', icon: Icon.history, component: HistoryScreen },
   templates: { name: 'Ρυθμίσεις', icon: Icon.gear, component: lazyScreen('templates') },
-  guide: { name: 'Οδηγός', icon: Icon.help, component: lazyScreen('guide') },
+  guide: { name: 'Βοήθεια', icon: Icon.help, component: lazyScreen('guide') },
   // hidden: Ctrl+Shift+D or the search box
   diag: { name: 'Διάγνωση', icon: Icon.gear, component: lazyScreen('diag') },
 };
@@ -77,25 +80,69 @@ export const SCREENS = Object.fromEntries(SCREEN_IDS.map((id) => [id, { id, ...T
  */
 export const screenName = (view: ScreenId): string => (view === 'hkai' ? HK() : SCREENS[view].name);
 
-/** One block of the side menu: a small heading (empty for the unlabelled block) and its screens in visual order. */
+/**
+ * One sub row of a folding group (PA.1): a page of a screen, drawn as a menu row of its own.
+ * `param` is the route param that tells the page apart (`stTab` of `records`); a sub row is active when the route is its
+ * `screen` and the param has that value (`fallback` when the route has none).
+ */
+export interface NavSub {
+  /** Stable key: the badge number and the test find the row by it. */
+  key: string;
+  screen: ScreenId;
+  param?: { name: string; value: string; fallback?: string };
+  label: string;
+  icon: ReactNode;
+}
+
+/**
+ * One block of the side menu: a small heading (empty for the unlabelled block) and its screens in visual order.
+ * `subs` makes a folding group: the heading is a button, the rows are {@link NavSub}s and `items` is empty.
+ */
 export interface NavGroup {
   label: string;
   items: readonly ScreenId[];
+  subs?: readonly NavSub[];
+  /** A group of screens that folds like «Καταστάσεις»: its name in a sentence and its icon in the narrow menu. */
+  fold?: { name: string; icon: ReactNode };
 }
 
-// The Guide has «?» top right and F1; History, Legend and Back live in the «⋯» menu of the top bar.
+/**
+ * The rows of the group «Καταστάσεις»: one for each kind of status, then «Λήξεις». They all open the screen `records`
+ * (so Alt+6 and Ctrl+K are as before) except «Λήξεις».
+ * @decision Michael 15/12 (mockups B1–B7): the five tabs of «Καταστάσεις» became menu rows; the group folds on a short window.
+ */
+export const STATUS_SUBS: readonly NavSub[] = [
+  { key: 'med', screen: 'records', param: { name: 'stTab', value: 'med', fallback: 'med' }, label: 'Ιατρικά', icon: Icon.med },
+  { key: 'pun', screen: 'records', param: { name: 'stTab', value: 'pun' }, label: 'Ποινές', icon: Icon.shield },
+  { key: 'leave', screen: 'records', param: { name: 'stTab', value: 'leave' }, label: 'Άδειες', icon: Icon.star },
+  { key: 'req', screen: 'records', param: { name: 'stTab', value: 'req' }, label: 'Αιτήσεις', icon: Icon.file },
+  { key: 'kin', screen: 'records', param: { name: 'stTab', value: 'kin' }, label: 'Κινήσεις', icon: Icon.back },
+  { key: 'ends', screen: 'ends', label: 'Λήξεις', icon: Icon.history },
+];
+
+// «Βοήθεια» has «?» top right and F1; History, Legend and Back live in the «⋯» menu of the top bar.
 /**
  * Side menu, top block, in the order they are drawn. The visual order is NOT the Alt+digit order ({@link NAV_ALL}).
  * @decision Michael 9/11: groups ΗΜΕΡΑ · ΑΝΘΡΩΠΟΙ · ΧΑΡΤΙΑ ΚΑΙ ΥΛΙΚΟ, then Notes alone (direction B).
+ * @decision Michael 15/12 (card): «Αναλύσεις» has its own row after Έντυπα; in a short window the rows are 31 px (tokens.css).
+ * @decision Michael 15/12 (mockups B1–B7, PA.1): «Καταστάσεις» is its own group after ΑΝΘΡΩΠΟΙ, with a row for each kind.
+ * @decision Michael 22/12: «Χαρτιά και υλικό» folds like «Καταστάσεις».
  */
 export const NAV_GROUPS: readonly NavGroup[] = [
   { label: 'ΗΜΕΡΑ', items: ['home', 'guard', 'outs', 'strength', 'hkai'] },
-  { label: 'ΑΝΘΡΩΠΟΙ', items: ['people', 'cadre', 'records'] },
-  { label: 'ΧΑΡΤΙΑ ΚΑΙ ΥΛΙΚΟ', items: ['reports', 'hd', 'weapons', 'vehicles', 'exchange'] },
+  { label: 'ΑΝΘΡΩΠΟΙ', items: ['people', 'cadre'] },
+  { label: 'ΚΑΤΑΣΤΑΣΕΙΣ', items: [], subs: STATUS_SUBS },
+  {
+    label: 'ΧΑΡΤΙΑ ΚΑΙ ΥΛΙΚΟ',
+    items: ['reports', 'analyses', 'hd', 'weapons', 'vehicles', 'exchange'],
+    fold: { name: 'Χαρτιά και υλικό', icon: Icon.file },
+  },
   { label: '', items: ['notes'] },
 ];
 /** Every screen of the top block of the side menu, flat. */
-export const NAV_MAIN: readonly ScreenId[] = NAV_GROUPS.flatMap((g) => g.items);
+export const NAV_MAIN: readonly ScreenId[] = [
+  ...new Set(NAV_GROUPS.flatMap((g) => [...g.items, ...(g.subs ?? []).map((sub) => sub.screen)])),
+];
 /** Side menu, block pushed to the bottom. */
 export const NAV_MORE: readonly ScreenId[] = ['templates'];
 
@@ -124,6 +171,12 @@ export const NAV_ALL: readonly ScreenId[] = [
  * @decision U5: «Καταστάσεις» opens on its first tab (Ιατρικά) from the menu; ΗΚΑΙ has no tabs any more.
  */
 export const MENU_TAB: Partial<Record<ScreenId, string>> = { records: 'stTab', reports: FORM_PARAM };
+/**
+ * A page inside a screen (not a tab) that a press on the menu row leaves: the row «ΗΚΑΙ» opens the ΗΚΑΙ of the day, never
+ * its «Στήσιμο» page (route param `hkset`; PC.6c).
+ * @see test/pc6c-hkai-menu.test.ts
+ */
+export const MENU_PAGE: Partial<Record<ScreenId, string>> = { hkai: 'hkset' };
 
 /** Phone bottom bar. */
 export const MOBILE_MAIN: readonly ScreenId[] = ['home', 'people', 'guard', 'outs'];
@@ -136,6 +189,7 @@ export const MOBILE_MORE: readonly ScreenId[] = [
   'weapons',
   'vehicles',
   'reports',
+  'analyses',
   'hd',
   'exchange',
   'notes',

@@ -6,25 +6,31 @@
 // Owner layer: renderer/features/duty-blocks. Why: ported from main (#380, renderer/blockForm.ts); a file of its own, because
 //   BlockForm.tsx is near its size limit.
 // Covering test: test/screens-dialogs-forms.test.ts, test/cadre-service.test.ts.
-import { dutyCfgOf, personOf } from '../../../../shared/cadreDuty';
+import { dutyCfgOf, inGroup, personOf } from '../../../../shared/cadreDuty';
 import { Alert, GoLink, Segmented, Select, type ValueEvent } from '../../../shared/ui';
 import { useStore } from '../../../shared/model';
+import { dutyShows } from '../../../shared/lib/dutyShows';
+import { tipProps } from '../../../shared/lib/fieldTips';
 import type { BlockFormState } from '../model/useBlockForm';
 
 /**
  * The warning when the cadre schedule has no group yet. It stands above `WhoField` on purpose: test/ux-names.test.ts reads
  * the source and wants a link text before any `field__help` text, never «Ρυθμίσεις › …» as plain text after it.
  */
-function NoGroups() {
+function NoGroups({ link }: { link: boolean }) {
   return (
     <Alert tone="warn">
-      <span>
-        Δεν υπάρχουν ομάδες στελεχών. Φτιάξε μία στις{' '}
-        <GoLink view="templates" params={{ tab: 'cadreDuty' }}>
-          Ρυθμίσεις › Υπηρεσίες στελεχών
-        </GoLink>
-        .
-      </span>
+      {link ? (
+        <span>
+          Δεν υπάρχουν ομάδες στελεχών. Φτιάξε μία στις{' '}
+          <GoLink view="cadre" params={{ cview: 'duty', cpart: 'groups' }}>
+            Στελέχη › Υπηρεσίες › Ομάδες
+          </GoLink>
+          .
+        </span>
+      ) : (
+        <span>Δεν υπάρχουν ομάδες στελεχών.</span>
+      )}
     </Alert>
   );
 }
@@ -42,10 +48,12 @@ export function WhoField({ form, id }: { form: BlockFormState; id: string }) {
   const { state } = useStore();
   const cfg = dutyCfgOf(state.settings);
   const grp = cfg.groups.find((x) => x.id === f.cadreGroup);
-  const members = (g: string) => state.cadreList.filter((c) => c.active && personOf(state, c.id).group === g).length;
+  const members = (g: string) => state.cadreList.filter((c) => c.active && inGroup(personOf(state, c.id), g)).length;
   return (
     <div className="field" style={{ marginBottom: '12px' }}>
-      <span className="field__label">Ποιοι την κάνουν</span>
+      <span className="field__label" {...tipProps('block.who')}>
+        Ποιοι την κάνουν
+      </span>
       <Segmented
         label="Ποιοι την κάνουν"
         value={f.who}
@@ -64,7 +72,7 @@ export function WhoField({ form, id }: { form: BlockFormState; id: string }) {
       {f.who === 'cadre' && (
         <div className="field-row" style={{ alignItems: 'flex-end', marginTop: '8px' }}>
           <div className="field" style={{ flex: '1 1 220px' }}>
-            <label className="field__label" htmlFor={id + '-g'}>
+            <label className="field__label" htmlFor={id + '-g'} {...tipProps('block.cadreGroup')}>
               Ομάδα στελεχών
             </label>
             <Select
@@ -106,7 +114,7 @@ export function WhoField({ form, id }: { form: BlockFormState; id: string }) {
           σβήσεις από τη μία πλευρά, σβήνει και από την άλλη.
         </span>
       )}
-      {f.who === 'cadre' && cfg.groups.length === 0 && <NoGroups />}
+      {f.who === 'cadre' && cfg.groups.length === 0 && <NoGroups link={dutyShows(state.settings).cadre} />}
     </div>
   );
 }

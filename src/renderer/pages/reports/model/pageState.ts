@@ -4,6 +4,8 @@
 //   them together).
 // Owner layer: renderer/pages/reports. Why: moved from screens/reports.ts (`ReportPage`) with the same start values.
 // Covering test: test/rep-page.test.ts.
+import type { Settings } from '../../../../core/model/settings';
+import { pickForKind } from '../../../../shared/reports';
 import { useRef, useState } from 'react';
 import type { TplInspect } from '../../../../shared/api';
 import type { AppState } from '../../../../shared/domain';
@@ -12,6 +14,7 @@ import type { BuildOpts, RepTpl, Report } from '../../../../shared/reports';
 import { FOLLOW_DEFAULT } from '../../../../shared/docHead';
 import { sigsClean, sigsSaved } from '../../../../shared/sigs';
 import { blankReport, type Mode } from './draft';
+import { firstKind, fitStatus } from './repShown';
 import { LAST, STEP } from './flow';
 
 /** The two names the app writes under a form it makes. */
@@ -45,8 +48,18 @@ export interface PageProps {
  * would mean «Όπως σήμερα», not the ★.
  * @see test/reports-stale-own.test.ts
  */
-export const firstReport = (initial?: Report): Report =>
-  initial ? { ...initial } : { ...blankReport(), hdId: FOLLOW_DEFAULT };
+export function firstReport(initial?: Report, st: Pick<Settings, 'hide'> = {}): Report {
+  if (initial) return { ...initial };
+  const r: Report = { ...blankReport(), hdId: FOLLOW_DEFAULT };
+  const kind = firstKind(st); // the first open one («Στρατιώτες» unless that function is closed)
+  return kind === r.kind ? r : fitStatus(st, { ...r, kind, ...pickForKind(r.kind, r.pick, r.sort, kind) });
+}
+
+/** A file the user brought that has the name of a saved Excel: the new file and the old one. */
+export interface SameFile {
+  up: { tpl: RepTpl; insp: TplInspect };
+  old: RepTpl;
+}
 
 /** The state of the form page. A value and its setter have the names the old `ReportPage` used. */
 export function usePageState(state: AppState, { r: initial, start }: PageProps) {
@@ -58,7 +71,7 @@ export function usePageState(state: AppState, { r: initial, start }: PageProps) 
     setStepS(i);
     setTop((t) => (fresh ? i : Math.max(t, i)));
   };
-  const [r, setR] = useState<Report>(() => firstReport(initial));
+  const [r, setR] = useState<Report>(() => firstReport(initial, state.settings));
   const upd = (x: Partial<Report>) => setR((o) => ({ ...o, ...x }));
   const [mode, setMode] = useState<Mode | null>(null);
   const [tpl, setTpl] = useState<RepTpl | null>(null);
@@ -96,6 +109,10 @@ export function usePageState(state: AppState, { r: initial, start }: PageProps) 
   const startName = useRef('');
   const [headAsk, setHeadAsk] = useState(false); // «Επικεφαλίδα αυτή τη φορά…» is open
   const [big, setBig] = useState(false); // «Μεγάλωσε το χαρτί» is open
+  // a file just brought has the name of a saved Excel (P-188): the question «Αντικατάσταση» / «Ξεχωριστό αρχείο» is open
+  const [same, setSame] = useState<SameFile | null>(null);
+  // the saved Excel that the file brought replaces: it leaves the list when the form is saved (and no other form uses it)
+  const replaces = useRef<string | null>(null);
   // the paper pane on «Ποιοι μπαίνουν»: the paper, or the list of the people of the open table
   const [pvTab, setPvTab] = useState<'paper' | 'who'>('paper');
   const form = { r, setR, upd, mode, setMode, tpl, setTpl, build, setBuild, insp, setInsp, subInsp, setSubInsp };
@@ -103,7 +120,7 @@ export function usePageState(state: AppState, { r: initial, start }: PageProps) 
   const sigs = { signers, setSigners, lay, setLay, sigN, layN, runHead, setRunHead };
   const tabs = { ti, setTi, vi, setVi, folds, setFolds };
   const pv = { sample, setSampleS, page, setPage, pvG, setPvG, pvTab, setPvTab };
-  return { ...form, ...flow, ...sigs, ...tabs, ...pv, ready, setReady, base, setBase, leaving, setLeaving, startName, headAsk, setHeadAsk, big, setBig };
+  return { ...form, ...flow, ...sigs, ...tabs, ...pv, ready, setReady, base, setBase, leaving, setLeaving, startName, headAsk, setHeadAsk, big, setBig, same, setSame, replaces };
 }
 
 /** Everything `usePageState` gives. */

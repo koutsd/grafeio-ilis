@@ -6,7 +6,7 @@
 //   render. «Ποιος κάνει τι» (Michael, 18/10): one row per soldier, one column per duty, and the weekdays.
 // Covering test: test/guard-page-view.test.ts, test/screens-main.test.ts.
 import { dm, DOW, type ISODate } from '../../../../shared/dates';
-import { phaseList, phaseName, type BlockDef, type Person, type Settings } from '../../../../shared/domain';
+import { phaseList, phaseName, roomSearch, type BlockDef, type Person, type RoomsIn, type Settings } from '../../../../shared/domain';
 import { live as liveSts, statusLbl } from '../../../../shared/ranks';
 import { statusesOn, type CapCell, type CapCol } from '../../../../shared/rules';
 import { statIsUnarmed, statNoDuty } from '../../../../shared/stat';
@@ -61,6 +61,12 @@ export const shownCols = (cols: CapCol[], phase: string, all = false): CapCol[] 
   return mine.length ? mine : cols;
 };
 
+/** The column of Λ/Υ and Δ/Υ first, the others in their order (PR 2.18, P-169 a). */
+export const lyFirst = (cols: CapCol[]): CapCol[] => [
+  ...cols.filter((c) => c.kind === 'ly'),
+  ...cols.filter((c) => c.kind !== 'ly'),
+];
+
 /** How many columns {@link shownCols} hides for the form in force (0 = no switch is needed). */
 export const hiddenCount = (cols: CapCol[], phase: string): number => cols.length - shownCols(cols, phase).length;
 
@@ -91,6 +97,23 @@ export function cellView(c: CapCell, col: CapCol): { sym: string; cls: string; t
     sym: '✕',
     cls: 'is-off',
     tip: 'Δεν κάνει ' + what + (c.why !== SERGEANT ? ' (' + c.why + ')' : '') + '. Πάτα: κάνει',
+  };
+}
+
+/**
+ * P-169 b: «Καμία υπηρεσία» is on and the man also has the old trick (a ✕ in every duty column, or all 7 days off): the ✕
+ * are not needed now. A note only: nothing changes by itself.
+ * @param none - the switch «Καμία υπηρεσία» is on
+ * @param cells - his cell in every shown duty column
+ * @param offDays - the weekdays he does no duty on
+ */
+export function noneTrick(none: boolean, cells: CapCell[], offDays: number[] | undefined): DayHint | null {
+  const crossed = cells.length > 0 && cells.every((c) => !c.on && c.src === 'man');
+  if (!none || !(crossed || (offDays?.length ?? 0) >= 7)) return null;
+  return {
+    txt: 'Τα ✕ δεν χρειάζονται πια',
+    tip: 'Η «Καμία υπηρεσία» αρκεί: η συμπλήρωση δεν τον βάζει πουθενά. Τα ✕ και οι μέρες που έβαλες παλιά δεν χρειάζονται· μπορείς να τα σβήσεις με το ↺.',
+    bad: false,
   };
 }
 
@@ -133,11 +156,11 @@ export function dayHint(state: AppState, p: Person, date: ISODate, when: string,
 }
 
 /** Search: every word is in name, ASM, room, Σ.Ι. or post (accents ignored), or the Latin spelling matches. */
-export function matchesQuery(p: Person, dq: string): boolean {
+export function matchesQuery(p: Person, dq: string, st?: RoomsIn): boolean {
   const n = normGreek(dq.trim());
   if (!n) return true;
   const key = normGreek(
-    [p.last, p.first, p.father, p.asm, p.room != null ? 'Θ' + p.room : '', p.si, p.post].filter(Boolean).join(' '),
+    [p.last, p.first, p.father, p.asm, roomSearch(st, p.room), p.si, p.post].filter(Boolean).join(' '),
   );
   return n.split(/\s+/).every((t) => key.includes(t)) || translit(p.last + ' ' + p.first).includes(norm(dq.trim()));
 }

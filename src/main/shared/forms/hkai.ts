@@ -18,17 +18,20 @@ import {
   hkaiDiaLines,
   hkaiEgrLines,
   hkaiLeaveLines,
-  hkaiPunLines,
   hkaiReqLines,
 } from '../../../shared/hkaiText';
+import { hkPunLines } from '../../../core/hkai/hkaiCadreChanges';
 import { hkOn, type AppState } from '../../../shared/domain';
-import { hkColsOf, hkRowsOf } from '../../../shared/ranks';
-import { hkaiVeh } from '../../../core/assets/vehicles';
+import { hkRowsOf } from '../../../shared/ranks';
+import { hkaiVehLines } from '../../../core/assets/vehicleLines';
+import { dutyNcos } from '../../../core/cadre/dutyNcos';
+import { growVehicleRows, putVehicleLines } from './hkaiBackVeh';
 import { reportOf } from '../../../shared/unit';
 import { seatMap, hkaiCounts, postBy } from '../../../shared/rules';
 import { Workbook, type Sheet } from '../excel/xlsx';
 import { HK_COLS, cleanHkaiCells, detectHkai, type HkaiMap } from '../../../shared/sources';
-import { hkOffText } from '../../../shared/cadre';
+import { hkOffLine } from '../../../core/cadre/hkOff';
+import { hkOwnLines } from '../../../core/hkai/hkOwnParts';
 import { mapHkBack, textCells } from '../../tplmap';
 import type { Sig } from '../../../shared/sigs';
 import { blockOf } from '../../layout';
@@ -41,11 +44,15 @@ import { UnknownFormError } from './unknownForm';
 import type { CellMap } from '../../../core/excel-in/cellMap';
 import { fillByMap } from './cellFill';
 import { pickFront } from './hkaiFront';
-import { addHkRows, hkRowLabels, hkHead, putTitle } from './hkaiRows';
-import { addHkCols, fillRankCols } from './hkaiCols';
+import { hkHead, putTitle } from './hkaiRows';
+import { paperRowOf } from '../../../core/hkai/hkMovedRows';
+import { layRows } from './hkaiMoved';
+import { fillRankCols } from './hkaiCols';
+import { addFrontCols, finishOwnCols } from './hkaiInfoCols';
 import { fileNameOf } from '../../../shared/fileNames';
 import { isDecision } from '../../../core/excel-in/backForm';
 import { foreignBack, hkaiAdaptive } from '../../tplAdapt';
+import { fillHkaiApart } from './hkaiApart';
 
 /** Columns per kind of impeded/absent (the keys of hkaiCounts). */
 const HK_KEYS = [
@@ -80,6 +87,8 @@ export interface HkaiOpts {
   headId?: string | null;
   /** The template map the main process chose for this file («Το αρχείο άλλαξε», `fillByMap` `use`). */
   cellMap?: CellMap | null;
+  /** PC.6d3 / PD.2c2: one paper only, even with «Χωριστή ΗΚΑΛ για την ΕΣΣΟ» (the back sheet of an own form wants the plain one). */
+  single?: true;
 }
 
 /** Where the front and the back keep the header rows (`hr`) and the place/date cells (`fd`, `bd`). */
@@ -161,8 +170,8 @@ async function putLines(wb: Workbook, bk: Sheet, lines: [string | undefined, unk
 }
 
 /**
- * 6. ΛΟΙΠΑ: the numbered lines of unknown whereabouts / desertion / unexcused absence, then the free text. Without such a
- * status the free text goes in as before.
+ * 6. ΛΟΙΠΑ: the numbered lines of unknown whereabouts / desertion / unexcused absence, then the free text, then the lines
+ * of the own parts (PC.6c). Without such a status and without parts the free text goes in as before.
  */
 async function putLoi(
   wb: Workbook,
@@ -172,12 +181,14 @@ async function putLoi(
   free: string | undefined,
   put: ReturnType<typeof backPut>,
   warnings: string[],
+  own: string[] = [],
 ): Promise<void> {
-  if (!adik.length) {
+  if (!adik.length && !own.length) {
     if (free) put(ref, free, '6. ΛΟΙΠΑ');
     return;
   }
-  const ls = free?.trim() ? [...adik, [{ t: free.trim() }]] : adik;
+  // PC.6c: the own parts follow the free text, one line each, in the same cell
+  const ls = [...adik, ...(free?.trim() ? [[{ t: free.trim() }]] : []), ...own.map((line) => [{ t: line }])];
   if (ref && isDecision(bk.get(ref) || ''))
     warnings.push('Το κελί ' + ref + ' του «6. ΛΟΙΠΑ» είναι στήλη απόφασης: ' + ls.length + ' δεν γράφτηκαν');
   else if (ref) await wb.setRich(bk, ref, ls as Parameters<Workbook['setRich']>[2]);
@@ -217,12 +228,10 @@ async function fillHkai(tpl: Buffer, s: AppState, d: ISODate, opts: HkaiOpts = {
   };
   const pm = seatMap(s);
   const hk = hkaiCounts(s, d);
-  const ownCols = addHkCols(fr, m, hkColsOf(s.settings.lists), s, warnings, wb); // own columns first, so the new rows get them too
-  const R = hkRowsOf(s.settings.lists);
-  const ALL = [...R.off, ...R.nco];
+  const ownCols = addFrontCols(fr, m, s, warnings, wb); // own columns first, so the new rows get them too (then the columns with no group and the headings of the user: PC.6b)
   const prov = hkOn(s.settings, 'prov') ? s.settings.hkai?.prov || {} : {};
-  addHkRows(wb, fr, m, R, warnings, (k) => hk.rank[k]?.n > 0 || prov[k] > 0);
-  hkRowLabels(fr, m, ALL, s);
+  const { R, rank, paper } = layRows(wb, fr, m, s, hk, prov, warnings);
+  const ALL = [...R.off, ...R.nco, ...R.civ];
   hkHead(fr, m, s);
   if (m.title) await putTitle(wb, fr, m, s, d);
   else warnings.push('Το έντυπο δεν έχει τίτλο «ΗΜΕΡΗΣΙΑΣ ΑΝΑΦΟΡΑΣ…»: η ημερομηνία δεν γράφτηκε');
@@ -243,17 +252,17 @@ async function fillHkai(tpl: Buffer, s: AppState, d: ISODate, opts: HkaiOpts = {
     );
   // columns that the form does not have: what would go there is not written, and it says so
   const miss = new Map<string, number>();
-  for (const [rank, r] of rowsOf) {
-    const x = hk.rank[rank];
-    if (prov[rank] > 0) {
-      if (m.cols.prov) fr.set(m.cols.prov + r, prov[rank]);
-      else miss.set('prov', (miss.get('prov') || 0) + prov[rank]);
+  for (const [name, r] of rowsOf) {
+    const x = rank[name];
+    if (prov[name] > 0) {
+      if (m.cols.prov) fr.set(m.cols.prov + r, prov[name]);
+      else miss.set('prov', (miss.get('prov') || 0) + prov[name]);
     }
     if (m.cols.placed) fr.set(m.cols.placed + r, x.n - x.attached);
     if (m.cols.attached) fr.set(m.cols.attached + r, x.attached);
     fillRankCols(fr, m, x, r, HK_KEYS, ownCols, miss);
   }
-  for (const o of ownCols.lost) if (ownCols.n[o]) warnings.push('Η στήλη «' + hkColsOf(s.settings.lists).find((x) => x.key === o)!.name + '» δεν μπήκε στο έντυπο: ' + ownCols.n[o] + ' δεν γράφτηκαν στην ' + reportOf(s.settings));
+  finishOwnCols(fr, m, s, d, ownCols, rowsOf, warnings, paperRowOf(s.settings.lists, R));
   for (const [k, n] of miss)
     warnings.push(
       'Το έντυπο δεν έχει στήλη «' +
@@ -272,16 +281,21 @@ async function fillHkai(tpl: Buffer, s: AppState, d: ISODate, opts: HkaiOpts = {
       if (r > 0 && (vals[r - 1] || []).slice(0, 4).some((v) => /ΣΥΝΟΛΟ/.test(norm(v ?? ''))) && !fr.hasFormula(pc + r))
         fr.set(pc + r, n || null);
     };
-    tot(last(R.off) + 1, sumOf(R.off));
-    tot(last(R.nco) + 1, sumOf(R.nco));
-    tot(last(R.nco) + 2, sumOf(ALL));
+    tot(last(paper.off) + 1, sumOf(R.off));
+    tot(last(paper.nco) + 1, sumOf(R.nco));
+    // «ΓΕΝΙΚΟ ΣΥΝΟΛΟ» is two rows below the other ranks, or right below the last civilian row
+    tot(R.civ.length ? last(R.civ) + 1 : last(paper.nco) + 2, sumOf(ALL));
   }
   // back side: each text at the place of its label
-  const B = mapHkBack(await wb.values(bk.name, 400, 40), bk.merges(), place);
+  let B = mapHkBack(await wb.values(bk.name, 400, 40), bk.merges(), place);
+  const vehLines = hkOn(s.settings, 'veh') ? hkaiVehLines(s, d) : [];
+  // one line for each kind of vehicle: the form has one line, so the table grows (only when the back page is its own sheet)
+  if (bk !== fr && growVehicleRows(wb, bk, B.vType, vehLines.length))
+    B = mapHkBack(await wb.values(bk.name, 400, 40), bk.merges(), place);
   const put = backPut(bk, warnings);
   const tx = s.hkaiManual?.[d]?.text || {};
-  await putLoi(wb, bk, B.loi, hkaiAdikLines(s, d), tx.loi, put, warnings);
-  const off = hkOffText(s, d);
+  await putLoi(wb, bk, B.loi, hkaiAdikLines(s, d), tx.loi, put, warnings, hkOwnLines(s, d));
+  const off = hkOffLine(s, d);
   if (off) put(B.off, off, 'Αξιωματικοί:');
   // guards of the day, decisions of the Commander, service organs
   const g = s.guards[d] || {};
@@ -297,18 +311,8 @@ async function fillHkai(tpl: Buffer, s: AppState, d: ISODate, opts: HkaiOpts = {
     put(B.night, night || null, 'Νυκτοφρουρές');
     put(B.day24, day24 || null, '24ώρες');
   }
-  // state of the vehicles (one row in the form) and accidents, when the squadron uses them
-  const v = hkaiVeh(s, d); // register closed (default): what was typed by hand
-  if (hkOn(s.settings, 'veh') && v) {
-    if (v.type) put(B.vType, v.type, 'Είδη οχημάτων');
-    for (const [ref, x, w] of [
-      [B.vProv, v.prov, 'Προβλέπονται'],
-      [B.vKin, v.kin, 'Σε κίνηση'],
-      [B.vMaint, v.maint, 'Για συντήρηση'],
-      [B.vDmg, v.dmg, 'Λόγω βλάβης'],
-    ] as const)
-      put(ref, x ?? null, w + ' (οχήματα)');
-  }
+  // state of the vehicles: one line for each kind (register on) or the line typed by hand (register closed, default)
+  putVehicleLines(bk !== fr ? vehLines : vehLines.slice(0, 1), { type: B.vType, prov: B.vProv, kin: B.vKin, maint: B.vMaint, dmg: B.vDmg }, put);
   if (hkOn(s.settings, 'acc'))
     for (const [k, ref, w] of [
       ['accT', B.accT, 'Ολικές'],
@@ -321,7 +325,7 @@ async function fillHkai(tpl: Buffer, s: AppState, d: ISODate, opts: HkaiOpts = {
     [B.egr, hkaiEgrLines(s, d), '1. ΕΓΓΡΑΦΕΣ'],
     [B.dia, hkaiDiaLines(s, d), '2. ΔΙΑΓΡΑΦΕΣ'],
     [B.leaves, hkaiLeaveLines(s, d), '3. ΑΔΕΙΕΣ'],
-    [B.puns, hkaiPunLines(s, d), '4. ΠΟΙΝΕΣ'],
+    [B.puns, hkPunLines(s, d), '4. ΠΟΙΝΕΣ'],
     [B.reqs, hkaiReqLines(s, d), '5. ΑΙΤΗΣΕΙΣ'],
   ];
   await putLines(wb, bk, lines, warnings);
@@ -330,6 +334,9 @@ async function fillHkai(tpl: Buffer, s: AppState, d: ISODate, opts: HkaiOpts = {
     dy = og.dy && pm.get(og.dy);
   if (ly) put(B.ly, 'Λ/Υ: ' + who(ly), 'Υπαξιωματικοί:');
   if (dy) put(B.dy, 'Δ/Υ: ' + who(dy), 'Υπαξιωματικοί:');
+  // the cadre NCO of the day, who counts on the front as «Υπηρεσία εντός στρατοπέδου» (Q12, Michael 11/12)
+  const ncos = dutyNcos(s, d);
+  if (ncos) put(B.nco, ncos, 'Υπαξιωματικοί:');
   if (B.date && (bk !== fr || B.date !== m.date)) bk.set(B.date, place + ', ' + hkDate(d));
   const t = /^([A-Z]+)(\d+)$/.exec(m.title);
   const hr = t && Number(t[2]) >= 3 ? [t[1] + (Number(t[2]) - 3), t[1] + (Number(t[2]) - 2)] : [];
@@ -368,7 +375,7 @@ export async function fillHkaiFor(tpl: Buffer, s: AppState, d: ISODate, opts: Hk
   const adaptive = await adaptiveFirst(tpl, s, d, opts);
   if (adaptive) return adaptive;
   try {
-    return await fillHkai(tpl, s, d, opts);
+    return opts.single ? await fillHkai(tpl, s, d, opts) : await fillHkaiApart(fillHkai, tpl, s, d, opts);
   } catch (e) {
     // not the ΗΚΑΙ of the app: it is filled only when it has a saved «Αντιστοίχιση…», else the export stops
     if (e instanceof UnknownFormError) return savedProfileFill(tpl, s, d, opts, e);

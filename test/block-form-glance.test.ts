@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { badSections, glanceOf } from '../src/renderer/features/duty-blocks/model/glance';
 import { initialForm, type BlockF } from '../src/renderer/features/duty-blocks/model/view';
-import { moveOf, rowBadges, rowLine } from '../src/renderer/pages/settings/model/blocksView';
+import { moveOf, rowBadges, rowLine } from '../src/renderer/pages/guard/model/setup/blocksView';
 import type { BlockDef } from '../src/shared/domain';
 
 const lists = {} as Parameters<typeof initialForm>[1];
@@ -51,7 +51,7 @@ describe('«Με μια ματιά» and the closed sections', () => {
       codes: { g_2: 'Π2' },
     });
     const g = glanceOf(f, gate, gate.posts, []);
-    expect(g.arms).toBe('Ένοπλη, όπλο της θέσης, 1 άοπλη θέση');
+    expect(g.arms).toBe('1 ένοπλη αυστηρά, 1 άοπλη χαλαρά, όπλο της θέσης');
     expect(g.hours).toBe('08:00-20:00 · 20:00-08:00');
     expect(g.when).toBe('Από 01/12/2026 έως … · ίδια άτομα 4 μέρες · αλλαγή 10:00');
     expect(g.stay).toBe('ίδια άτομα 4 μέρες · αλλαγή 10:00');

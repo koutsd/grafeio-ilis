@@ -11,18 +11,32 @@ import { cx } from '../../../shared/lib/cx';
 import { Select, Switch, type ValueEvent } from '../../../shared/ui';
 import type { BlockDef } from '../../../../shared/domain';
 import { glanceOf } from '../model/glance';
-import { NEW_STEPS, copyFrom, h24Help, h24Label, h24Range, isH24, reviewText, type StepKey, type WhenPick } from '../model/steps';
+import { dutyShows } from '../../../shared/lib/dutyShows';
+import {
+  copyFrom,
+  h24Help,
+  h24Label,
+  h24Range,
+  isH24,
+  reviewText,
+  stepsOf,
+  armsTitle,
+  type StepKey,
+  type WhenPick,
+} from '../model/steps';
 import type { ISODate } from '../../../../shared/dates';
 import type { BlockFormState } from '../model/useBlockForm';
+import type { PlaceState } from '../model/usePlace';
 import { BlockGlance } from './BlockGlance';
 import { CodeRow } from './CodeRow';
 import { FromField } from './FromField';
+import { PlaceStep } from './PlaceStep';
 import { boxHints, fixedHours, hkColRow, nameRow, shapePreview } from './BlockForm';
-import { UnarmedField } from './UnarmedField';
-import { WeaponField } from './WeaponField';
+import { MixField } from './MixField';
 import { WhoField } from './WhoField';
 import { shapeInfo } from '../model/view';
 import { useStore } from '../../../shared/model';
+import { tipProps } from '../../../shared/lib/fieldTips';
 
 /** Props of `BlockSteps`. */
 export interface BlockStepsProps {
@@ -39,13 +53,15 @@ export interface BlockStepsProps {
   onWhen: (w: WhenPick) => void;
   from: ISODate | '';
   tomorrow: ISODate;
+  /** The step «Στο χαρτί» (PC.4a); without it the dialog has 4 steps, as the wizard «Οδηγός υπηρεσιών» does. */
+  place?: PlaceState;
 }
 
-/** The row of the 4 steps: the open one is marked; a step can be opened at any time (the fields keep their values). */
-function stepRow(step: StepKey, onStep: (s: StepKey) => void) {
+/** The row of the 4 (or 5) steps: the open one is marked; a step can be opened at any time (the fields keep their values). */
+function stepRow(step: StepKey, onStep: (s: StepKey) => void, placed: boolean, weapons: boolean) {
   return (
     <ol className="new-steps" aria-label="Βήματα">
-      {NEW_STEPS.map(([k, title], i) => (
+      {stepsOf(placed).map(([k, title], i) => (
         <li key={k} className={cx('new-steps__li', k === step && 'is-on')}>
           <button
             type="button"
@@ -54,7 +70,7 @@ function stepRow(step: StepKey, onStep: (s: StepKey) => void) {
             onClick={() => onStep(k)}
           >
             <span className="new-steps__n">{i + 1}</span>
-            {title}
+            {k === 'arms' ? armsTitle(weapons) : title}
           </button>
         </li>
       ))}
@@ -63,11 +79,11 @@ function stepRow(step: StepKey, onStep: (s: StepKey) => void) {
 }
 
 /** «Όπως μια υπηρεσία που έχω ήδη»: copies the hours and the weapon of the one picked. */
-function copyRow(form: BlockFormState, others: BlockDef[], lists: Parameters<typeof copyFrom>[2]) {
+function copyRow(form: BlockFormState, others: BlockDef[], lists: Parameters<typeof copyFrom>[2], weapons: boolean) {
   if (!others.length) return null;
   return (
     <div className="field" style={{ maxWidth: '360px' }}>
-      <label className="field__label" htmlFor="nb-copy">
+      <label className="field__label" htmlFor="nb-copy" {...tipProps(weapons ? 'block.copy' : 'block.copyHours')}>
         Όπως μια υπηρεσία που έχω ήδη
       </label>
       <Select
@@ -87,28 +103,43 @@ function copyRow(form: BlockFormState, others: BlockDef[], lists: Parameters<typ
         ))}
       </Select>
       <span className="field__help">
-        Παίρνει τις ώρες και το όπλο της. Όνομα, θέσεις και ποιοι την κάνουν τα γράφεις εσύ.
+        {weapons
+          ? 'Παίρνει τις ώρες και το όπλο της. Όνομα, θέσεις και ποιοι την κάνουν τα γράφεις εσύ.'
+          : 'Παίρνει τις ώρες της και αν είναι ένοπλη. Όνομα και θέσεις τα γράφεις εσύ.'}
       </span>
     </div>
   );
 }
 
 /** The 4 steps; the steps that are not open stay in the page, hidden, so nothing typed is lost. */
-export function BlockSteps({ form, id, step, onStep, others, phaseLabel, when, onWhen, from, tomorrow }: BlockStepsProps) {
+export function BlockSteps({
+  form,
+  id,
+  step,
+  onStep,
+  others,
+  phaseLabel,
+  when,
+  onWhen,
+  from,
+  tomorrow,
+  place,
+}: BlockStepsProps) {
   const { state } = useStore();
   const { f, set, labels, rotB, start, shown, own } = form;
   const info = shapeInfo(undefined, f);
-  const g = glanceOf(f, undefined, shown, own);
+  const shows = dutyShows(state.settings);
+  const g = glanceOf(f, undefined, shown, own, shows);
   return (
     <div className="block-steps">
-      {stepRow(step, onStep)}
+      {stepRow(step, onStep, !!place, shows.weapons)}
       <section hidden={step !== 'name'} className="block-steps__step">
-        {copyRow(form, others, state.settings.lists)}
+        {copyRow(form, others, state.settings.lists, shows.weapons)}
         {nameRow(form, id)}
         <CodeRow form={form} id={id} />
         {shapePreview(form, info)}
         {boxHints(form, info)}
-        <WhoField form={form} id={id} />
+        {shows.cadre && <WhoField form={form} id={id} />}
       </section>
       <section hidden={step !== 'hours'} className="block-steps__step">
         <HoursField
@@ -130,9 +161,13 @@ export function BlockSteps({ form, id, step, onStep, others, phaseLabel, when, o
         />
       </section>
       <section hidden={step !== 'arms'} className="block-steps__step">
-        <WeaponField form={form} id={id} open={step === 'arms'} />
-        <UnarmedField form={form} />
+        <MixField form={form} id={id} open={step === 'arms'} weapons={shows.weapons} />
       </section>
+      {place && (
+        <section hidden={step !== 'place'} className="block-steps__step">
+          <PlaceStep place={place} name={f.name} seats={shown.length} id={id} />
+        </section>
+      )}
       <section hidden={step !== 'review'} className="block-steps__step">
         <p className="block-steps__review">{reviewText(f, g, phaseLabel, from)}</p>
         <FromField value={when} onChange={onWhen} tomorrow={tomorrow} id={id} />
@@ -141,7 +176,7 @@ export function BlockSteps({ form, id, step, onStep, others, phaseLabel, when, o
           Η νέα υπηρεσία μετρά ως δική της: δική της στήλη στον Έλεγχο υπηρεσιών, στη σειρά δικαιοσύνης, στο «Ποιος
           κάνει τι» και στο Excel δυνατοτήτων, όπου την ενεργοποιείς ή απενεργοποιείς για τον καθένα χωριστά.
         </p>
-        {hkColRow(form, id)}
+        {shows.hkai && hkColRow(form, id, shows.weapons)}
         <Switch label="Ενεργή" checked={f.active} onChange={(active) => set({ active })}>
           {f.active
             ? 'Ενεργή: μπαίνει στις θέσεις και στην αυτόματη συμπλήρωση'

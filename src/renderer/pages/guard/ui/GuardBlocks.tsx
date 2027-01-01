@@ -8,12 +8,17 @@ import { blockOn, blockShape, groupKey, type BlockDef, type Post } from '../../.
 import { capBlock, emptyStat, fairKey, lastResort, ruleBlock, secondDuty, statusWarn } from '../../../../shared/rules';
 import { live } from '../../../../shared/ranks';
 import { dmy, type ISODate } from '../../../../shared/dates';
+import { officeLabelOf } from '../../../../core/org';
 import { stayPos } from '../../../../core/duty/stay';
 import { strictOnly } from '../../../../core/duty/strictUnarmed';
+import { looseLets } from '../../../../core/duty/unarmed';
 import { noWeaponWarn } from '../../../../core/duty/weaponWarn';
 import { cx } from '../../../shared/lib/cx';
+import { dutyShows } from '../../../shared/lib/dutyShows';
 import { Caps, Icon } from '../../../shared/ui';
 import { blockNames } from '../model/guardView';
+import { seatMeta } from '../model/seatMeta';
+import { dutyIndexOf } from '../../../../core/duty/dutyIndex';
 import type { Guard } from '../model/useGuard';
 import { FixedLine } from './FixedLine';
 import { PostRow } from './PostRow';
@@ -27,6 +32,9 @@ const STRICT_TIP =
 // The seats of one block.
 function seats(G: Guard, ps: Post[]) {
   const { state, nav, g, pm, date, st, why, locked, setPickK } = G;
+  const idx = dutyIndexOf(state);
+  const { pools } = G;
+  const { weapons } = dutyShows(state.settings);
   return (
     <ul className="posts">
       {ps.map((x: Post) => {
@@ -43,20 +51,23 @@ function seats(G: Guard, ps: Post[]) {
             pm={pm}
             date={date}
             lists={state.settings.lists}
-            statuses={live(state)}
+            // PD.1: the row reads only the leave / status bar from `statuses`; a «Χαλαρά» armed seat lets the unarmed man in
+            statuses={pid && looseLets(state, date, pid, x) ? [] : live(state)}
             duty={d ? (d.byKind[fairKey(state, x)] || 0) + ' / ' + d.total : ''}
             ruleWarn={
               pid
-                ? capBlock(state, date, pid, x) ||
+                ? (looseLets(state, date, pid, x) ? null : capBlock(state, date, pid, x)) ||
                   ruleBlock(state, date, pid, undefined, x.k) ||
                   lastResort(state.statuses, date, pid, x, state.settings.lists) ||
                   strictOnly(state, date, pid, x) ||
                   statusWarn(state, date, pid) ||
                   secondDuty(state, date, pid, x.k) ||
-                  noWeaponWarn(state, pid, x)
+                  (weapons ? noWeaponWarn(state, pid, x) : null)
                 : null
             }
             why={pid ? why[x.k] || '' : ''}
+            office={pid ? officeLabelOf(pools, pid) : undefined}
+            meta={pid && pm.get(pid) ? seatMeta(state, date, pm.get(pid)!, idx) : ''}
             locked={locked}
             onPick={setPickK}
           />
@@ -84,7 +95,7 @@ function section(G: Guard, b: BlockDef) {
   const emp = ps.filter((x) => !g[x.k]).length;
   const brk = G.locked ? 0 : G.dayBreaks.filter((r) => ps.some((x) => x.k === r.key)).length; // full, but against a rule
   const open = fold[b.id] ?? emp > 0;
-  const names = blockNames(ps, g, pm);
+  const names = blockNames(ps, g, pm, G.twins);
   const strict = b.only === 'unarmed' && !b.armed && b.who !== 'cadre';
   return (
     <section key={b.id} className={cx('gblock', !open && 'is-closed')}>

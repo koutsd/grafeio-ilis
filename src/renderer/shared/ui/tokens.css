@@ -109,6 +109,32 @@
   --shadow-sm: 0 1px 2px var(--p-soot-a06);
   --sb-thumb: var(--p-soot-a20);
   --sb-thumb-hover: var(--p-soot-a42);
+  /* charts (shared/ui/charts): the four series colours in FIXED order (colour-blindness checked on the card), a sequential ramp
+     for the month map, and the quiet lines; text on a mark is --chart-fg-lo (on the pale steps) or --chart-fg-hi */
+  --chart-1: var(--p-olive-600);
+  --chart-2: var(--p-blue-500);
+  --chart-3: var(--p-orange-600);
+  --chart-4: var(--p-violet-500);
+  --chart-seq-1: var(--p-olive-100);
+  --chart-seq-2: var(--p-olive-250);
+  --chart-seq-3: var(--p-olive-400);
+  --chart-seq-4: var(--p-olive-600);
+  --chart-seq-5: var(--p-olive-800);
+  --chart-fg-lo: var(--p-neutral-950);
+  --chart-fg-hi: var(--p-white);
+  --chart-grid: var(--p-neutral-150);
+  --chart-axis: var(--p-neutral-300);
+  --chart-quiet: var(--p-neutral-300);
+  --end-1: var(--p-ember-t1); /* Λήξεις: row tint, first day of the warning … */
+  --end-2: var(--p-ember-t2);
+  --end-3: var(--p-ember-t3);
+  --end-4: var(--p-ember-t4);
+  --end-5: var(--p-ember-t5); /* … last day of the warning */
+  --end-line-1: var(--p-ember-l1);
+  --end-line-2: var(--p-ember-l2);
+  --end-line-3: var(--p-ember-l3);
+  --end-line-4: var(--p-ember-l4);
+  --end-line-5: var(--p-ember-l5);
 }
 /* tone of the paper of an Excel/Word preview: the sheet, its text, the strip of column letters, a grey header cell,
    the grid. On :root only (the dark blocks below override it, a paper does not declare it again), so a sheet takes
@@ -202,6 +228,27 @@
     --shadow-sm: 0 1px 2px var(--p-black-a30);
     --sb-thumb: var(--p-snow-a26);
     --sb-thumb-hover: var(--p-snow-a50);
+    --chart-1: var(--p-olive-500);
+    --chart-seq-1: var(--p-olive-850);
+    --chart-seq-2: var(--p-olive-750);
+    --chart-seq-3: var(--p-olive-600);
+    --chart-seq-4: var(--p-olive-400);
+    --chart-seq-5: var(--p-olive-250);
+    --chart-fg-lo: var(--p-neutral-25);
+    --chart-fg-hi: var(--p-neutral-950);
+    --chart-grid: var(--p-neutral-850);
+    --chart-axis: var(--p-neutral-700);
+    --chart-quiet: var(--p-neutral-650);
+    --end-1: var(--p-ember-dt1);
+    --end-2: var(--p-ember-dt2);
+    --end-3: var(--p-ember-dt3);
+    --end-4: var(--p-ember-dt4);
+    --end-5: var(--p-ember-dt5);
+    --end-line-1: var(--p-ember-dl1);
+    --end-line-2: var(--p-ember-dl2);
+    --end-line-3: var(--p-ember-dl3);
+    --end-line-4: var(--p-ember-dl4);
+    --end-line-5: var(--p-ember-dl5);
     color-scheme: dark;
   }
 }
@@ -279,6 +326,27 @@
   --shadow-sm: 0 1px 2px var(--p-black-a30);
   --sb-thumb: var(--p-snow-a26);
   --sb-thumb-hover: var(--p-snow-a50);
+  --chart-1: var(--p-olive-500);
+  --chart-seq-1: var(--p-olive-850);
+  --chart-seq-2: var(--p-olive-750);
+  --chart-seq-3: var(--p-olive-600);
+  --chart-seq-4: var(--p-olive-400);
+  --chart-seq-5: var(--p-olive-250);
+  --chart-fg-lo: var(--p-neutral-25);
+  --chart-fg-hi: var(--p-neutral-950);
+  --chart-grid: var(--p-neutral-850);
+  --chart-axis: var(--p-neutral-700);
+  --chart-quiet: var(--p-neutral-650);
+  --end-1: var(--p-ember-dt1);
+  --end-2: var(--p-ember-dt2);
+  --end-3: var(--p-ember-dt3);
+  --end-4: var(--p-ember-dt4);
+  --end-5: var(--p-ember-dt5);
+  --end-line-1: var(--p-ember-dl1);
+  --end-line-2: var(--p-ember-dl2);
+  --end-line-3: var(--p-ember-dl3);
+  --end-line-4: var(--p-ember-dl4);
+  --end-line-5: var(--p-ember-dl5);
   color-scheme: dark;
 }
 /* sizes and fonts (not part of a theme).
@@ -321,7 +389,7 @@
   --h-row: 46px; /* row of a table or a list */
   --h-nav: 38px; /* button of the side menu */
   --h-menu: 40px; /* item of a pop-up menu */
-  --dock-w: 420px;
+  --dock-w: 560px; /* PE.6 «Πλάτος πλαϊνών παραθύρων»: Φαρδύ; base.css sets 420px for «Στενό» */
   --chip-h: 22px;
   --target-min: 24px;
 }
@@ -336,10 +404,11 @@
     --h-nav: 36px;
   }
 }
-/* a PC with a task bar (698 px high): the 14 menu buttons must fit without a scroll bar */
+/* a PC with a task bar (698 px high): the 15 menu buttons must fit without a scroll bar (Michael 15/12: 31 px, so
+   «Αναλύσεις» has its own row) */
 @media (max-height: 740px) {
   :root {
-    --h-nav: 34px;
+    --h-nav: 31px;
   }
 }
 /* compact density: the sizes of before step 0. Same specificity wins over the media blocks above (two selectors) */
@@ -366,4 +435,10 @@
   --gap-3: 9px;
   --gap-4: 12px;
   --gap-5: 18px;
+}
+/* compact density in a short window: the same 31 px menu rows (the block above would put back 34 px) */
+@media (max-height: 740px) {
+  :root[data-density="compact"] {
+    --h-nav: 31px;
+  }
 }

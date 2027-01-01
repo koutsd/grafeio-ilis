@@ -15,7 +15,8 @@ import { CM_PX } from '../core/forms/headLayout';
 import { textPx } from './textfit';
 import { upperOrd } from '../core/lib/text';
 import { loadHeadImage } from './shared/images';
-import { HEAD_TAG, builtinTemplate, fillDocx } from './hdDocx';
+import { FREE_TAG } from '../core/forms/hd';
+import { HEAD_TAG, builtinTemplate, fillDocx, zipOut } from './hdDocx';
 
 /** The text `fillDocx` puts at {ΚΕΦΑΛΙΔΑ}; `putDocxHead` then replaces its paragraph. */
 export const HEAD_MARK = '\u0001ΚΕΦΑΛΙΔΑ\u0001';
@@ -32,6 +33,8 @@ export interface DocxHeadOpts {
   dateText: string;
   font?: string;
   sz?: number;
+  /** The fixed title «ΙΛΧΟΣ / ΛΓΟΣ ΕΒΔΟΜΑΔΟΣ» of the built-in template (`weekOfficer`). */
+  week?: string;
 }
 type ImgItem = Extract<HeadItem, { k: 'img' }>;
 type Pic = { run: string; tw: number };
@@ -197,7 +200,7 @@ export async function putDocxHead(buf: Buffer, head: DocHead, o: DocxHeadOpts): 
   zip.file('word/document.xml', xml);
   zip.file('word/_rels/document.xml.rels', x.rels);
   zip.file('[Content_Types].xml', x.ct);
-  return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+  return zipOut(zip);
 }
 
 /** The Word of the «Ημερήσια Διαταγή»: the user's template (`own`) or the built-in one, filled, with header `hd`. */
@@ -207,6 +210,11 @@ export async function makeHdDocx(
   hd: DocHead | null,
   o: DocxHeadOpts,
 ): Promise<Buffer> {
-  const data = await fillDocx(own || (await builtinTemplate(!!hd)), hd ? { ...tags, [HEAD_TAG]: HEAD_MARK } : tags);
+  // an own Word that has the free-line word and an empty line: the word goes out empty, not as «{…}» on the paper
+  const filled = own ? { [FREE_TAG]: '', ...tags } : tags;
+  const data = await fillDocx(
+    own || (await builtinTemplate(!!hd, FREE_TAG in tags, o.week)),
+    hd ? { ...filled, [HEAD_TAG]: HEAD_MARK } : filled,
+  );
   return hd ? putDocxHead(data, hd, o) : data;
 }

@@ -16,6 +16,7 @@ export const SLOW = [
   'test/elegxos-2611-p2-mitroo{,-*}.test.ts', // 30 random command orders
   'test/elegxos-2611-p3-monimoi-ypiresia.test.ts', // seeded ΗΚΑΙ/ΗΚΑΛ states
   'test/duty-fuzz{,-*}.test.ts', // months of simulated autofill
+  'test/closed-tables-walk.test.ts', // every view and panel of «Αναλύσεις» for 10 sets of closed functions
   'test/duty-limit-seeds.test.ts', // seeded 60-day autofill hashes (duty-limit.test.ts = examples, fast)
   'test/duty-unit-grid.test.ts', // FUZZ_N
   'test/hkai-title-date-random{,-*}.test.ts', // seeds × variants
@@ -36,6 +37,12 @@ export const SLOW = [
   'test/profile-engine.test.ts',
   'test/back-adaptive.test.ts', // FUZZ_N
   'test/service-hkcol.test.ts', // random states
+  'test/analytics-property.test.ts', // 500 seeds of random states and questions
+  'test/levels-changes-slow.test.ts', // L2.6: 20 seeds of 3 companies × 60 days, packages in any order
+  'test/analytics-formula-property.test.ts', // 300 seeds of random formulas
+  'test/levels-relay-slow.test.ts', // L5.3: 20 seeds x 50 steps of four levels, files late, doubled or lost
+  'test/levels-desk-sync-slow.test.ts', // L3.3b: 40 seeds x 30 days of three desks, files late, doubled, old or lost
+  'test/dev-offices-sample.test.ts', // dev build: 14 sample offices of six weeks each
 ];
 
 // Wall-clock thresholds: perf.test.ts, perf-full.test.ts and the `-perf` part of a feature's tests.

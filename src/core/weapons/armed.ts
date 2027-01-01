@@ -23,11 +23,12 @@ import { addDays, daysBetween, type ISODate } from '../lib/dates';
 import { everyBlock } from '../model/settingsAccess';
 import type { AppState } from '../model/state';
 import type { BlockDef, Post } from '../model/duty';
-import type { DutyFix } from '../model/records';
+import type { DutyFix, SeatlessDuty } from '../model/records';
 import type { Rules } from '../model/dutyRules';
 import { dutyMin } from '../duty/statuses';
 import { postBy, postSpan, postsOn, slotSpans } from '../duty/posts';
 import { upper } from '../lib/text';
+import { looseNoWeapon } from '../duty/unarmed';
 import { svcAbsent, svcColOk } from '../people/hkRows';
 
 /** Whose weapon comes out: the person's own, or the weapon of the post. */
@@ -127,6 +128,32 @@ function windowsOf(post: Post, cyc: number): { start: number; end: number }[] {
   }
   return [{ start: cyc, end: cyc + 1440 }];
 }
+const HOURS = /^\s*(\d{1,2}):(\d{2})\s*[-–→]\s*(\d{1,2}):(\d{2})\s*$/;
+// The step of an armed seat of the unit above: the hours of `h` when they read as HH:MM-HH:MM, else the whole duty day
+// like a duty with no post. No block: `block` '' matches no `BlockDef`, so readers that look a block up get none.
+function aboveStep(e: SeatlessDuty, i: number, cyc: number, ord: number): Step {
+  const m = e.h ? HOURS.exec(e.h) : null;
+  let from = cyc,
+    to = cyc + 1440;
+  if (m) {
+    from = +m[1] * 60 + +m[2];
+    if (from < cyc) from += 1440;
+    to = +m[3] * 60 + +m[4] + (from >= 1440 ? 1440 : 0);
+    if (to <= from) to += 1440;
+  }
+  return {
+    k: '~x:' + e.pid + ':' + i,
+    label: e.l || 'Υπηρεσία · Μονάδα',
+    block: '',
+    mode: 'own',
+    pid: e.pid,
+    n: 0,
+    from,
+    to,
+    ord,
+    lane: 0,
+  };
+}
 function stepsOf(s: ArmState, day: ISODate): Step[] {
   const cyc = dutyMin(s.settings);
   const blocks = everyBlock(s.settings);
@@ -146,13 +173,27 @@ function stepsOf(s: ArmState, day: ISODate): Step[] {
   for (const k of Object.keys(g).sort((x, y) => (order.get(x) ?? 1e9) - (order.get(y) ?? 1e9))) {
     const x = postBy(s as AppState, k);
     if (!x?.armed || g[k] == null) continue;
+    // an unarmed man on a «Χαλαρά» armed seat draws no weapon
+    if (looseNoWeapon(s as AppState, day, g[k], x)) continue;
     const bd = blocks.find((b) => b.id === x.block);
     const mode = armModeOf(bd);
     const ws = windowsOf(x, cyc);
     const ln = lane(x.block, ws[0].start);
     const away = svcAbsent(svcColOk(bd?.hkCol, s.settings.lists), s.settings.lists) ? { away: bd!.name } : {};
     ws.forEach((w, n) =>
-      out.push({ ...away, k, label: x.label, block: x.block, mode, pid: g[k], n, from: w.start, to: w.end, ord, lane: ln }),
+      out.push({
+        ...away,
+        k,
+        label: x.label,
+        block: x.block,
+        mode,
+        pid: g[k],
+        n,
+        from: w.start,
+        to: w.end,
+        ord,
+        lane: ln,
+      }),
     );
     ord++;
   }
@@ -162,7 +203,12 @@ function stepsOf(s: ArmState, day: ISODate): Step[] {
       .filter((x) => x.armed)
       .map((x) => [x.kind, x] as const),
   );
-  for (const e of s.dutyLog?.[day] || []) {
+  for (const [i, e] of (s.dutyLog?.[day] || []).entries()) {
+    if (e.x) {
+      // a seat of the unit above (L4.5): never a block of this office; an armed one is ONE row with the man's own weapon
+      if (e.a) out.push(aboveStep(e, i, cyc, ord++));
+      continue;
+    }
     const x = kinds.get(e.kind);
     if (!x) continue;
     const bd = blocks.find((b) => b.id === x.block);
@@ -235,6 +281,8 @@ function rowOf(
 }
 /** All the numbers of armed duties of the duty day `day`, in the order the weapon comes out. */
 export function armedRows(s: ArmState, day: ISODate): ArmRow[] {
+  // @decision Michael 19/12: with the switch off no armed duty moves a weapon by itself; hand moves still work
+  if (s.rules?.armAuto === false) return [];
   const steps = stepsOf(s, day);
   if (!steps.length) return [];
   const { before, after } = armMargin(s.rules);

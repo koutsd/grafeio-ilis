@@ -1,43 +1,31 @@
 // The «Στοιχεία» tab of the soldier sheet.
-// Purpose: `InfoTab` lists what the Δυναμολόγιο has for the soldier, with the «Δικαίωμα ΔΝ» switch.
+// Purpose: `InfoTab` lists what the daily work needs for the soldier (rank, name, phone, room, Σ.Ι., weapon, duty switches), with the «Δικαίωμα ΔΝ» switch.
+//   The office items (ΑΣΜ, ΕΣΣΟ, months of service…) are in the tab «Διοικητικά» (ui/AdminTab.tsx, PR 2.31).
 // Does NOT: derive the texts (model/view.ts); the switch writes through the `updatePerson` command.
 // Owner layer: renderer/widgets/person-sheet. Why: moved verbatim from screens/people.ts (Phase 5.3c).
 // Covering test: test/people.test.ts.
 import type { ChangeEvent } from 'react';
-import { roomTxt, unitOf, type Person, type Settings } from '../../../../shared/domain';
-import { dischargeLabel, essoMonthsOf, isUnit, personDischarge } from '../../../../shared/mode';
+import { roomTxt, unitOf } from '../../../../shared/domain';
 import { dutyLimitInfo, type LimitInfo } from '../../../../core/duty/dutyLimit';
 import { isEpop, monthTxt, noDutySet, NONE_KEY, skipTxt } from '../../../../shared/rules';
 import { HeldBlock } from '../../../entities/asset';
+import { RankNextRow } from '../../../features/new-ranks';
+import { OwnBlock } from '../../../features/own-fields';
+import { NewWeaponButton } from '../../../features/weapon-entry';
 import { rkShort } from '../../../entities/person';
 import { Writable } from '../../../shared/model';
+import { fnShown } from '../../../shared/lib/functions';
+import { siLine } from '../model/siLine';
 import type { PersonSheetModel } from '../model/usePersonSheet';
 import type { PersonSheetView } from '../model/view';
-
-/** Unit mode: the «Απόλυση περίπου» row (month and year), from the ΕΣΣΟ and the service time; else nothing. */
-function dischargeRow(settings: Settings, p: Person) {
-  const d = isUnit(settings) ? personDischarge(p, essoMonthsOf(settings)) : null;
-  if (!d) return null;
-  return (
-    <>
-      <dt>Απόλυση περίπου</dt>
-      <dd>
-        {dischargeLabel(d)}{' '}
-        <span className="muted" style={{ fontSize: '12px' }}>
-          ({p.serve === 9 ? '9' : '12'} μήνες θητεία)
-        </span>
-      </dd>
-    </>
-  );
-}
 
 /** The «Όριο υπηρεσιών» row (Michael 24/11): the count against the limit; red-when over it. */
 function limitRow(lim: LimitInfo | null) {
   if (!lim) return null;
   return (
     <>
-      <dt>Όριο υπηρεσιών</dt>
-      <dd>
+      <dt className="kv__full">Όριο υπηρεσιών</dt>
+      <dd className="kv__full">
         <span className={lim.over ? 'lim is-over' : 'lim'}>
           {lim.txt}
           {lim.per === 'month' ? ' τον μήνα' : ''}
@@ -57,8 +45,8 @@ function noDutyRow({ state, run, toast, ...m }: PersonSheetModel) {
   const on = noDutySet(state, p.id);
   return (
     <>
-      <dt>Καμία υπηρεσία</dt>
-      <dd>
+      <dt className="kv__full">Καμία υπηρεσία</dt>
+      <dd className="kv__full">
         <label className="kv__check">
           <Writable>
             <input
@@ -90,8 +78,8 @@ function groupSkipRow(p: PersonSheetModel['p'], today: string) {
   if (!ks.length) return null;
   return (
     <>
-      <dt>Εξαίρεση</dt>
-      <dd>{ks.map((k) => skipTxt(k)).join(' · ')}</dd>
+      <dt className="kv__full">Εξαίρεση</dt>
+      <dd className="kv__full">{ks.map((k) => skipTxt(k)).join(' · ')}</dd>
     </>
   );
 }
@@ -128,10 +116,12 @@ export function infoTab(m: PersonSheetModel, view: PersonSheetView) {
   const { state, today } = m;
   const p = m.p!;
   const { lists, si } = view;
+  const duty = fnShown(state.settings, 'guard');
   return (
     <dl className="kv">
       <dt>Βαθμός</dt>
       <dd>{p.rank || '—'}</dd>
+      <RankNextRow who="p" id={p.id} next={p.rankNext} />
       <dt>Προέλευση</dt>
       <dd>{p.origin || '—'}</dd>
       <dt>Ο/Σ</dt>
@@ -142,13 +132,11 @@ export function infoTab(m: PersonSheetModel, view: PersonSheetView) {
       <dd>{p.first || '—'}</dd>
       <dt>Πατρώνυμο</dt>
       <dd>{p.father || '—'}</dd>
-      <dt>ΑΣΜ</dt>
-      <dd className="num">{p.asm || '—'}</dd>
       <dt>Τηλέφωνο</dt>
       <dd className="num">{p.phone || '—'}</dd>
-      <dt>Θάλαμος</dt>
-      <dd>
-        {roomTxt(p)}{' '}
+      <dt className="kv__full">Θάλαμος</dt>
+      <dd className="kv__full">
+        {roomTxt(p, state.settings)}{' '}
         <span className="muted" style={{ fontSize: '12px' }}>
           ({unitOf(p, state.settings)})
         </span>
@@ -157,19 +145,20 @@ export function infoTab(m: PersonSheetModel, view: PersonSheetView) {
       <dd>{p.post || '—'}</dd>
       <dt>Ρόλος</dt>
       <dd>{p.role || '—'}</dd>
-      <dt>Αριθμός όπλου</dt>
-      <dd className="num">{p.weapon || '—'}</dd>
-      <dt>
+      {fnShown(state.settings, 'weapons') && (
+        <>
+          <dt>Αριθμός όπλου</dt>
+          <dd className="num">{p.weapon || '—'}</dd>
+        </>
+      )}
+      <dt className="kv__full">
         <abbr data-tip="Σωματική ικανότητα (από το Δυναμολόγιο)">Σ.Ι.</abbr>
       </dt>
-      <dd>
-        {si ? si.text : '—'}
-        {si && p.siCat && si.cat ? ' · ' + si.cat : ''}
-      </dd>
-      {isEpop(p, lists) && (
+      <dd className="kv__full">{siLine(si)}</dd>
+      {duty && isEpop(p, lists) && (
         <>
-          <dt>Υπηρεσίες τον μήνα</dt>
-          <dd>
+          <dt className="kv__full">Υπηρεσίες τον μήνα</dt>
+          <dd className="kv__full">
             {monthTxt(state, today, p, true)}{' '}
             <span className="muted" style={{ fontSize: '12px' }}>
               (ΕΠΟΠ/ΟΒΑ: μόνο με το χέρι)
@@ -177,17 +166,25 @@ export function infoTab(m: PersonSheetModel, view: PersonSheetView) {
           </dd>
         </>
       )}
-      {limitRow(dutyLimitInfo(state, today, p))}
-      {noDutyRow(m)}
-      {dnRow(m)}
+      {duty && limitRow(dutyLimitInfo(state, today, p))}
+      {duty && noDutyRow(m)}
+      {fnShown(state.settings, 'outs') && dnRow(m)}
       {p.notes && (
         <>
-          <dt>Σημ. Δυναμολογίου</dt>
-          <dd>{p.notes}</dd>
+          <dt className="kv__full">Σημ. Δυναμολογίου</dt>
+          <dd className="kv__full">{p.notes}</dd>
         </>
       )}
       <HeldBlock pid={p.id} />
-      {dischargeRow(state.settings, p)}
+      {fnShown(state.settings, 'weapons') && p.active && !p.weapon && (
+        <>
+          <dt className="kv__full">Όπλο</dt>
+          <dd className="kv__full">
+            <NewWeaponButton pid={p.id} />
+          </dd>
+        </>
+      )}
+      <OwnBlock who="p" personKey={'p:' + p.id} title={rkShort(p)} />
     </dl>
   );
 }

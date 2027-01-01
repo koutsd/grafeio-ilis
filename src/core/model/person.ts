@@ -8,6 +8,8 @@
 // Covering tests: test/namesakes.test.ts, test/personal.test.ts.
 import type { ISODate } from '../lib/dates';
 import { normGreek } from '../lib/text';
+import { roomWord, roomsOn, type RoomsIn } from './roomNames';
+import type { ServeMonths } from './serve';
 
 /**
  * One-off exclusion of a person from duties: from–to (both days count), optional reason.
@@ -28,6 +30,15 @@ export interface Skip {
   /** When `rules.newAvg` is on, he starts from the average on the day after `to` (PR 2.4, P-261; only for a man with no duty yet). */
   fresh?: true;
 }
+/**
+ * A rank that is decided and starts on a later day (PR 2 of the ranks of 2027). `from` is yyyy-mm-dd. The daily job
+ * applies it on that day; an older version ignores the field.
+ */
+export interface RankNext {
+  rank: string;
+  from: ISODate;
+}
+
 /** A soldier. Optional fields are written only when set; Excel columns are noted where the app and the file differ. */
 export interface Person {
   id: number;
@@ -70,8 +81,18 @@ export interface Person {
   outAt?: string;
   outWhy?: string;
   outTo?: string;
+  /** A rank decided for later (ΕΠΟΠ / ΟΒΑ, ranks of 2027); applied by `applyRanks`. An older version ignores it. */
+  rankNext?: RankNext;
   moves?: Move[]; // strength moves (unit mode): planned and past ones, in the order entered
-  serve?: 9 | 12; // months of service for the approximate discharge (unit mode); missing = 12
+  serve?: ServeMonths; // months of service for the discharge (unit mode); missing = 12; an older version reads 3, 6 and 14 as 12
+  // G1/G2 (leave rules, ΤΑΠ, discharge day; all optional and additive, an older version ignores them; core/leaves/)
+  enlist?: ISODate; // κατάταξη: the day he enlisted; missing = the first day of his ΕΣΣΟ series
+  resident?: true; // permanent resident of the border area: no ΤΑΠ
+  borderBefore?: number; // full months in a border unit before he came
+  leaveBefore?: Record<string, number>; // days of each leave key (`t:HON`, `k:<kind>`) taken before he came
+  overOk?: { why: string; days?: number }; // may go over a LIMIT of leave (`days` = at most N days over; missing = no number)
+  leaveSet?: 'con' | 'pro' | 'oba'; // the leave rules he follows, chosen by hand; missing = by his rank and origin (core/leaves/sets.ts)
+  dischargeFix?: { on?: ISODate; days?: number; why?: string }; // `on` wins over the computed day; `days` is added (±)
   added?: boolean; // created in the app («Νέος στρατιώτης»): gets a new strength row until the next import
   // extra data (shared/personal.ts): IBAN/ΑΜΚΑ/ΑΦΜ columns of «ΣΥΝΟΛΙΚΟ» (from 3/11) and of «Έντυπα» (Michael, 4/11);
   // compact, no spaces
@@ -92,6 +113,12 @@ export interface Person {
   email?: string;
   relEmail?: string;
   blood?: string; // Α+, Α-, Β+, Β-, ΑΒ+, ΑΒ-, 0+, 0- (or text as it came from the Excel)
+  // Family fields (PR 2.31, shared/personal.ts `FKEYS`; additive, an older version ignores them): mother's name, where he
+  // lives now, his mother's and father's phone. On the card, in the search, the quick table and as Έντυπα columns; in no paper.
+  matro?: string;
+  resid?: string;
+  momPhone?: string;
+  dadPhone?: string;
 }
 
 /**
@@ -150,5 +177,5 @@ export const fullName = (p: Person) => plainName(p) + fatherTxt(p);
 export const shortName = (p: Person) => p.last + ' ' + (p.first ? p.first.charAt(0) + '.' : '') + fatherTxt(p);
 /** Order of the weekdays on the card: Monday first (0 = Sunday). */
 export const WEEK: number[] = [1, 2, 3, 4, 5, 6, 0];
-/** «Θ4» for room 4, «—» for a person without a room. */
-export const roomTxt = (p: Person) => (p.room == null ? '—' : 'Θ' + p.room);
+/** «Θ4» for room 4 (the own name with the settings `st`, PR 2.29), «—» for a person without a room. */
+export const roomTxt = (p: Person, st?: RoomsIn) => roomWord(st, p.room, st && !roomsOn(st) ? '' : '—');

@@ -9,16 +9,21 @@ import { useWeaponFile } from '../../model/useWeaponFile';
 import type { RegistryModel } from '../../model/useRegistry';
 import { Button, Icon } from '../../../../shared/ui';
 import { HelpPop, MenuBtn, type MenuItem } from '../../../../widgets/registry-kit';
+import { useStore } from '../../../../shared/model';
+import { sideShown } from '../../../../shared/lib/functions';
+import { joinWords } from '../../../../shared/lib/joinWords';
 
 /** The «?»: the explanation of the tab, away from the screen. */
 function HelpBtn({ weapon }: { weapon: boolean }) {
+  const { settings } = useStore().state;
+  const who = joinWords([sideShown(settings, 'p') && 'στρατιώτη', sideShown(settings, 'c') && 'στελέχους'], 'ή');
   return (
     <HelpPop title={weapon ? 'Μητρώο όπλων' : 'Υλικό'}>
       {weapon ? (
         <>
           <p>
-            Όλα τα όπλα της μονάδας, ένα ανά γραμμή. Ο αριθμός όπλου ενός στρατιώτη ή στελέχους (καρτέλα «Όπλα ανά
-            άτομο») είναι το ίδιο όπλο: φαίνεται εδώ από το Δυναμολόγιο και γίνεται εγγραφή του μητρώου όταν το αλλάξεις
+            {'Όλα τα όπλα της μονάδας, ένα ανά γραμμή. Ο αριθμός όπλου ενός ' + who + ' (καρτέλα «Όπλα ανά άτομο»)'}{' '}
+            είναι το ίδιο όπλο: φαίνεται εδώ από το Δυναμολόγιο και γίνεται εγγραφή του μητρώου όταν το αλλάξεις
             (συντήρηση, κατάσταση, παρατηρήσεις…). Ο κάτοχος, ο τύπος και η θέση οπλοβαστού του κύριου όπλου αλλάζουν
             και από τις δύο πλευρές και μένουν πάντα ίδια.
           </p>
@@ -118,6 +123,15 @@ export function RegistryTop({ m, tabs }: RegistryTopProps) {
         <span className="op__sum">{summary(m, weapon)}</span>
         <span className="op__topacts">
           <Button onClick={() => m.setDlg({ t: 'edit' })}>{weapon ? '+ Νέο όπλο' : '+ Νέο υλικό'}</Button>
+          {weapon && (
+            <Button
+              variant="outline"
+              onClick={file.pick}
+              data-tip="Έχει η μονάδα σου δικό της αρχείο οπλισμού; Δείξε τι είναι κάθε φύλλο, στήλη και λέξη. Το αρχείο σου δεν αλλάζει ποτέ"
+            >
+              Αρχείο οπλισμού μονάδας…
+            </Button>
+          )}
           <MenuBtn label="Περισσότερα" items={moreItems} />
         </span>
       </div>

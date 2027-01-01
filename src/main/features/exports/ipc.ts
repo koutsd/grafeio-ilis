@@ -11,10 +11,11 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { dialog, shell } from 'electron';
+import { app, dialog, shell } from 'electron';
 import { LockedError, writeAll } from '../../files';
 import { today, type ISODate } from '../../../shared/dates';
 import type { ExportKind } from '../../../shared/api';
+import { weekOfficer } from '../../../core/model/unit';
 import { cleanHd, hdHeadDate, hdTags, HD_SECTIONS, type HdDoc } from '../../../shared/hd';
 import { headFor } from '../../../shared/docHead';
 import { xlLook } from '../../../shared/xlLook';
@@ -23,6 +24,7 @@ import type { Sig } from '../../../shared/sigs';
 import { designMade, sigsOf } from '../../exports';
 import { checkTemplate, splitWords, templateWords, unknownWarning } from '../../hdDocx';
 import { makeHdDocx } from '../../hdDocxHead';
+import { headWords } from '../../../core/forms/textWords';
 import { handle } from '../../ipc/handle';
 import { outputDir } from '../../app/dirs';
 import { TPL_DIR, TPL_MAX } from '../../app/paths';
@@ -32,6 +34,8 @@ import { fail } from '../commands';
 import { excel, made } from './build';
 import { exportGuarded, printPreview } from './service';
 import { fileNameOf } from '../../../shared/fileNames';
+import { writeTempPrint } from '../reports/printOnly';
+import { saveBuiltinHdTpl } from './hdTplSave';
 
 /**
  * A month book of the cadre (plan, duties): a NEW file for the month `ym` (this month when `ym` is not YYYY-MM). With
@@ -137,7 +141,7 @@ export function registerExportsIpc() {
     }
   });
 }
-/** Registers `exportHd` and `pickHdTpl` (the Ημερήσια Διαταγή Word). */
+/** Registers `exportHd`, `pickHdTpl` and `saveHdTpl` (the Ημερήσια Διαταγή Word). */
 export function registerHdIpc() {
   // Ημερήσια Διαταγή: Word from the template (your own or the built-in one), or printing without Word in the app's
   // print preview
@@ -149,10 +153,12 @@ export function registerHdIpc() {
       if (req.print) {
         // the same print preview as the Excel files (Michael, 4/11): the page becomes an Excel and opens there
         const r = await excel().hdBook(s, req.date, tags, HD_SECTIONS);
-        const hdata = await designMade(r.data, s, 'hd', r.marks, req.headId, hdHeadDate(s.settings, req.date));
-        const [out] = await serial(() => writeAll([{ dir: outputDir(), name: r.name, data: hdata }]));
-        const p = await printPreview(out);
-        return p.ok ? { ok: true, file: out, warnings: [] } : { ok: false, error: 'Δεν άνοιξε η εκτύπωση: ' + p.error };
+        const hdata = await designMade(r.data, s, 'hd', r.marks, req.headId, hdHeadDate(s.settings, req.date), req.date);
+        // no .xlsx stays in the papers folder (P-061): the temp file goes when the print window closes
+        const tmp = await writeTempPrint(app.getPath('temp'), crypto.randomUUID(), r.name, hdata);
+        const p = await printPreview(tmp.file, undefined, tmp.drop);
+        if (!p.ok) tmp.drop();
+        return p.ok ? { ok: true, file: tmp.file, warnings: [] } : { ok: false, error: 'Δεν άνοιξε η εκτύπωση: ' + p.error };
       }
       const own = s.settings.hdTpl?.file;
       let buf: Buffer | null = null;
@@ -169,9 +175,10 @@ export function registerHdIpc() {
       // a designed header: at the {ΚΕΦΑΛΙΔΑ} place of the template (the built-in one has the «ΜΟΝΑΔΑ» line there), else
       // the first item of the document
       const hd = headFor(s.settings, 'hd', req.headId);
-      const data = await makeHdDocx(buf, tags, hd, {
+      const data = await makeHdDocx(buf, tags, hd && headWords(hd, req.date, s), {
         dateText: hdHeadDate(s.settings, req.date),
         font: xlLook(s.settings).font,
+        week: weekOfficer(s.settings),
       });
       const [out] = await serial(() =>
         writeAll([
@@ -188,6 +195,7 @@ export function registerHdIpc() {
       return e instanceof LockedError ? { ok: false, error: e.message, locked: true } : fail(e);
     }
   });
+  handle('saveHdTpl', saveBuiltinHdTpl);
   handle('pickHdTpl', async () => {
     const res = await dialog.showOpenDialog(win!, {
       title: 'Διάλεξε το Word που θα γίνει πρότυπο της Ημερήσιας Διαταγής',

@@ -7,7 +7,14 @@
 //   with every new kv key.
 // Covering test: test/db.test.ts.
 import type { Database } from 'sql.js';
+import type { Patch } from './patch';
+import { entriesOf, isRetiredKv } from './kv';
+import type { Changes } from './journal';
 import { DEFAULT_RULES, DEFAULT_SETTINGS, migrateSettings, type AppState } from '../../../shared/domain';
+import { readViews } from '../../../core/tableview/savedView';
+import { readProposals } from '../../../core/org/proposals';
+import { readOwnFields } from '../../../core/people/ownFields';
+import { readOrders, readOrdersDone } from '../../../core/org/orders';
 import { normNote } from '../../../shared/notes';
 
 /** The kv rows by key, the JSON already parsed. */
@@ -50,6 +57,16 @@ export function applyKv(s: AppState, kv: KvValues): void {
   if (assetLog) s.assetLog = assetLog as AppState['assetLog'];
   const gone = kv.get('gone');
   if (gone) s.gone = gone as AppState['gone']; // an old database has none (core/people/personDelete.ts)
+  const props = kv.get('proposals');
+  if (props) s.proposals = readProposals(props); // an old database has none (core/org/proposals.ts)
+  const ordOut = kv.get('ordersOut');
+  if (ordOut) s.ordersOut = readOrders(ordOut); // an old database has none (core/org/orders.ts)
+  const ordIn = kv.get('ordersIn');
+  if (ordIn) s.ordersIn = readOrdersDone(ordIn);
+  const views = kv.get('tableViews');
+  if (views) s.tableViews = readViews(views); // an old database has none (core/tableview/savedView.ts)
+  const own = kv.get('ownFields');
+  if (own) s.ownFields = readOwnFields(own); // an old database has none (core/people/ownFields.ts)
   const once = kv.get('dutyOnce');
   if (once) s.dutyOnce = once as AppState['dutyOnce']; // an old database has none: every duty counts
   const stay = kv.get('outStay');
@@ -62,8 +79,32 @@ export function applyKv(s: AppState, kv: KvValues): void {
 /**
  * Writes one kv row. A value that is `undefined` has no JSON text and cannot be bound, so its row goes instead (P-243:
  * the state of a new ΕΣΣΟ once lacked `gone` and every start stopped with «tried to bind a value of an unknown type»).
+ * @returns the JSON text written (the journal reuses it), or null when the row was removed.
  */
-export function writeKv(db: Database, key: string, value: unknown): void {
-  if (value === undefined) db.run('DELETE FROM kv WHERE key = ?', [key]);
-  else db.run('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)', [key, JSON.stringify(value)]);
+export function writeKv(db: Database, key: string, value: unknown): string | null {
+  if (value === undefined) {
+    db.run('DELETE FROM kv WHERE key = ?', [key]);
+    return null;
+  }
+  const json = JSON.stringify(value);
+  db.run('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)', [key, json]);
+  return json;
+}
+
+/**
+ * Undo of an action of an older version that changed a retired row (`RETIRED_KV`, not in the state): the entries of the step
+ * go straight back into the row, the other entries stay. Runs inside the transaction of the undo; the change is journaled.
+ */
+export function revertRetired(db: Database, kvd: Patch['kvd'], jr: Changes | null): void {
+  for (const e of kvd || []) {
+    if (!isRetiredKv(e.key)) continue;
+    const row = db.exec('SELECT value FROM kv WHERE key = ?', [e.key])[0]?.values[0]?.[0];
+    const before: unknown = row === undefined ? [] : JSON.parse(String(row));
+    const m = entriesOf(e.key, before);
+    for (const k of e.del) m.delete(k);
+    for (const [k, v] of e.put) m.set(k, v);
+    const after = [...m.values()];
+    const json = writeKv(db, e.key, after); // apart: `jr?.kv(…)` with journal off would not run it
+    jr?.kv(e.key, before, after, json);
+  }
 }

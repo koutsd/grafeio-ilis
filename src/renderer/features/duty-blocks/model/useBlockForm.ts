@@ -27,13 +27,14 @@ export type BlockFormState = ReturnType<typeof useBlockForm>;
  * comes from `reshapeBlock`, exactly as it will be saved.
  * @param b - the block to edit; `undefined` for a new one
  * @param phase - the ΦΡΟΥΡΑ the block belongs to
+ * @param initial - a form to start from instead of the blank or saved one (the wizard «Οδηγός υπηρεσιών» opens a service again)
  */
-export function useBlockForm(b: BlockDef | undefined, phase: Phase) {
+export function useBlockForm(b: BlockDef | undefined, phase: Phase, initial?: BlockF) {
   const { state, today } = useStore();
   const st = state.settings;
   const start = dutyStartOf(st);
   const rotB = isRotating(b);
-  const [f, setF] = useState<BlockF>(() => initialForm(b, st.lists, today));
+  const [f, setF] = useState<BlockF>(() => initial ?? initialForm(b, st.lists, today));
   const set = (patch: Partial<BlockF>) => setF((x) => ({ ...x, ...patch }));
   const used = useMemo(() => new Set(everyBlock(st).flatMap((x) => x.posts.map((p) => p.k))), [st]);
   const seed: BlockDef = b || SEED_BLOCK;
@@ -61,7 +62,14 @@ export function useBlockForm(b: BlockDef | undefined, phase: Phase) {
   const codeErr = b ? '' : codeProblem(st, codeNow, count);
   const newCodes = b ? undefined : codesFor(codeNow, count);
   const why = blockWhy(f, errs.length || !codeErr ? errs : [codeErr]);
-  const cmd = () => blockCommand(b, phase, f, rotB, codeErr ? undefined : newCodes);
+  const cmd = () => blockCommand(
+      b,
+      phase,
+      f,
+      rotB,
+      codeErr ? undefined : newCodes,
+      shown.map((p) => p.k),
+    );
   const own = hkColsOf(st.lists); // the user's own ΗΚΑΙ columns (Ρυθμίσεις › Μονάδα και έντυπα)
   return { b, phase, f, set, posts, shown, errs, others, labels, nums, rotB, start, why, cmd, own, proposal, codeErr };
 }

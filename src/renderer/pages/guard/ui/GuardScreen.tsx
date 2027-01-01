@@ -1,14 +1,19 @@
 // Screen «Υπηρεσίες»: who is on duty each day: the seats of the form, the check, «Ποιος κάνει τι» and the exceptions.
-// Purpose: `GuardScreen`, route `guard`. Tabs Θέσεις · Έλεγχος υπηρεσιών · Ποιος κάνει τι · Εξαιρέσεις (and Excel on a
-//   narrow screen).
+// Purpose: `GuardScreen`, route `guard`. Tabs Θέσεις · Έλεγχος υπηρεσιών · Ποιος κάνει τι · Εξαιρέσεις · Σ.Ι. και καταστάσεις · Ρύθμιση
+//   (PA.6b; and Excel on a narrow screen). For a total of offices and for one office below: the read-only
+//   `GuardTotal` (test/office-guard-outs.test.ts).
 // Does NOT: hold state (model/useGuard.ts), the rules (model/guardView.ts) or the markup of the parts (the other files
 //   of ui/, plain functions called as `{part(G)}` so the render count is the one the screen always had).
 // Owner layer: renderer/pages/guard. Why: moved from screens/guard.ts (Phase 6); htm became TSX with the same markup,
 //   text nodes, keys and hook order. Frozen: key Ν = next empty seat, the seat codes, every `run({ t: … })` command.
 // Covering test: test/screens-main.test.ts, test/status-fix.test.ts, test/ux-names.test.ts,
 //   test/guard-page-view.test.ts.
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { addDays, dm, dow } from '../../../../shared/dates';
 import { AddBlockDialog } from '../../../features/duty-blocks';
+import { OwnStore, PoolStore, useScope } from '../../../shared/model';
+import { OfficeRow } from '../../../widgets/office-row';
+import { seatCounts } from '../model/totalDay';
 import { Button, DateBar, OpenDayNote, Tabs } from '../../../shared/ui';
 import { pickTab, shownTabs } from '../../../shared/lib/shown';
 import { ExportDock, PrintButton, SigsButton, TemplateNote } from '../../../widgets/export';
@@ -17,9 +22,14 @@ import { emptyOn, guardTabs } from '../model/guardView';
 import type { Guard } from '../model/useGuard';
 import { useGuard } from '../model/useGuard';
 import { DutyCheck } from './DutyCheck';
+import { SetupTab } from './setup/SetupTab';
+import { SistatTab } from './setup/SistatTab';
+import { SvcWizardSlot } from './SvcWizardSlot';
 import { DutyHandDialog } from './DutyHandDialog';
 import { FixedDialog } from './FixedDialog';
 import { forceDialog, previewDialog, sheet } from './GuardDialogs';
+import { SpreadLine } from './PoolParts';
+import { GuardTabCtx, poolTab } from '../model/guardTab';
 import { guardHeader } from './GuardHeader';
 import { guardMore } from './GuardMore';
 import { guardLeft } from './GuardLeft';
@@ -52,15 +62,33 @@ function excelTab(G: Guard) {
   );
 }
 
-// What the current tab shows.
-function content(G: Guard, cur: string) {
-  const { nav, mon, who, date, mobile, setProf } = G;
+// A tab that sets up the unit's own men and rules.
+function ownTab(G: Guard, cur: string) {
+  const { who, date, setProf } = G;
   if (cur === 'skips') return <SkipsView onPerson={setProf} />;
   if (cur === 'who') return <WhoDoes key={who.n} date={date} pid={who.pid} />;
+  if (cur === 'sistat') return <SistatTab />;
+  return (
+    <SetupTab
+      onTab={G.setTab}
+      onFixed={() => {
+        G.setTab('posts');
+        G.setFixedOpen('ly');
+      }}
+    />
+  );
+}
+
+// What the current tab shows.
+function content(G: Guard, cur: string) {
+  const { nav, mon, mobile } = G;
+  // L4.3: the set-up of the unit's own men and rules reads the plain state (company men belong to their company)
+  if (cur === 'skips' || cur === 'who' || cur === 'sistat' || cur === 'setup')
+    return <OwnStore>{ownTab(G, cur)}</OwnStore>;
   const check = <DutyCheck onOpen={nav.openPerson} m={mon} onHand={() => G.setHandOpen(true)} />;
   if (mobile) return cur === 'posts' ? guardLeft(G) : cur === 'check' ? check : excelTab(G);
   return cur === 'posts' ? (
-    <div className="guard">
+    <div className="guard guard--docked">
       {guardLeft(G)}
       {guardSide(G)}
     </div>
@@ -97,17 +125,23 @@ function paperDock(G: Guard) {
   );
 }
 
-/** The «Υπηρεσίες» page. */
-export function GuardScreen() {
+// The office buttons of the own screen: the way back to the total (nothing without offices below).
+function SeatOffices({ date }: { date: string }) {
+  const count = useMemo(() => seatCounts(date), [date]);
+  return <OfficeRow count={count} />;
+}
+
+function GuardBody() {
   const G = useGuard();
   const { state, today, date, setDate, tab, setTab, mobile, empty, skipN } = G;
   const { rules, setRules, setFixedOpen, fixedOpen, addOpen, setAddOpen, fr } = G;
-  // a hidden tab (Ρυθμίσεις › Οθόνες και καρτέλες) opens the first shown one; «Excel» on the phone always stays
+  // a hidden tab (Ρυθμίσεις › Λειτουργίες) opens the first shown one; «Excel» on the phone always stays
   const tabs = shownTabs(state.settings, 'guard', guardTabs(empty.length, skipN, mobile));
   const cur = pickTab(state.settings, 'guard', !mobile && tab === 'xl' ? 'posts' : tab);
   return (
-    <div>
+    <div className="guard__page">
       {guardHeader(G)}
+      <SeatOffices date={date} />
       <div className="guard__tabs">
         <Tabs value={cur} onChange={setTab} items={tabs} />
         {guardMore(G)}
@@ -118,10 +152,11 @@ export function GuardScreen() {
             value={date}
             onChange={setDate}
             days={[0, 1, 2, 3, 4, 5, 6].map((i) => addDays(today, i))}
-            count={(d: string) => emptyOn(state, G.posts, d)}
+            count={(d: string) => emptyOn(state, d)}
             broken={G.breakCount}
           />
           <OpenDayNote value={date} onToday={() => setDate(today)} />
+          <SpreadLine text={G.spread} />
         </div>
       )}
       {content(G, cur)}
@@ -129,7 +164,12 @@ export function GuardScreen() {
       {previewDialog(G)}
       {G.once.dialog}
       {G.sw.node}
-      {G.handOpen && <DutyHandDialog ym={G.mon.ym} onClose={() => G.setHandOpen(false)} />}
+      <OwnStore>
+        {G.handOpen && <DutyHandDialog ym={G.mon.ym} onClose={() => G.setHandOpen(false)} />}
+        {fixedOpen && <FixedDialog block={fixedOpen} onClose={() => setFixedOpen(false)} />}
+        {addOpen && <AddBlockDialog onClose={() => setAddOpen(false)} />}
+        <SvcWizardSlot />
+      </OwnStore>
       {G.monthOpen && (
         <MonthFillDialog
           onClose={() => G.setMonthOpen(false)}
@@ -147,13 +187,39 @@ export function GuardScreen() {
           }}
         />
       )}
-      {fixedOpen && <FixedDialog block={fixedOpen} onClose={() => setFixedOpen(false)} />}
-      {addOpen && <AddBlockDialog onClose={() => setAddOpen(false)} />}
       {fr.dialog}
       {forceDialog(G)}
       {G.breaksOpen && <BreaksDialog G={G} />}
       {G.pickK && <SeatPickDialog G={G} k={G.pickK} />}
       {stayAskDialog(G)}
     </div>
+  );
+}
+
+/** The own office's page. A unit with offices below reads the state with their men over it (`PoolStore`, L4.3). */
+function OwnGuard() {
+  const [tab, setTab] = useState('posts');
+  const held = useMemo(() => [tab, setTab] as const, [tab]);
+  // only «Θέσεις» and «Έλεγχος» show the seats with those men: the set-up tabs redraw on the plain state, as fast as before
+  return (
+    <GuardTabCtx.Provider value={held}>
+      <PoolStore on={poolTab(tab)}>
+        <GuardBody />
+      </PoolStore>
+    </GuardTabCtx.Provider>
+  );
+}
+
+// why lazy: only an office with offices below ever draws it
+const GuardTotal = lazy(async () => ({ default: (await import('./GuardTotal')).GuardTotal }));
+
+/** The «Υπηρεσίες» page: the own office's, or the read-only page of a total and of an office below. */
+export function GuardScreen() {
+  const { office, all } = useScope();
+  if (!office && !all) return <OwnGuard />;
+  return (
+    <Suspense fallback={null}>
+      <GuardTotal />
+    </Suspense>
   );
 }

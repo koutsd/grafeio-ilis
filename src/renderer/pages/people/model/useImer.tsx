@@ -8,10 +8,13 @@ import { useMemo, useState } from 'react';
 import { addDays, type ISODate } from '../../../../shared/dates';
 import { platoonShort, platoonsOf, type Person } from '../../../../shared/domain';
 import { imerGrid, imerRange, sumTotals } from '../../../../shared/imer';
+import { monthRange, monthShift } from '../../../../core/statuses/imerMonth';
 import type { Sig } from '../../../../shared/sigs';
 import { useHeadPick } from '../../../entities/doc-head';
+import { dutyShows } from '../../../shared/lib/dutyShows';
 import { useNav, useReadOnly, useStore } from '../../../shared/model';
-import { useToast, warnN, type Toast } from '../../../shared/ui';
+import { useParts, useToast, warnN, type Toast } from '../../../shared/ui';
+import { fileWhere, folderAction } from '../../../shared/lib/folderTail';
 
 /** Asks main for the Excel (or the print) of the shown week and toasts the result. `req.from/to` are ISODate. */
 async function exportImer(
@@ -35,16 +38,20 @@ async function exportImer(
           ? {
               tone: 'warn',
               title: 'Βγήκε, με ' + warnN(r.warnings.length),
-              text: r.file.split(/[\\/]/).pop(),
+              text: fileWhere(r.file),
+              actions: [folderAction()],
               items: r.warnings,
             }
-          : { text: 'Βγήκε ' + r.file.split(/[\\/]/).pop() },
+          : { text: 'Βγήκε ' + fileWhere(r.file), actions: [folderAction()] },
       );
     }
   } finally {
     setXl(false);
   }
 }
+
+/** A total draws this many rows at a time (the totals still count everybody). */
+const TOTAL_STEP = 100;
 
 /** The hooks of the tab: store, nav, toast, dialog switches and the grid of the shown week. */
 export function useImer() {
@@ -56,14 +63,20 @@ export function useImer() {
   const [codes, setCodes] = useState(false);
   const [pick, setPick] = useState<{ p: Person; d: ISODate } | null>(null);
   const all: boolean = !!nav.params.imAll;
-  const { from, to } = imerRange(today, nav.params.imFrom);
-  const units = platoonsOf(state.settings).map((u) => platoonShort(u.name));
+  // P-150: «Όλος ο μήνας» lives only in the route params (screen state), never saved
+  const month: boolean = !!nav.params.imMonth;
+  const base = imerRange(today, nav.params.imFrom);
+  // the month of today until the user moves (on the 3rd of a month the 14 days start in the month before)
+  const { from, to } = month ? monthRange(nav.params.imFrom ? base.from : today) : base;
+  // a total of several offices has its groups by office, so there is no platoon choice
+  const units = state.joined ? [] : platoonsOf(state.settings).map((u) => platoonShort(u.name));
   const unit: string = units.includes(nav.params.imUnit) ? nav.params.imUnit : 'all';
   const st = state;
   const grid = useMemo(
     () => imerGrid(st, from, to, all, today, unit),
     [
       st.people,
+      st.joined,
       st.statuses,
       st.guards,
       st.dutyLog,
@@ -79,7 +92,7 @@ export function useImer() {
     ],
   );
   const n = grid.groups.reduce((a, g) => a + g.g.rows.length, 0);
-  const move = (k: number) => nav.set({ imFrom: addDays(from, 7 * k) });
+  const move = (k: number) => nav.set({ imFrom: month ? monthShift(from, k) : addDays(from, 7 * k) });
   const isDefault = !nav.params.imFrom;
   const req = { from, to, all };
   const go = (print: boolean, sigs?: Sig[], hid?: string) =>
@@ -87,7 +100,9 @@ export function useImer() {
   const sections = grid.groups;
   const total = sections.length > 1 ? sumTotals(sections.map((g) => g.tot)) : null;
   const cols = 5 + grid.days.length;
+  const parts = useParts(n, state.joined ? TOTAL_STEP : undefined);
   return {
+    D: dutyShows(state.settings),
     state,
     today,
     run,
@@ -101,6 +116,7 @@ export function useImer() {
     pick,
     setPick,
     all,
+    month,
     from,
     to,
     units,
@@ -113,6 +129,7 @@ export function useImer() {
     sections,
     total,
     cols,
+    parts,
     // a cell of a read-only office opens nothing: its dialog saves (Office levels 1.7)
     ro: useReadOnly(),
   };

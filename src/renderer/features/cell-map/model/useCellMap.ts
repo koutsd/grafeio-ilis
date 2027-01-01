@@ -15,10 +15,12 @@ import type { ISODate } from '../../../../core/lib/dates';
 import type { MapSlot } from '../../../../core/excel-in/cellMap';
 import { liveGrow, mapServices, type SvcOpt } from '../../../../core/excel-in/cellMapEdit';
 import { listGroups } from '../../../../core/excel-in/cellMapLists';
+import { staleSets, staleText } from '../../../../core/excel-in/cellMapShare';
 import type { MapScreen, MapTried } from '../../../../shared/ipc/cellMap';
 import type { FormKind } from '../../../../shared/sources';
 import { dnTwice } from '../../../../core/excel-in/cellMapDn';
 import { useStore } from '../../../shared/model';
+import type { PendingCopy } from '../../../shared/model';
 import { useToast } from '../../../shared/ui';
 import {
   acceptAll,
@@ -42,6 +44,7 @@ import { carriedNew, movedWhy, MOVED_LATER_DONE } from './moved';
 import { growList, seenDraft, unseenDraft, withSideProps } from './side';
 import { useServicesOld } from './useOld';
 import { useMoved } from './useMoved';
+import { usePlaced } from './usePlaced';
 import { useRows } from './useRows';
 import { useSide } from './useSide';
 
@@ -73,7 +76,7 @@ export function useTrial(form: FormKind) {
 }
 
 /** The sheet of the map and the sheet on the screen. */
-type Lens = MutableRefObject<{ main: string; view: string }>;
+type Lens = MutableRefObject<{ main: string; view: string; texts?: Record<string, string> }>;
 
 /**
  * The draft, the selection and the actions on them. `onEdit` runs on every change of the draft (the trial is stale then).
@@ -108,7 +111,7 @@ function useDraft(onEdit: () => void, lens: Lens) {
       setDirty(unsaved);
     },
     onSel: (refs: string[], add: boolean) => setSel((cur) => pickCells(cur, refs, add)),
-    apply: (add: MapSlot[], drop: string[] = []) => edit((x) => applySlots(x, add, drop)),
+    apply: (add: MapSlot[], drop: string[] = []) => edit((x) => applySlots(x, add, drop, lens.current.texts)),
     accept: (refs: string[]) => edit((x) => acceptProps(x, refs)),
     reject: (refs: string[]) => edit((x) => rejectProps(x, refs)),
     acceptAll: () => edit(acceptAll),
@@ -125,10 +128,15 @@ function useDraft(onEdit: () => void, lens: Lens) {
 }
 
 /**
- * The model of the file: loaded once when the dialog opens, and again for another sheet or services form. `moveTo` =
- * «Μετάφερε τον χάρτη σε αυτό το φύλλο» («Το αρχείο άλλαξε»).
+ * The model of the file: loaded once when the dialog opens (on the services form `first.phase` when a new service waits for
+ * its rows), and again for another sheet or services form. `moveTo` = «Μετάφερε τον χάρτη σε αυτό το φύλλο» («Το αρχείο άλλαξε»).
  */
-function useModel(form: FormKind, file: string | undefined, onLoaded: (model: MapScreen) => void) {
+function useModel(
+  form: FormKind,
+  file: string | undefined,
+  onLoaded: (model: MapScreen) => void,
+  first: { phase?: string } = {},
+) {
   const [model, setModel] = useState<MapScreen | null>(null);
   const [err, setErr] = useState('');
   const load = async (o: { sheet?: string; phase?: string; moveTo?: boolean }) => {
@@ -144,7 +152,7 @@ function useModel(form: FormKind, file: string | undefined, onLoaded: (model: Ma
     }
   };
   useEffect(() => {
-    void load({});
+    void load(first);
   }, []);
   return { model, err, load, setModel };
 }
@@ -215,21 +223,34 @@ export function useCheck(today: ISODate, hasTrial: boolean, run: (day: ISODate) 
 
 /** The save of the draft: main checks it and runs the command `setCellMap`. `onSaved` runs before the dialog closes. */
 function useSave(form: FormKind, file: string | undefined, onSaved: (() => void) | undefined, onClose: () => void) {
-  const { refresh } = useStore();
+  const { refresh, state } = useStore();
   const toast = useToast();
   /**
    * @param later what the user reads after «Αποθήκευση για αργότερα»
    * @param saved runs after a successful save (the draft has nothing to lose then)
+   * @param stay runs instead of closing the dialog (the switch of the sets, PC.5b)
    */
-  return async (model: MapScreen | null, d: Draft, done: boolean, later: string, saved: () => void) => {
+  return async (
+    model: MapScreen | null,
+    d: Draft,
+    done: boolean,
+    later: string,
+    saved: () => void,
+    stay?: () => void,
+  ) => {
     if (!model) return;
     const r = await window.api.mapSave(form, { ...reqOf(file, model, d), done });
     if (!r.ok) return toast({ tone: 'bad', title: 'Δεν έγινε.', text: r.error });
     await refresh();
     saved();
-    toast({ text: done ? SAVED_DONE : later });
+    // the general file: the sets whose row changes are not these ones keep their map, and the user is told
+    const stale = model.setMarks
+      ? staleText(staleSets(state.settings, { hash: model.hash, phase: model.phase, sheet: model.sheet, ops: d.ops }))
+      : '';
+    toast({ text: (done ? SAVED_DONE : later) + (stale ? ' ' + stale : '') });
     onSaved?.();
-    onClose();
+    if (stay) stay();
+    else onClose();
   };
 }
 
@@ -263,12 +284,16 @@ function useOffers(model: MapScreen | null, outs: boolean) {
   return { svcs, lists };
 }
 
+/** What the user reads after «Αποθήκευση για αργότερα»; `moved` = the file changed and the carried map is saved. */
+const laterOf = (moved: boolean) => (moved ? MOVED_LATER_DONE : SAVED_LATER);
+
 /** The hook of the dialog. `onSaved` runs after a successful save, before the dialog closes. */
 export function useCellMap(
   form: FormKind,
   file: string | undefined,
   onSaved: (() => void) | undefined,
   onClose: () => void,
+  pending?: PendingCopy,
 ) {
   const { today, state } = useStore();
   const toast = useToast();
@@ -276,7 +301,7 @@ export function useCellMap(
   const outs = form === 'outs';
   const pic = usePicView();
   const t = useTrial(form);
-  const lens = useRef({ main: '', view: '' });
+  const lens: Lens = useRef({ main: '', view: '' });
   const draft = useDraft(t.clear, lens);
   const { d } = draft;
   const mvd = useMoved();
@@ -285,7 +310,7 @@ export function useCellMap(
     leave();
     rowState.reset();
     mvd.reset(m);
-  });
+  }, pending ? { phase: pending.phase } : {});
   const leave = () => {
     draft.setSel([]);
     t.clear();
@@ -293,7 +318,7 @@ export function useCellMap(
   };
   const other = useSide({ form, file, model, onGo: leave, onProps: draft.addSideProps });
   const { main, view } = other;
-  lens.current = { main, view };
+  lens.current = { main, view, texts: model?.texts };
   const reload = (o: Parameters<typeof load>[0]) => {
     other.reset();
     return load(o);
@@ -323,6 +348,7 @@ export function useCellMap(
     goSide: other.go,
     view,
     rows: rowState.rows,
+    ...usePlaced(pending, { model, d, svcs, onOp: rowState.rows.onOp }), // PC.4a: `placed` = the banner of a new service
     tab: check.tab,
     date: check.date,
     values,
@@ -333,7 +359,7 @@ export function useCellMap(
     why: model ? movedWhy(moved) || whyNotReady(svcs, d, t.trial, outs, old.cells.length) : 'Διαβάζεται το αρχείο',
     old,
     load: reload,
-    save: (done: boolean) => saveMap(model, d, done, mvd.on ? MOVED_LATER_DONE : SAVED_LATER, () => draft.reset()),
+    save: (done: boolean, stay?: () => void) => saveMap(model, d, done, laterOf(mvd.on), () => draft.reset(), stay),
     onTab: check.onTab,
     onDate: check.onDate,
     pickSvc: (value: string) => {

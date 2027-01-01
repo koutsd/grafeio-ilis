@@ -8,7 +8,8 @@
 //   `import { HEADERS } from '.../roster'` keeps working.
 // Covering tests: test/roster-sync.test.ts, test/column-heads.test.ts, test/esso.test.ts.
 import { norm, normGreek } from '../lib/text';
-import type { PKey } from '../people/personal';
+import { FKEYS, type FKey, type PKey } from '../people/personal';
+import { essoPersonTxt, parseEsso } from '../esso/esso';
 
 /**
  * ΔΝ right: a column «ΔΝ» (ΝΑΙ, Χ, ✓…), the word ΔΝ in the remarks, or a sheet «ΔΝ» with a list of names.
@@ -51,7 +52,21 @@ export type Field =
   | 'essos'
   | 'inOn'
   | 'sub'
-  | PKey;
+  | PKey
+  | FKey;
+/** Header patterns of the family fields (PR 2.31), also used by the mapping of the «Προσωπικό» list (`KINDS`). */
+export const FAM_HEADS: Record<FKey, RegExp> = {
+  momPhone: /^(ΤΗΛ\S*|ΚΙΝΗΤΟ)\s+(ΤΗΣ\s+)?ΜΗΤΕΡΑΣ?$|^ΜΗΤΕΡΑ\s*[-:]?\s*(ΤΗΛ\S*|ΚΙΝΗΤΟ)$/,
+  dadPhone: /^(ΤΗΛ\S*|ΚΙΝΗΤΟ)\s+(ΤΟΥ\s+)?ΠΑΤΕΡΑΣ?$|^ΠΑΤΕΡΑΣ\s*[-:]?\s*(ΤΗΛ\S*|ΚΙΝΗΤΟ)$/,
+  matro: /^ΜΗΤΡΩΝΥΜΟ$/,
+  resid: /^ΚΑΤΟΙΚΙΑ\s+ΔΙΑΜΟΝΗΣ$|^ΔΙΑΜΟΝΗ$/,
+};
+/**
+ * The family columns (PR 2.31) of a header row, by their headings (`heads` = the normalised header cells). Used when the user's own
+ * column choice is in force: it was saved before these fields existed, so they are found by heading and the choice wins.
+ */
+export const famCols = (heads: string[]): Partial<Record<FKey, number>> =>
+  Object.fromEntries(FKEYS.map((k) => [k, heads.findIndex((h) => FAM_HEADS[k].test(h))] as const).filter(([, c]) => c >= 0));
 /** Header patterns, tried in this order on the normalised header cell. */
 export const HEADERS: [Field, RegExp][] = [
   ['rank', /^ΒΑΘΜΟΣ$/],
@@ -61,6 +76,8 @@ export const HEADERS: [Field, RegExp][] = [
   ['first', /^ΟΝΟΜΑ$/],
   ['father', /^ΠΑΤΡΩΝΥΜΟ$/],
   ['asm', /^ΑΣΜ$|^Α\.Σ\.Μ\.?$|ΑΡ.*ΜΗΤΡΩΟΥ/],
+  // family fields (PR 2.31) first: «ΤΗΛΕΦΩΝΟ ΜΗΤΕΡΑΣ» must not be taken as the soldier's own phone
+  ...FKEYS.map((k): [Field, RegExp] => [k, FAM_HEADS[k]]),
   ['phone', /ΚΙΝΗΤΟ|ΤΗΛΕΦΩΝΟ/],
   ['room', /^ΘΑΛΑΜΟΣ$/],
   ['si', /^Σ\.?\s*Ι\.?$/],
@@ -106,3 +123,14 @@ export function essosOf(title: string): string {
   const m = /([Α-Δ])\s*['΄’`]?\s*ΕΣΣΟ\s*(\d{4})/.exec(norm(title));
   return m ? m[2] + ' ' + m[1] + '΄' : '';
 }
+
+/** The ΕΣΣΟ of a row's own column as «2026 Γ΄»; '' without the column or with text that is not an ΕΣΣΟ. */
+export const essoCell = (raw: string, hasCol: boolean) => {
+  const e = hasCol ? parseEsso(raw) : null;
+  return e ? essoPersonTxt(e) : '';
+};
+/** `{ fixedNames: n }` for the rows whose name had Latin look-alike letters (P-006), else nothing (the window says it only then). */
+export const fixedCount = (rows: { fixed: boolean }[]): { fixedNames?: number } => {
+  const fixedNames = rows.filter((r) => r.fixed).length;
+  return fixedNames ? { fixedNames } : {};
+};

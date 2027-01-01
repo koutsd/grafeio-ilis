@@ -36,10 +36,15 @@ import { newHeader, planWrite } from './writePlan';
  * The cells for the sheet «ΕΚΤΟΣ ΔΥΝΑΜΗΣ» of the same file. When the user linked that sheet as a kind of its own (`outside`),
  * that writer does it, and here nothing is written.
  */
-function outCells(sheet: RawSheet, b: SourceBinding, s: AppState): { other: OtherCell[]; warn?: string[] } {
+function outCells(
+  sheet: RawSheet,
+  b: SourceBinding,
+  s: AppState,
+  hadRow: number[],
+): { other: OtherCell[]; warn?: string[] } {
   const own = s.settings.sources?.outside;
   if (own && own.file === b.file && own.sheet === sheet.name) return { other: [] };
-  const x = planOutSheet(sheet, s);
+  const x = planOutSheet(sheet, s, hadRow);
   return { other: x.cells, ...(x.warn ? { warn: [x.warn] } : {}) };
 }
 const LINKED = ['rank', 'origin', 'spec', 'last', 'first', 'father', 'asm', 'phone', 'room'];
@@ -86,14 +91,7 @@ export function personSets(
     let ch = false;
     for (const k of fields) {
       if ((c[k] || '') === (o[k] || '') || taken.has(r + ':' + b.cols[k])) continue;
-      const val: WVal =
-        k === 'rank'
-          ? rankCell(p, b)
-          : c[k] === ''
-            ? null
-            : k === 'room'
-              ? Number(c.room)
-              : c[k]; // ΑΣΜ and phone as text (PR 2.3)
+      const val: WVal = k === 'rank' ? rankCell(p, b) : c[k] === '' ? null : k === 'room' ? Number(c.room) : c[k]; // ΑΣΜ and phone as text (PR 2.3)
       if (!same(v[k], val)) {
         out.sets.push({ r, c: b.cols[k], v: val });
         ch = true;
@@ -144,11 +142,16 @@ export function planSource(
     return { ...plan, psnap: {} };
   }
   if (kind === 'people') {
-    const outName = others && outSheetOf(others.map((x) => x.name), b.sheet);
+    const outName =
+      others &&
+      outSheetOf(
+        others.map((x) => x.name),
+        b.sheet,
+      );
     const p = planPeopleWrite(sh, b, s, meta?.snap || snapFromSheet(sh, b, s.people), meta?.keys, {
       outSheet: others ? !!outName : undefined,
     });
-    const out = outName ? outCells(others!.find((x) => x.name === outName)!, b, s) : { other: [] as OtherCell[] };
+    const out = outName ? outCells(others!.find((x) => x.name === outName)!, b, s, p.left) : { other: [] as OtherCell[] };
     return {
       ...(out.other.length ? { other: out.other } : {}),
       sets: p.sets,

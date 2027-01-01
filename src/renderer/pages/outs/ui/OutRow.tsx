@@ -8,22 +8,32 @@ import { memo, useState, type CSSProperties } from 'react';
 import { RkName, rkFull } from '../../../entities/person';
 import { cx } from '../../../shared/lib/cx';
 import { Badge, Button } from '../../../shared/ui';
-import { TYPES, fullName, roomTxt, type Person, type Status } from '../../../../shared/domain';
+import { TYPES, fullName, roomTxt, type Person, type Settings, type Status } from '../../../../shared/domain';
 import { awayName } from '../../../../shared/outsStay';
+import { buttonWarn, pressNotes } from '../model/outsPress';
 import { OUT_OPTS, OUT_OPTS_SAT, type OutVal, type SunWhy } from '../model/view';
 
-const DNSK_TIP =
-  'ΔΝ το Σάββατο και ΔΝ την Κυριακή (μπαίνει μόνη της). Αν την Κυριακή έχει υπηρεσία ή κάτι τον κρατά μέσα, μένει μόνο η ΔΝ του Σαββάτου και γυρίζει Κυριακή πρωί· αν ξεκινά άδεια, φεύγει για άδεια. Τη Δευτέρα γυρνά στην ώρα επιστροφής ΔΝ.';
+const dnskTip = (noGuard?: boolean, noLeave?: boolean) =>
+  'ΔΝ το Σάββατο και ΔΝ την Κυριακή (μπαίνει μόνη της). Αν την Κυριακή ' +
+  (noGuard ? '' : 'έχει υπηρεσία ή ') +
+  'κάτι τον κρατά μέσα, μένει μόνο η ΔΝ του Σαββάτου και γυρίζει Κυριακή πρωί' +
+  (noLeave ? '' : '· αν ξεκινά άδεια, φεύγει για άδεια') +
+  '. Τη Δευτέρα γυρνά στην ώρα επιστροφής ΔΝ.';
 /** Tip of the away label: a person on leave is neither out nor «Παραμένων». */
 export const AWAY_TIP = 'Σε άδεια: δεν είναι ούτε εξοδούχος ούτε παραμένων. Για να μείνει μέσα, άλλαξε την άδεια.';
+const awayTip = (noLeave?: boolean) => (noLeave ? AWAY_TIP.slice(0, AWAY_TIP.indexOf(' Για')) : AWAY_TIP);
 
 /** Props of {@link OutRow}. */
 export interface OutRowProps {
   p: Person;
   unit: string;
+  /** The room settings, for the own room names (PR 2.29). */
+  rooms?: Settings['rooms'];
   style: CSSProperties;
   /** Why the rules keep the person in (`null`: nothing). Such a person can still be picked, with a warning. */
   reason: string | null | undefined;
+  /** PR 2.19 (Q9): «Μόνιμος Λ/Υ: έχει θέση αυτή τη μέρα», a warning only (`null`: nothing). */
+  perm?: string | null;
   /** Leave or hospital at the time of going out, and its sentence. */
   away: Status | undefined;
   awayTxt: string | undefined;
@@ -33,6 +43,8 @@ export interface OutRowProps {
   onOpen: (pid: number) => void;
   /** ΔΝ rights are set for somebody, and not for this person. */
   noDn: boolean;
+  /** PR 2.21: the duty of the next day of a man with «Διανυκτέρευση» («Θ3α 14:00»). */
+  nextDuty?: string | null;
   sat: boolean;
   /** «ΔΝ ΣΚ»: what keeps the person in on Sunday, or that a leave starts then. */
   sun: SunWhy | null;
@@ -43,11 +55,14 @@ export interface OutRowProps {
   /** The day's note, written in brackets next to the status («ΔΝ (ΙΑΤΡΟΣ ΣΤΕΠ)», Michael 18/10). */
   note: string;
   onNote: (pid: number, v: string) => void;
+  /** «Υπηρεσίες» / the leaves are closed: the tips do not name them. */
+  noGuard?: boolean;
+  noLeave?: boolean;
 }
 
 /** The line of one person. */
 export const OutRow = memo(function OutRow(props: OutRowProps) {
-  const { p, unit, style, reason, auto, away, awayTxt, value, changed, onSet, onOpen, noDn, sat, sun, wkNote, note, onNote } =
+  const { p, unit, rooms, style, reason, perm, auto, away, awayTxt, value, changed, onSet, onOpen, noDn, nextDuty, sat, sun, wkNote, note, onNote, noGuard, noLeave } =
     props;
   // «+ Παρατήρηση»: the field shows when the person has a note, or after the click (UX v2 step 3)
   const [noting, setNoting] = useState(false);
@@ -60,13 +75,13 @@ export const OutRow = memo(function OutRow(props: OutRowProps) {
           </b>
         </button>
         <small>
-          {roomTxt(p)} · {unit}
+          {[roomTxt(p, { rooms }), unit].filter(Boolean).join(' · ')}
           {p.dn ? ' · δικαίωμα ΔΝ' : ''}
           {wkNote && ' · από ΔΝ ΣΚ'}
           {away ? (
             <>
               {' · '}
-              <span className="orow__away" data-tip={AWAY_TIP}>
+              <span className="orow__away" data-tip={awayTip(noLeave)}>
                 {awayTxt}
               </span>
             </>
@@ -84,6 +99,14 @@ export const OutRow = memo(function OutRow(props: OutRowProps) {
                 </span>
               </>
             )
+          )}
+          {perm && !away && !reason && (
+            <>
+              {' · '}
+              <span className="orow__warn" data-tip="Η μόνιμη θέση ισχύει και αυτή τη μέρα. Μπορεί να βγει έξοδο, αλλά η θέση του μένει.">
+                ⚠ {perm}
+              </span>
+            </>
           )}
           {value === 'DNSK' && sun && (
             <>
@@ -104,6 +127,14 @@ export const OutRow = memo(function OutRow(props: OutRowProps) {
               </span>
             </>
           )}
+          {pressNotes({ value, reason, noDn, nextDuty }).map((n) => (
+            <span key={n.text}>
+              {' · '}
+              <span className="orow__warn" data-tip={n.tip}>
+                ⚠ {n.text}
+              </span>
+            </span>
+          ))}
         </small>
       </div>
       {noting || note ? (
@@ -132,7 +163,11 @@ export const OutRow = memo(function OutRow(props: OutRowProps) {
         <Badge
           tone="dn"
           className="orow__auto"
-          data-tip="Βγαίνει μόνος του: δεν έχει υπηρεσία ούτε κατάσταση που τον κρατά μέσα. Πάτα «Μένει» ή «ΔΝ» για να το αλλάξεις"
+          data-tip={
+            'Βγαίνει μόνος του: δεν έχει ' +
+            (noGuard ? '' : 'υπηρεσία ούτε ') +
+            'κατάσταση που τον κρατά μέσα. Πάτα «Μένει» ή «ΔΝ» για να το αλλάξεις'
+          }
         >
           αυτόματα
         </Badge>
@@ -140,19 +175,15 @@ export const OutRow = memo(function OutRow(props: OutRowProps) {
       {/* biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with role="group" as before */}
       <div className="ui-seg ui-seg--sm" role="group" aria-label={'Έξοδος ' + rkFull(p)}>
         {(sat ? OUT_OPTS_SAT : OUT_OPTS).map((o) => {
-          const warn =
-            o.value && reason
-              ? 'Δεν βγαίνει έξοδο (' + reason + '): θα ζητηθεί επιβεβαίωση'
-              : (o.value === 'DN' || o.value === 'DNSK') && noDn
-                ? 'Δεν έχει δικαίωμα ΔΝ: θα ζητηθεί επιβεβαίωση'
-                : undefined;
+          const warn = buttonWarn(o.value, { reason, noDn, nextDuty });
           const aw: Status | null = o.value ? null : away || null;
           return (
             <button
               key={o.value}
               type="button"
               className={aw ? 'is-away is-away--' + TYPES[aw.type].tone : warn ? 'is-warn' : 'is-nowarn'}
-              data-tip={aw ? AWAY_TIP : warn || (o.value === 'DNSK' ? DNSK_TIP : undefined)}
+              data-tip={aw ? awayTip(noLeave) : warn || (o.value === 'DNSK' ? dnskTip(noGuard, noLeave) : undefined)}
+              aria-label={warn ? o.label + ': ' + warn : undefined}
               aria-pressed={(value || '') === o.value}
               onClick={() => onSet(p.id, o.value || null)}
             >

@@ -8,6 +8,8 @@
 //   texts are the same, the open table now comes from the page (`OpenPick`), which also shows its people at the right.
 // Covering test: test/rep-page.test.ts, test/report-blank.test.ts, test/reports-tables.test.ts,
 //   test/reports-pick-step.test.ts.
+import { fnShown } from '../../../../shared/lib/functions';
+import { useStore } from '../../../../shared/model';
 import { blankN, splitOk, type Report } from '../../../../../shared/reports';
 import { Alert, Segmented } from '../../../../shared/ui';
 import type { OpenPick } from '../../model/openPick';
@@ -60,8 +62,8 @@ function subNote({ t, n }: OpenPick, r: Report) {
       {n}
       {t.title ? ' «' + t.title + '»' : ''}
       {' ('}
-      {kindLbl(t.kind).toLowerCase()}): για την ίδια μέρα με τον πρώτο. Μπαίνουν όλοι όσοι περνούν τους όρους ή οι πρώτοι
-      Ν· τυχαίοι μόνο στον πρώτο πίνακα.
+      {kindLbl(t.kind).toLowerCase()}): για την ίδια μέρα με τον πρώτο. Μπαίνουν όλοι όσοι περνούν τους όρους ή οι
+      πρώτοι Ν· τυχαίοι μόνο στον πρώτο πίνακα.
       {r.split && r.split !== 'none' && splitOk(t.kind)
         ? ' Με χωριστά φύλλα ανά ομάδα, ο καθένας μπαίνει στο φύλλο της ομάδας του.'
         : ''}
@@ -70,7 +72,25 @@ function subNote({ t, n }: OpenPick, r: Report) {
 }
 
 // a «Κενός πίνακας» with no list: nobody is picked
-function noneNote({ t, n }: OpenPick, r: Report) {
+function noneNote({ t, n }: OpenPick, r: Report, hkai: boolean) {
+  if (t ? t.hk : r.hk)
+    return (
+      <Alert tone="info">
+        {'Οι γραμμές του πίνακα ' +
+          n +
+          ' βγαίνουν από ' +
+          (hkai ? 'την ΗΚΑΙ' : 'τα δεδομένα της μέρας') +
+          ', για τη μέρα του εντύπου: δεν διαλέγεις άτομα εδώ.'}
+      </Alert>
+    );
+  if (t ? t.ana : r.ana)
+    return (
+      <Alert tone="info">
+        {'Οι γραμμές του πίνακα ' +
+          n +
+          ' βγαίνουν από τις «Αναλύσεις», για τη μέρα του εντύπου: δεν διαλέγεις άτομα εδώ.'}
+      </Alert>
+    );
   return t ? (
     <Alert tone="info">
       {'Ο πίνακας '}
@@ -101,16 +121,15 @@ export interface PickTableProps {
 export function PickTable({ r, upd, open, onDraw }: PickTableProps) {
   const { mode, t, tr, p } = open;
   const first = !t;
+  const hkai = fnShown(useStore().state.settings, 'hkai');
   if (mode === 'main' && p) return <StepPick r={tr} upd={open.upd} p={p} onDraw={onDraw} />;
   return (
     <div className="stack">
-      {mode === 'none' && noneNote(open, r)}
+      {mode === 'none' && noneNote(open, r, hkai)}
       {first && dayRow(r, upd)}
       {mode === 'src' && srcNote(open, r)}
       {mode === 'sub' && subNote(open, r)}
-      {mode !== 'none' && p && (
-        <StepPick key={tr.id} r={tr} upd={open.upd} p={p} sub={true} bsrc={mode === 'src'} />
-      )}
+      {mode !== 'none' && p && <StepPick key={tr.id} r={tr} upd={open.upd} p={p} sub={true} bsrc={mode === 'src'} />}
     </div>
   );
 }

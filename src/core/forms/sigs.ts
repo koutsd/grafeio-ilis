@@ -33,7 +33,10 @@ export const SIG_FORMS: SigForm[] = [
   'cadreLeave',
   'cadrePlan',
   'cadreDuty',
+  'dutyTotals',
   'monthCal',
+  'unitSum',
+  'personCard',
   'assets',
   'vehicles',
   'reports',
@@ -54,7 +57,9 @@ export const MADE_FORMS: SigForm[] = [
   'cadreLeave',
   'cadrePlan',
   'cadreDuty',
+  'dutyTotals',
   'monthCal',
+  'unitSum',
   'assets',
   'vehicles',
 ];
@@ -74,7 +79,10 @@ const BASE: Record<Exclude<SigForm, 'reports'>, Sig[]> = {
   cadreLeave: [],
   cadrePlan: [],
   cadreDuty: [],
+  dutyTotals: [],
   monthCal: [],
+  unitSum: [],
+  personCard: [S('Ο', 'ΑΛΧΙΑΣ ΙΛΗΣ'), S('Ο', 'ΔΙΟΙΚΗΤΗΣ ΙΛΗΣ')],
   assets: [],
   vehicles: [],
   imer: [S('Ο', 'ΟΥΛΑΜΑΓΟΣ'), S('Ο', 'ΔΚΤΗΣ ΙΛΗΣ')],
@@ -98,7 +106,10 @@ export const sigLabel = (f: SigForm, hk = 'ΗΚΑΙ') =>
     cadreLeave: 'Άδειες και απαλλαγές στελεχών',
     cadrePlan: 'Πρόγραμμα αδειών στελεχών',
     cadreDuty: 'Υπηρεσίες στελεχών',
+    dutyTotals: 'Έλεγχος υπηρεσιών περιόδου',
     monthCal: 'Ημερολόγιο μήνα στρατιωτών',
+    unitSum: 'Συγκεντρωτική δύναμη',
+    personCard: 'Ατομική καρτέλα',
     assets: 'Μητρώο οπλισμού και υλικού',
     vehicles: 'Κατάσταση οχημάτων',
     reports: 'Έντυπα',
@@ -176,3 +187,6 @@ export const sigsText = (list: Sig[]) =>
   list.length
     ? list.map((x) => [x.art, x.title].filter(Boolean).join(' ') + (x.name ? ' (' + x.name + ')' : '')).join(' · ')
     : 'καμία';
+/** `sigsText` for the screen: the posts in the words of the unit kind, as `SigEditor` shows them and the paper has them. */
+export const sigsTextFor = (st: Pick<Settings, 'unitKind'>, list: Sig[]) =>
+  sigsText(list.map((x) => ({ ...x, title: unitText(x.title, unitKindOf(st)) })));

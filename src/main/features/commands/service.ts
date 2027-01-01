@@ -17,7 +17,11 @@ import { nowHM, today } from '../../../shared/dates';
 import type { CmdResult } from '../../../shared/api';
 import type { AppState, AuditEntry } from '../../../shared/domain';
 import { HISTORY_AMBIENT, applyAmbient } from '../../../core/ambient';
+import { commandMask, droppedNote, ownFieldGuard, proposeTo, viewGuard } from '../../app/deskGuard';
+import type { ProposeTo } from '../../../shared/ipc/results';
 import { store } from '../../app/state';
+import { poolsNow } from '../org/poolCache';
+import { runOnPools } from './onPools';
 
 /** What the command rules need from the outside: the local date (`ISODate`) and a fresh unique id. */
 export const ctx = () => ({ today: today(), newId: () => crypto.randomUUID() });
@@ -85,11 +89,31 @@ export const fail = (e: unknown): { ok: false; error: string } => ({
  * Never throws: a failure (including a rolled-back write) comes back as `{ ok: false, error }`.
  * @returns the command's message for the user (Greek) on success.
  */
-export function runCmd(cmd: Command): { ok: true; text: string } | { ok: false; error: string } {
+export function runCmd(
+  cmd: Command,
+): { ok: true; text: string; proposeTo?: ProposeTo } | { ok: false; error: string; proposeTo?: ProposeTo } {
   try {
     const prev = store.state;
     applyAmbient(prev, HISTORY_AMBIENT); // ΗΚΑΙ or ΗΚΑΛ in the history texts
-    const r = apply(store.state, cmd, ctx());
+    const r = runOnPools(prev, poolsNow(), (s) => apply(s, cmd, ctx())); // L4.2: the unit's duty commands see the pools
+    // L3.2: an office with desks keeps only the parts of the areas this desk owns (null at once with no desks)
+    // L3.5a: orders from the office above (`takeOrders`) are never cut: the higher office wins
+    // L3.8 / L3.9: a field or a saved view of another desk (or one that came from above) is not changed by this desk
+    const other = r.state !== store.state && cmd.t !== 'takeOrders' && cmd.t !== 'takeSharedViews' && cmd.t !== 'takeExt';
+    const fieldNo = other ? ownFieldGuard(prev, r.state) || viewGuard(prev, r.state) : null;
+    if (fieldNo) return { ok: false, error: fieldNo };
+    const mask = other ? commandMask(prev, r.state) : null;
+    // L3.4: a refusal or a cut of ONE other desk's area can be sent to that desk as a proposal (null with no desks)
+    if (mask && !mask.ok) {
+      const to = proposeTo(prev, r.state, cmd);
+      return { ok: false, error: mask.error, ...(to && { proposeTo: to }) };
+    }
+    let offer: ProposeTo | null = null;
+    if (mask?.dropped.length) {
+      offer = proposeTo(prev, r.state, cmd, mask.dropped);
+      r.state = mask.state;
+      r.text = [r.text, droppedNote(mask.dropped)].filter(Boolean).join(' ');
+    }
     const changed = r.state !== store.state;
     // one database write to disk per action, not one per history row; if it is not written, everything rolls back
     store.transact(
@@ -119,7 +143,7 @@ export function runCmd(cmd: Command): { ok: true; text: string } | { ok: false; 
       !!(changed || r.text || r.extra?.length),
     );
     if (changed) applied(prev, store.state);
-    return { ok: true, text: r.text };
+    return { ok: true, text: r.text, ...(offer && { proposeTo: offer }) };
   } catch (e) {
     return fail(e);
   }

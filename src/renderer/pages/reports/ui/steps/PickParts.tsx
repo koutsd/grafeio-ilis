@@ -11,15 +11,21 @@ import { sortsOf, type RepPick } from '../../../../../shared/reports';
 import { PersonPicker } from '../../../../entities/person';
 import { Icon, Segmented, Switch } from '../../../../shared/ui';
 import { moreWords } from '../../model/pickRows';
+import { statusWords } from '../../model/repShown';
 import { gWords, setMode, type CondSet, type StepPickModel } from '../../model/stepPick';
 import { addRow, condRows } from './PickConds';
 
 // «Μόνο όσα δηλώθηκαν τη μέρα του εντύπου»
-function stNewBox({ pk, upd }: StepPickModel) {
+function stNewBox({ pk, upd, state }: StepPickModel) {
+  const one = statusWords(state.settings, false);
+  const many = statusWords(state.settings, true);
   return (
     <label
       className="ui-checkrow"
-      data-tip="Οι όροι ιατρικό, ποινή, άδεια, εισαγωγή και οι στήλες καταστάσεων κοιτάνε μόνο όσα ξεκινούν τη μέρα του εντύπου, όχι ό,τι ισχύει γενικά."
+      data-tip={
+        (one ? 'Οι όροι ' + one + ' και οι' : 'Οι') +
+        ' στήλες καταστάσεων κοιτάνε μόνο όσα ξεκινούν τη μέρα του εντύπου, όχι ό,τι ισχύει γενικά.'
+      }
     >
       <input
         type="checkbox"
@@ -27,7 +33,7 @@ function stNewBox({ pk, upd }: StepPickModel) {
         checked={!!pk.stNew}
         onChange={(e) => upd({ pick: { ...pk, stNew: e.target.checked ? true : undefined } })}
       />
-      Μόνο όσα δηλώθηκαν τη μέρα του εντύπου (ιατρικά, ποινές, άδειες, εισαγωγές)
+      {'Μόνο όσα δηλώθηκαν τη μέρα του εντύπου' + (many ? ' (' + many + ')' : '')}
     </label>
   );
 }
@@ -182,8 +188,8 @@ export function randomOpts({ pk, set, soldiers }: StepPickModel) {
       </div>
       <p className="note">
         Η κλήρωση φαίνεται δεξιά, στο «Ποιοι μπαίνουν»: εκεί αλλάζεις έναν, τον βγάζεις, βάζεις όποιον θέλεις ή την
-        τραβάς ξανά. Αυτοί ακριβώς βγαίνουν με το «Αποθήκευση και Βγάλε». Τις επόμενες φορές, από το «Βγάλε…» της λίστας,
-        γίνεται νέα κλήρωση και τη βλέπεις πριν βγει.
+        τραβάς ξανά. Αυτοί ακριβώς βγαίνουν με το «Αποθήκευση και Βγάλε». Τις επόμενες φορές, από το «Βγάλε…» της
+        λίστας, γίνεται νέα κλήρωση και τη βλέπεις πριν βγει.
       </p>
     </div>
   );

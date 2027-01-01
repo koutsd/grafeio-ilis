@@ -11,9 +11,13 @@ import type { Cadre, CadreService } from '../model/cadreRecord';
 import type { AppState } from '../model/state';
 import { cadreStatusOn } from './cadre';
 import { dutyIndex, monthLimit } from './dutyCount';
-import { dutyCfgOf, isOff, live, personOf, runsOn, serviceOf } from './dutyCfg';
+import { dutyCfgOf, groupsOf, isOff, svcLimitOf, live, personOf, runsOn, serviceOf } from './dutyCfg';
 import { monthOf } from './plan';
 import { inText } from '../lib/text';
+import { overText, svcOver } from './svcLimit';
+import { measureBlocks, type NightDuties } from './measures';
+import { scheduleNights } from './nightDuties';
+import { siBlock, stDoes } from './cadreWhoRules';
 
 /** The kind of a reason. */
 export type ReasonCode =
@@ -25,6 +29,9 @@ export type ReasonCode =
   | 'none'
   | 'only'
   | 'no24'
+  | 'measure'
+  | 'skip'
+  | 'si'
   | 'offonly'
   | 'days'
   | 'rest'
@@ -49,6 +56,9 @@ export const RESTRICTION_CODES: ReasonCode[] = [
   'none',
   'only',
   'no24',
+  'measure',
+  'skip',
+  'si',
   'offonly',
   'days',
 ];
@@ -64,10 +74,16 @@ function serviceReasons(s: AppState, c: Cadre, date: ISODate, svc: CadreService)
   const p = personOf(s, c.id);
   const out: Reason[] = [];
   const sg = cfg.groups.find((g) => g.services.some((v) => v.id === svc.id));
-  if (p.group && sg && sg.id !== p.group)
+  const mine = groupsOf(p);
+  if (mine.length && sg && !mine.includes(sg.id))
     out.push({
       code: 'group',
-      text: 'Είναι στην ομάδα «' + (cfg.groups.find((g) => g.id === p.group)?.name || '?') + '», όχι «' + sg.name + '»',
+      text:
+        (mine.length > 1 ? 'Είναι στις ομάδες «' : 'Είναι στην ομάδα «') +
+        mine.map((id) => cfg.groups.find((g) => g.id === id)?.name || '?').join('», «') +
+        '», όχι «' +
+        sg.name +
+        '»',
     });
   if (svc.offOnly && !isOff(s, c))
     out.push({ code: 'offonly', text: 'Η υπηρεσία «' + svc.name + '» είναι μόνο για αξιωματικούς' });
@@ -78,13 +94,23 @@ function serviceReasons(s: AppState, c: Cadre, date: ISODate, svc: CadreService)
     });
   return out;
 }
-// The reasons from the member: status, «Δεν θέλει υπηρεσία», days he does not want, light duties.
-function personReasons(s: AppState, c: Cadre, date: ISODate, svc?: CadreService): Reason[] {
+/**
+ * The reasons from the member: status, «Δεν θέλει υπηρεσία», days he does not want, light duties, measures and «Ποιος κάνει τι».
+ * Exported for PA.5 (the cell «μέτρο» of the cadre «Ποιος κάνει τι» reads the same rules).
+ */
+export function personReasons(
+  s: AppState,
+  c: Cadre,
+  date: ISODate,
+  svc?: CadreService,
+  nights?: NightDuties,
+): Reason[] {
   const cfg = dutyCfgOf(s.settings);
   const p = personOf(s, c.id);
   const out: Reason[] = [];
   const st = cadreStatusOn(s, c.id, date);
-  if (st && st.col !== 'yp')
+  // PA.6a: «Σ.Ι. και καταστάσεις» can say «Ναι» for this service; with no `svc` the status always counts, as before
+  if (st && st.col !== 'yp' && !(svc && stDoes(s, st.abs.kind, st.col, svc.id)))
     out.push({
       code: 'state',
       text: 'Έχει ' + inText(st.label) + ' ' + dm(st.abs.from) + (st.abs.to !== st.abs.from ? '–' + dm(st.abs.to) : ''),
@@ -109,6 +135,16 @@ function personReasons(s: AppState, c: Cadre, date: ISODate, svc?: CadreService)
       text:
         'Όχι 24ωρες' + (p.no24.why ? ' (' + p.no24.why + ')' : '') + (p.no24.until ? ' ως ' + dmy(p.no24.until) : ''),
     });
+  // PA.5: «Ποιος κάνει τι»: a service he never does (no measure, no end)
+  if (svc && p.skip?.includes(svc.id))
+    out.push({ code: 'skip', text: 'Δεν κάνει ' + svc.short + ' (Ποιος κάνει τι)' });
+  // PA.6a: the Σ.Ι. of the member (optional): «Σ.Ι. και καταστάσεις»
+  const siText = svc ? siBlock(s, c, svc) : null;
+  if (siText) out.push({ code: 'si', text: siText });
+  // PA.4: the ready and own measures, after the four built-in ones (each keeps its own rule above)
+  const hits = measureBlocks(s, c.id, svc, date, false, nights);
+  // two ready measures say the same words (no name): once is enough
+  out.push(...[...new Set(hits.map((h) => h.text))].map((text): Reason => ({ code: 'measure', text })));
   return out;
 }
 // Rest and a second duty on the same day: from the index (the schedule and the posts of the soldiers together).
@@ -154,7 +190,8 @@ export function eligibility(
   const out: Reason[] = [];
   if (!c.active) out.push({ code: 'inactive', text: 'Εκτός δύναμης' });
   if (svc) out.push(...serviceReasons(s, c, date, svc));
-  out.push(...personReasons(s, c, date, svc), ...restReasons(s, c, date, opt.ignore));
+  const nights = scheduleNights(s, opt.ignore);
+  out.push(...personReasons(s, c, date, svc, nights), ...restReasons(s, c, date, opt.ignore));
   if (svc) {
     const full = (s.cadreDuties || []).filter(
       (x) => x.date === date && x.svc === svc.id && x.id !== opt.ignore && x.cid !== c.id,
@@ -170,18 +207,15 @@ export function eligibility(
     .get(c.id)
     ?.get(date)
     ?.roster.some((y) => y.id !== opt.ignore && svc && y.svc === svc.id);
-  const after = lim.done + (dup ? 0 : 1);
-  if (after > lim.effBase + lim.extra)
-    out.push({
-      code: 'over2',
-      strong: true,
-      text: 'Πάνω από το όριο και το έξτρα: ' + after + ' από ' + lim.effBase + '+' + lim.extra,
-    });
-  else if (after > lim.effBase)
-    out.push({
-      code: 'over',
-      text:
-        'Πάνω από το όριο: ' + after + ' από ' + lim.effBase + (lim.extra ? ' (+' + lim.extra + ' αν χρειαστεί)' : ''),
-    });
+  const own = svc ? svcOver(s, c.id, svc, date, { ignore: opt.ignore, dup: !!dup }) : null;
+  // a service with its own limit («Λ/Υ ως 6») is judged only by it; the group limit stays for every other service
+  if (own) out.push({ code: 'over2', strong: true, text: svc?.short + ': ' + overText(own.after, own.limit) });
+  else if (svcLimitOf(svc) == null) {
+    const after = lim.done + (dup ? 0 : 1);
+    if (after > lim.effBase + lim.extra)
+      out.push({ code: 'over2', strong: true, text: overText(after, lim.effBase, lim.extra) });
+    else if (after > lim.effBase)
+      out.push({ code: 'over', text: 'Στο έξτρα: ' + overText(after, lim.effBase, lim.extra) });
+  }
   return out;
 }

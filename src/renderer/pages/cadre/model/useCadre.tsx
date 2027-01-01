@@ -6,16 +6,20 @@
 // Covering test: test/screens-main.test.ts, test/cadre-page-view.test.ts.
 import { useDeferredValue, useMemo, useState } from 'react';
 import type { Cadre, CadreAbs } from '../../../../shared/domain';
-import { orderedCadre, type CadreFilter } from '../../../../shared/cadre';
+import type { CadreFilter } from '../../../../shared/cadre';
+import { screenCadre } from '../../../../core/cadre/rankOrder';
 import { addDays } from '../../../../shared/dates';
 import { noteIndex } from '../../../../shared/notes';
 import type { Sig } from '../../../../shared/sigs';
 import { useHeadPick } from '../../../entities/doc-head';
-import { useNav, useReadOnly, useScope, useStore } from '../../../shared/model';
+import { useNav, useOfficeKinds, useOrg, useReadOnly, useScope, useStore } from '../../../shared/model';
+import { officeColHead, totalColHead } from '../../../shared/lib/officeWords';
 import { useToast } from '../../../shared/ui';
 import { exportCadreXl } from './exportCadre';
 import { useLeaveCols } from './useLeaveCols';
 import { activeParts, cadreStatusMap, cadreSub, countsPerFilter, dateLabel, filterRows, reorderIds } from './view';
+
+const NO_OFFICES: NonNullable<ReturnType<typeof useScope>['all']> = [];
 
 /**
  * The first hooks of the screen: store, nav, toast, search, the day, the dialogs, the member list and the note marks.
@@ -34,7 +38,11 @@ function useCadreBase() {
   const [stFor, setStFor] = useState<{ c: Cadre; abs?: CadreAbs } | null>(null);
   const [xl, setXl] = useState(false);
   const hp = useHeadPick('cadre');
-  const all = useMemo(() => orderedCadre(state.cadreList), [state.cadreList]);
+  // P-014: the page lists by rank then name; the papers keep `orderedCadre` (core/cadre/rankOrder.ts)
+  const all = useMemo(
+    () => screenCadre(state.cadreList, state.settings.lists),
+    [state.cadreList, state.settings.lists],
+  );
   const marks = useMemo(() => noteIndex(state.notes, today), [state.notes, today]);
   const store = { state, today, run, nav, toast };
   const search = { q, setQ, dq, filter, date, days };
@@ -90,9 +98,16 @@ export function useCadre() {
       id,
       rows.map((r) => r.id),
     );
-  const sub = cadreSub(active, counts, dateLbl);
+  const sub = cadreSub(active, counts, dateLbl, readOnly);
   const parts = activeParts(filter, dateLbl, dq);
   const dragging = { drag, setDrag, over, setOver, move, end };
-  const view = { stOf, counts, rows, active, sub, parts, dateLbl, card, openCard, withOffice, readOnly };
+  // M7a: the level below the own office; in a total the level of the offices listed
+  const self = useOrg().org?.self;
+  const offices = useScope().all;
+  const kinds = useOfficeKinds(offices ?? NO_OFFICES);
+  const subHead = offices
+    ? totalColHead(self ? [self, ...offices] : offices, new Set((state.cadreList ?? []).map((c) => c.sub ?? '')), kinds)
+    : officeColHead(self);
+  const view = { subHead, stOf, counts, rows, active, sub, parts, dateLbl, card, openCard, withOffice, readOnly };
   return { ...b, ...dragging, ...view, ...leave, setFilter, clear, exportXl };
 }

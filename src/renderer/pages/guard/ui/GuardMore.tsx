@@ -6,6 +6,7 @@
 // Owner layer: renderer/pages/guard. Why: these controls were spread over the header, the bar and the foot of the seats.
 // Covering test: test/ux-more-menu.test.ts, test/screens-main.test.ts.
 import { RULE_TXT, strictTxt } from '../../../../shared/rulesText';
+import { shownRules } from '../../../shared/lib/dutyShows';
 import { MoreMenu } from '../../../shared/ui';
 import { opState } from '../model/rulesView';
 import type { Guard } from '../model/useGuard';
@@ -19,11 +20,11 @@ async function toggleStrict(G: Guard) {
   const { state, run, toast } = G;
   const on = !state.rules.strictUnarmed;
   const nr = { ...state.rules, strictUnarmed: on };
-  if (await run({ t: 'setRules', rules: nr, text: RULE_TXT(nr, state.settings) }, false))
+  if (await run({ t: 'setRules', rules: nr, text: RULE_TXT(shownRules(nr, state.settings), state.settings) }, false))
     toast({
       text:
         'Αυστηρά Άοπλοι: ' +
-        (on ? 'ανοιχτό. Ισχύει στην αυτόματη συμπλήρωση και στο «Επόμενος».' : 'κλειστό, κανονική σειρά.'),
+        (on ? 'ανοιχτό. Ισχύει στην αυτόματη συμπλήρωση και στη λίστα «Μπορούν».' : 'κλειστό, κανονική σειρά.'),
     });
 }
 
@@ -40,13 +41,18 @@ export function guardMore(G: Guard) {
           key: 'fill',
           title: 'Συμπλήρωση',
           rows: [
-            {
-              key: 'rooms',
-              label: 'Συμπλήρωσε μόνο από θαλάμους…',
-              value: fr.onlyRooms.length ? fr.lbl : undefined,
-              tip: ROOMS_TIP,
-              onClick: () => fr.open(),
-            },
+            // with 0 rooms there is nothing to choose (PR 2.29)
+            ...(fr.rooms
+              ? [
+                  {
+                    key: 'rooms',
+                    label: 'Συμπλήρωσε μόνο από θαλάμους…',
+                    value: fr.onlyRooms.length ? fr.lbl : undefined,
+                    tip: ROOMS_TIP,
+                    onClick: () => fr.open(),
+                  },
+                ]
+              : []),
             {
               key: 'strict',
               label: 'Αυστηρά Άοπλοι',
@@ -72,7 +78,7 @@ export function guardMore(G: Guard) {
             {
               key: 'rules',
               label: 'Κανόνες υπηρεσιών…',
-              tip: 'Ισχύουν: ' + RULE_TXT(state.rules, state.settings),
+              tip: 'Ισχύουν: ' + RULE_TXT(shownRules(state.rules, state.settings), state.settings),
               onClick: () => setRules(true),
             },
             {
@@ -80,6 +86,12 @@ export function guardMore(G: Guard) {
               label: 'Νέα υπηρεσία…',
               tip: 'Π.χ. σκοπιά, πύλη, ΤΑΕ. Μπαίνει στο έντυπο σε δική της γραμμή.',
               onClick: () => setAddOpen(true),
+            },
+            {
+              key: 'wizard',
+              label: 'Οδηγός υπηρεσιών…',
+              tip: 'Νέο σετ υπηρεσιών ή πολλές υπηρεσίες μαζί, με έλεγχο στο τέλος. Τίποτα δεν αποθηκεύεται πριν το τέλος.',
+              onClick: () => G.nav.set({ svcwiz: '1' }),
             },
           ],
         },

@@ -3,7 +3,8 @@
 //   `run` / `undo` / `undoMark` / `refresh` / `sync`.
 // Does NOT: render, route or bind keys; it never computes rules (the main process owns the state and the rules).
 // Owner layer: renderer/app. Why: this was the body of Root; the provider stays a three-line component.
-// Covering test: test/screens-main.test.ts (renders App on this store), test/ipc-contract.test.ts (window.api shape).
+// Covering test: test/screens-main.test.ts (renders App on this store), test/ipc-contract.test.ts (window.api shape),
+//   test/higher-office-fresh.test.ts (`dayCheck` and `sync` pass the guard of a copy: they are the own office's).
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import type { Boot, CmdResult } from '../../shared/api';
 import type { AppState, AuditEntry } from '../../shared/domain';
@@ -14,6 +15,7 @@ import { clockChanged } from '../clock';
 import { useToast } from '../ui';
 import { useToday } from './hooks';
 import { holdPrefetch } from './prefetch';
+import { proposeActions } from './proposeActions';
 import type { StoreValue } from './store';
 
 /** The audit list keeps this many entries; the main process sends more only on a full refresh. */
@@ -43,12 +45,14 @@ function useCommands(cur: Latest, merge: Merge) {
         release();
       }
       if (!r.ok) {
-        toast({ tone: 'bad', title: 'Δεν έγινε.', text: r.error });
+        toast({ tone: 'bad', title: 'Δεν έγινε.', text: r.error, actions: proposeActions(cmd, r.error, r.proposeTo) });
         return null;
       }
       const next = merge(r);
       lastRef.current = r.text || '';
-      if (okText !== false && (okText || r.text)) toast({ text: okText || r.text });
+      // L3.4: a command cut by the desk guard («Δεν άλλαξαν: …») offers the proposal for the part that did not change
+      if (r.proposeTo) toast({ tone: 'warn', text: r.text, actions: proposeActions(cmd, r.text, r.proposeTo) });
+      else if (okText !== false && (okText || r.text)) toast({ text: okText || r.text });
       return next;
     },
     [toast, merge],
@@ -125,6 +129,7 @@ export function useStoreValue(initial: Boot): StoreValue {
     setAudit(audit);
     return state;
   }, []);
+  const { run, undo, undoMark, sync, lastText } = useCommands(cur, merge);
   // When the day changes (the app was left open since yesterday) the main process runs the day's jobs (expiries,
   // backup) and sends what changed. Not on first open: boot has just arrived.
   const bootDay = useRef(today);
@@ -135,11 +140,13 @@ export function useStoreValue(initial: Boot): StoreValue {
         (r) => {
           if (r.ok) merge(r);
         },
-        () => refresh(),
+        // a failed job: take what did change. Not `refresh`: `boot` is blocked while a copy is shown
+        () => sync(),
       );
     }
   }, [today]);
-  const { run, undo, undoMark, sync, lastText } = useCommands(cur, merge);
+  // L3.3a: rows of another desk went into the database (main did it, not a command): fetch what changed, no restart
+  useEffect(() => window.api.onRemote?.(() => void sync()), [sync]);
   return useMemo<StoreValue>(
     () => ({ state, audit, boot, today, tomorrow: addDays(today, 1), run, lastText, undo, undoMark, refresh, sync }),
     [state, audit, boot, today, run, lastText, undo, undoMark, refresh, sync],

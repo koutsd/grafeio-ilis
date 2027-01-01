@@ -1,92 +1,31 @@
-// The four steps of the «Νέα ΕΣΣΟ» wizard and its footer buttons, as plain functions of the wizard model.
-// Purpose: `stepOne` … `stepFour` and `wizardFooter`, called by `NewEssoWizard` as `{stepOne(m, info)}`.
+// Steps 2 and 4 of the «Νέα ΕΣΣΟ» wizard and its footer buttons, as plain functions of the wizard model.
+// Purpose: `stepTwo` (the archive, shown as step 4), `stepThree` (the soldiers' Excel, shown as step 2) and `wizardFooter`;
+//   step 1 is NewEssoFirst.tsx, step 5 NewEssoCheck.tsx.
 // Does NOT: hold state (model/useNewEsso.ts) or open the dialog (NewEssoWizard.tsx).
 // Owner layer: renderer/pages/settings. Why: moved verbatim from screens/esso.ts (Phase 6); plain functions, not
 //   components, so the render counts stay the ones of the htm version.
 // Covering test: test/screens-dialogs-shell.test.ts (snapshot esso-NewEssoWizard), test/settings-esso-view.test.ts.
 import type { ChangeEvent } from 'react';
 import { dmy } from '../../../../../shared/dates';
-import { leavePlan } from '../../../../../core/esso/stayPlan';
 import { essoName } from '../../../../../shared/esso';
 import { newStem } from '../../../../../shared/fileNames';
 import type { EssoInfo } from '../../../../../shared/api';
-import { HK, UNIT_KINDS, reportOf, unitSettingsFor, type UnitKind } from '../../../../../shared/unit';
-import { UnitNumsField } from './UnitNums';
-import { UnitKindField } from '../../../../features/hk-rows';
+import { HK } from '../../../../../shared/unit';
+import { fnShown } from '../../../../shared/lib/functions';
 import { Alert, Badge, Button, Segmented, Why } from '../../../../shared/ui';
-import type { useNewEsso } from '../../model/useNewEsso';
-import { EssoFields } from './EssoFields';
+import type { EssoStepId } from '../../model/essoView';
+import type { WizardModel } from './wizardModel';
+import { FastTable } from './NewEssoFast';
 
-export type WizardModel = ReturnType<typeof useNewEsso>;
+export type { WizardModel };
 
-/** Step 1 «ΕΣΣΟ»: which ΕΣΣΟ starts, where the unit is and the header of the forms. */
-export function stepOne(m: WizardModel, info: EssoInfo) {
-  const { cur, e, setE, u, setU, same } = m;
-  return (
-    <>
-      <div className="field">
-        <span className="field__label">Ποια ΕΣΣΟ ξεκινά;</span>
-        <EssoFields v={e} onChange={setE} id="ne-y" />
-        <span className="field__help">Τωρινή: {cur ? essoName(cur) : 'δεν έχει οριστεί'}. Προτείνεται η επόμενη.</span>
-      </div>
-      <UnitKindField
-        value={u.unitKind}
-        onChange={(k: UnitKind) => setU({ ...u, unitKind: k, ...unitSettingsFor(u, k) })}
-      />
-      <UnitNumsField value={u} kind={u.unitKind} onChange={setU} idPrefix="ne-num" />
-      <div className="field">
-        <span className="field__label">Κεφαλίδα εντύπων και μονάδα στον τίτλο της {reportOf(u)}</span>
-        <div className="field-row">
-          {[0, 1, 2].map((i) => (
-            <input
-              key={i}
-              className="ui-input"
-              aria-label={'Κεφαλίδα, γραμμή ' + (i + 1)}
-              style={{ flex: 1, minWidth: '140px' }}
-              value={u.unit[i]}
-              onChange={(ev: ChangeEvent<HTMLInputElement>) => {
-                const x = [...u.unit] as [string, string, string];
-                x[i] = ev.target.value;
-                setU({ ...u, unit: x });
-              }}
-            />
-          ))}
-          <input
-            className="ui-input"
-            aria-label="Μονάδα στον τίτλο"
-            style={{ flex: 1, minWidth: '120px' }}
-            value={u.unitName}
-            onChange={(ev: ChangeEvent<HTMLInputElement>) => setU({ ...u, unitName: ev.target.value })}
-          />
-        </div>
-        <span className="field__help">
-          «ΗΜΕΡΗΣΙΑΣ ΑΝΑΦΟΡΑΣ {u.unitName} ΤΗΣ …». Ισχύουν για όλα τα Excel της νέας ΕΣΣΟ· αλλάζουν και μετά από
-          Ρυθμίσεις › Μονάδα και έντυπα.
-        </span>
-      </div>
-      {same && (
-        <Alert tone="warn">
-          <span>Είναι η ίδια με την τωρινή. Αν θες μόνο να διορθώσεις το όνομα, κλείσε και πάτα «Διόρθωση».</span>
-        </Alert>
-      )}
-      <Alert tone="warn">
-        <span>
-          <b>Φεύγουν όσοι δεν τσεκάρεις στο επόμενο βήμα.</b> Από τους {info.people} στρατιώτες της τωρινής ΕΣΣΟ φεύγουν
-          μαζί με τις καταστάσεις, τις υπηρεσίες, τις αιτήσεις, την {HK()} και το ιστορικό τους. Όλα κρατιούνται πρώτα
-          στο αρχείο και ξαναφορτώνονται από την «Επαναφορά ΕΣΣΟ».
-        </span>
-      </Alert>
-      <p className="note">
-        Μένουν: κεφαλίδα και μονάδα, υπηρεσίες και κωδικοί, κανόνες, λίστες, Σ.Ι., αργίες, στελέχη, έντυπα. Το έντυπο
-        υπηρεσιών ξεκινά με τη φάση ΣΒΕΝ, όπως κάθε νέα ΕΣΣΟ. Αν θες τη ΣΠΕΝ, την αλλάζεις από Υπηρεσίες › Θέσεις.
-      </p>
-    </>
-  );
-}
-
-/** Step 2 «Αρχείο τωρινής»: the archive folder and what goes into it. */
+/** Step 4 «Αρχείο τωρινής»: the archive folder and what goes into it. */
 export function stepTwo(m: WizardModel, info: EssoInfo) {
-  const { cur, today, root, setRoot, choose } = m;
+  const { cur, today, root, setRoot, choose, state } = m;
+  const hkai = fnShown(state.settings, 'hkai');
+  const guard = fnShown(state.settings, 'guard', 'p');
+  const holds = ['στρατιώτες', 'καταστάσεις', guard && 'υπηρεσίες', hkai && HK(), 'ιστορικό'].filter(Boolean);
+  const papers = [guard && 'ΦΡΟΥΡΑ', hkai && HK(), fnShown(state.settings, 'outs') && 'εξοδούχοι'].filter(Boolean);
   return (
     <>
       <div className="field">
@@ -107,7 +46,7 @@ export function stepTwo(m: WizardModel, info: EssoInfo) {
       <div className="field">
         <span className="field__label">Τι μπαίνει στο αρχείο</span>
         <ul className="hist">
-          <li>Η βάση της εφαρμογής (στρατιώτες, καταστάσεις, υπηρεσίες, {HK()}, ιστορικό)</li>
+          <li>Η βάση της εφαρμογής ({holds.join(', ')})</li>
           {info.files.map((f) => (
             <li key={f.label + f.file}>
               {f.label}
@@ -126,15 +65,15 @@ export function stepTwo(m: WizardModel, info: EssoInfo) {
           {!info.files.length && <li className="muted">Κανένα Excel δεν είναι συνδεδεμένο.</li>}
         </ul>
         <span className="field__help">
-          Τα έντυπα που βγήκαν (ΦΡΟΥΡΑ, {HK()}, εξοδούχοι) δεν αντιγράφονται· μένουν εκεί που είναι:{' '}
-          {info.outDirs.join(' · ')}.
+          Τα έντυπα που βγήκαν{papers.length ? ' (' + papers.join(', ') + ')' : ''} δεν αντιγράφονται· μένουν εκεί που
+          είναι: {info.outDirs.join(' · ')}.
         </span>
       </div>
     </>
   );
 }
 
-/** Step 3 «Excel νέας»: the folder of the new Excel files and the Δυναμολόγιο (empty, or the sergeant's file). */
+/** Step 2 «Στρατιώτες» (the old «Excel νέας»): the folder of the new Excel files and the Δυναμολόγιο (empty, or the sergeant's file). */
 /** The optional file name of the new empty roster; empty = the default name (shown in the box). */
 function rosterNameField(m: WizardModel) {
   const { settings, e, u, today, rosName, setRosName } = m;
@@ -156,8 +95,31 @@ function rosterNameField(m: WizardModel) {
   );
 }
 
+/** The three choices of «Δυναμολόγιο»: the sergeant's Excel, the fast table, or a new file with no soldiers. */
+function RosterChoice({ m }: { m: WizardModel }) {
+  const { ros, setRos, fast, setFast, pickRoster } = m;
+  return (
+    <Segmented
+      value={ros ? 'file' : fast ? 'fast' : 'new'}
+      onChange={(v: string) => {
+        if (v === 'file') {
+          pickRoster();
+          return;
+        }
+        setRos(null);
+        setFast(v === 'fast');
+      }}
+      items={[
+        { value: 'file', label: 'Έχω το Excel της νέας ΕΣΣΟ…' },
+        { value: 'fast', label: 'Γράψε τους γρήγορα' },
+        { value: 'new', label: 'Νέο, χωρίς στρατιώτες' },
+      ]}
+    />
+  );
+}
+
 export function stepThree(m: WizardModel, info: EssoInfo) {
-  const { e, setE, dir, setDir, ros, setRos, target, rosEsso, choose, pickRoster } = m;
+  const { e, setE, dir, setDir, ros, fast, target, rosEsso, choose, pickRoster } = m;
   return (
     <>
       <div className="field">
@@ -176,23 +138,13 @@ export function stepThree(m: WizardModel, info: EssoInfo) {
           )}
         </div>
         <span className="field__help">
-          Γίνεται ο φάκελος των αρχείων: εκεί πηγαίνουν από τώρα και τα έντυπα που βγάζεις, όχι πια στον φάκελο ή στο USB
-          της προηγούμενης ΕΣΣΟ.
+          Γίνεται ο φάκελος των αρχείων: εκεί πηγαίνουν από τώρα και τα έντυπα που βγάζεις, όχι πια στον φάκελο ή στο
+          USB της προηγούμενης ΕΣΣΟ.
         </span>
       </div>
       <div className="field">
         <span className="field__label">Δυναμολόγιο</span>
-        <Segmented
-          value={ros ? 'file' : 'new'}
-          onChange={(v: string) => {
-            if (v === 'new') setRos(null);
-            else pickRoster();
-          }}
-          items={[
-            { value: 'new', label: 'Νέο, χωρίς στρατιώτες' },
-            { value: 'file', label: 'Έχω το Excel της νέας ΕΣΣΟ…' },
-          ]}
-        />
+        <RosterChoice m={m} />
         {ros ? (
           <span className="field__help">
             <b>{ros.file}</b>: {ros.active} σε δύναμη από {ros.total}
@@ -204,12 +156,17 @@ export function stepThree(m: WizardModel, info: EssoInfo) {
               Άλλο αρχείο
             </Button>
           </span>
+        ) : fast ? (
+          <span className="field__help">
+            Ένας πίνακας: γράφεις ή επικολλάς γραμμές από Excel (Ctrl+V). Φτιάχνεται ΔΥΝΑΜΟΛΟΓΙΟ {essoName(e)} με
+            αυτούς.
+          </span>
         ) : (
           <span className="field__help">
-            Φτιάχνεται κενό ΔΥΝΑΜΟΛΟΓΙΟ {essoName(e)} με όλα τα φύλλα του. Τους στρατιώτες τους γράφεις μετά σε πίνακα,
-            τον έναν κάτω από τον άλλον (Γρήγορη εισαγωγή), ή με εισαγωγή.
+            Φτιάχνεται κενό ΔΥΝΑΜΟΛΟΓΙΟ {essoName(e)} με όλα τα φύλλα του. Τους βάζεις μετά, έναν έναν.
           </span>
         )}
+        {!ros && fast && <FastTable m={m} />}
         {!ros && rosterNameField(m)}
         {ros?.warnings.map((w) => (
           <Alert key={w} tone="warn">
@@ -228,63 +185,18 @@ export function stepThree(m: WizardModel, info: EssoInfo) {
           </Alert>
         )}
       </div>
-      <p className="note">
-        Φτιάχνεται επίσης ο ΕΛΕΓΧΟΣ ΥΠΗΡΕΣΙΩΝ {essoName(e)} με το φύλλο του μήνα. Όλα συνδέονται μόνα τους στα «Αρχεία
-        Excel».
-      </p>
+      {fnShown(m.state.settings, 'guard', 'p') && (
+        <p className="note">
+          Φτιάχνεται επίσης ο ΕΛΕΓΧΟΣ ΥΠΗΡΕΣΙΩΝ {essoName(e)} με το φύλλο του μήνα. Όλα συνδέονται μόνα τους στα «Αρχεία
+          Excel».
+        </p>
+      )}
     </>
   );
 }
 
-/** The sentence of the «Κατάλαβα» box: how many soldiers go. */
-function goText(m: WizardModel): string {
-  const n = leavePlan(m.state, m.stay, m.today).going;
-  return n === 0 ? 'Κατάλαβα: δεν φεύγει κανένας στρατιώτης' : 'Κατάλαβα: φεύγουν ' + n + ' στρατιώτες της τωρινής ΕΣΣΟ';
-}
-
-/** Step 5 «Επιβεβαίωση»: the summary and the «Κατάλαβα» box that unlocks the start button. */
-export function stepFour(m: WizardModel) {
-  const { cur, e, u, root, target, ros, ack, setAck, stay } = m;
-  return (
-    <>
-      <ul className="hist">
-        <li>
-          Ξεκινά η <b>{essoName(e)}</b>
-          {cur ? ' (μετά την ' + essoName(cur) + ')' : ''}.
-        </li>
-        <li>
-          Μονάδα: <b>{UNIT_KINDS.find((k) => k.id === u.unitKind)!.label}</b>, αναφορά <b>{reportOf(u)}</b>
-          {' της '}
-          {u.unitName}.
-        </li>
-        <li>
-          Αρχείο της τωρινής στο <span className="plan__fn">{root}</span>
-        </li>
-        <li>
-          Νέα Excel στο <span className="plan__fn">{target}</span>
-          {': '}
-          {ros ? ros.file + ' (' + ros.active + ' στρατιώτες)' : 'κενό Δυναμολόγιο'} και έλεγχος υπηρεσιών
-        </li>
-        <li>{stay.size ? 'Μένουν ' + stay.size + ' στρατιώτες με ό,τι έχουν.' : 'Δεν μένει κανένας στρατιώτης.'}</li>
-      </ul>
-      <label className="rule">
-        <input
-          type="checkbox"
-          className="ui-check"
-          checked={ack}
-          onChange={(ev: ChangeEvent<HTMLInputElement>) => setAck(ev.target.checked)}
-        />
-        <span>
-          <b>{goText(m)}</b>
-          <small>Δεν αναιρείται με το «Αναίρεση»· γυρνά πίσω μόνο με την «Επαναφορά ΕΣΣΟ».</small>
-        </span>
-      </label>
-    </>
-  );
-}
-
-/** The buttons under the wizard: «Άκυρο» + «Συνέχεια» on step 1, «Πίσω» + «Συνέχεια», then «Πίσω» + the start button. */
-export function wizardFooter(m: WizardModel, onClose: () => void) {
+/** The buttons under the wizard: «Άκυρο» + «Συνέχεια» on step 1, «Πίσω» + «Συνέχεια» (and «Παράλειψη θαλάμων» on the rooms), then «Πίσω» + the start button. */
+export function wizardFooter(m: WizardModel, onClose: () => void, steps: { id: EssoStepId }[]) {
   const { e, step, setStep, setErr, ack, busy, start } = m;
   const back = (
     <Button
@@ -305,9 +217,20 @@ export function wizardFooter(m: WizardModel, onClose: () => void) {
       </Button>
       <Button onClick={() => setStep(2)}>Συνέχεια</Button>
     </>
-  ) : step < 5 ? (
+  ) : step < steps.length ? (
     <>
       {back}
+      {steps[step - 1].id === 'rooms' && (
+        <Button
+          variant="ghost"
+          onClick={() => {
+            m.skipRooms();
+            setStep(step + 1);
+          }}
+        >
+          Παράλειψη θαλάμων
+        </Button>
+      )}
       <Button onClick={() => setStep(step + 1)}>Συνέχεια</Button>
     </>
   ) : (

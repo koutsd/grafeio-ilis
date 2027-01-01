@@ -10,7 +10,7 @@
     </div>
     <input type="search" class="ui-input settings__search" aria-label="Αναζήτηση ρύθμισης" placeholder="Βρες ρύθμιση…" value=""/>
     <span class="settings__total">
-      45 ρυθμίσεις
+      55 ρυθμίσεις
     </span>
   </div>
   <div class="settings__grid">
@@ -23,6 +23,9 @@
       </button>
       <button type="button" class="settings__navitem">
         Υπηρεσίες
+        <span class="settings__moved">
+           · μεταφέρθηκαν
+        </span>
       </button>
       <button type="button" class="settings__navitem">
         Έξοδοι και ΗΚΑΙ
@@ -42,13 +45,13 @@
     </nav>
     <div class="settings__body">
       <div class="stack">
-        <div class="next-step next-step--warn" role="status">
+        <div class="next-step next-step--ok" role="status">
           <span class="next-step__sign" aria-hidden="true">
-            !
+            ✓
           </span>
           <div class="next-step__text">
             <p class="next-step__title">
-              Λείπει 1 πράγμα για να δουλέψει όλη η εφαρμογή
+              Τα πρώτα βήματα είναι έτοιμα
             </p>
             <p class="next-step__sub">
               Πρώτα βήματα: η μονάδα, οι θάλαμοι και το Δυναμολόγιο.
@@ -95,17 +98,62 @@
           <li class="set-row">
             <div class="set-row__txt">
               <b class="set-row__title">
-                ⚠ Το Δυναμολόγιο από Excel
+                ✓ Το Δυναμολόγιο από Excel
               </b>
               <span class="set-row__text">
                 Φέρνεις τους στρατιώτες από το Excel που έχεις ήδη.
               </span>
               <span class="set-row__now">
-                Τώρα: Δεν έχεις φέρει ακόμα Δυναμολόγιο από Excel
+                Τώρα: 12 στρατιώτες στη δύναμη. Μπορείς να συνδέσεις και Excel…
               </span>
             </div>
             <div class="set-row__acts">
-              <button type="button" class="ui-btn ui-btn--outline ui-btn--sm" aria-label="Άνοιξε ›: ⚠ Το Δυναμολόγιο από Excel">
+              <button type="button" class="ui-btn ui-btn--outline ui-btn--sm" aria-label="Άλλαξε: ✓ Το Δυναμολόγιο από Excel">
+                Άλλαξε
+              </button>
+            </div>
+          </li>
+          <li class="set-row">
+            <div class="set-row__txt">
+              <b class="set-row__title">
+                Οδηγός πρώτου ανοίγματος
+              </b>
+              <span class="set-row__text">
+                Οι 8 ερωτήσεις του πρώτου ανοίγματος: δουλειά, λειτουργία, γραφείο, μονάδα, όνομα, επικεφαλίδες, θάλαμοι. Ξεκινά από τις τωρινές τιμές.
+              </span>
+            </div>
+            <div class="set-row__acts">
+              <button type="button" class="ui-btn ui-btn--outline ui-btn--sm" aria-label="Άνοιξε ›: Οδηγός πρώτου ανοίγματος">
+                Άνοιξε ›
+              </button>
+            </div>
+          </li>
+          <li class="set-row">
+            <div class="set-row__txt">
+              <b class="set-row__title">
+                Οδηγός ΗΚΑΙ
+              </b>
+              <span class="set-row__text">
+                Τα πέντε βήματα της ΗΚΑΙ: χαρτί, γραμμές και στήλες, κεφαλίδα και υπογραφές, πίσω σελίδα, δοκιμή με τη σημερινή μέρα.
+              </span>
+            </div>
+            <div class="set-row__acts">
+              <button type="button" class="ui-btn ui-btn--outline ui-btn--sm" aria-label="Άνοιξε ›: Οδηγός ΗΚΑΙ">
+                Άνοιξε ›
+              </button>
+            </div>
+          </li>
+          <li class="set-row">
+            <div class="set-row__txt">
+              <b class="set-row__title">
+                Οδηγός υπηρεσιών
+              </b>
+              <span class="set-row__text">
+                Νέο σετ υπηρεσιών ή πολλές νέες υπηρεσίες με τη σειρά, με έλεγχο του εντύπου στο τέλος. Ανοίγει στις Υπηρεσίες.
+              </span>
+            </div>
+            <div class="set-row__acts">
+              <button type="button" class="ui-btn ui-btn--outline ui-btn--sm" aria-label="Άνοιξε ›: Οδηγός υπηρεσιών">
                 Άνοιξε ›
               </button>
             </div>
@@ -204,7 +252,7 @@
                 Ίλη ή λόχος, κεφαλίδα, τόπος, τίτλος και λογότυπο, ΕΣΣΟ, θάλαμοι και ουλαμοί, στελέχη ανά βαθμό, οθόνες που φαίνονται
               </span>
               <span class="settings__card-link">
-                9 ρυθμίσεις ›
+                12 ρυθμίσεις ›
               </span>
             </button>
           </li>
@@ -230,7 +278,7 @@
                 Ώρες εξόδου ανά μέρα, θάλαμοι ΣΚ, ώρα ΗΚΑΙ, ενότητες και γραμμές ΗΚΑΙ, μορφή Εξοδούχων
               </span>
               <span class="settings__card-link">
-                7 ρυθμίσεις ›
+                11 ρυθμίσεις ›
               </span>
             </button>
           </li>
@@ -243,7 +291,7 @@
                 Βαθμοί, Ο/Σ, είδη άδειας και ιατρικών (κείμενο στην ΗΚΑΙ, μόνο σημείωση), κωδικοί ημερολογίου
               </span>
               <span class="settings__card-link">
-                3 ρυθμίσεις ›
+                6 ρυθμίσεις ›
               </span>
             </button>
           </li>

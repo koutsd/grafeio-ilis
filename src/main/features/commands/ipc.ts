@@ -1,6 +1,6 @@
 // The IPC handlers of the command service: run a command, sync, daily check, undo.
 //
-// Purpose: `registerCommandsIpc` registers `run`, `sync`, `dayCheck` and `undo` on their contract channels.
+// Purpose: `registerCommandsIpc` registers `run`, `viewCmd`, `sync`, `dayCheck` and `undo` on their contract channels.
 // Does NOT: run the Excel auto-write itself or know how it works: what `undo` and `dayCheck` need from it
 //   (`AutoWriteHooks`) is passed in by main.ts from `features/autowrite`, which imports this feature (its daily job
 //   runs commands), so this one cannot import it back.
@@ -11,8 +11,10 @@
 import { nowHM, today } from '../../../shared/dates';
 import type { CmdResult } from '../../../shared/api';
 import type { Command } from '../../../shared/commands';
+import { USER_VIEW_CMDS, type ViewCmd } from '../../../core/commands/viewCmds';
 import type { AppState } from '../../../shared/domain';
 import type { ListKind } from '../../../shared/sources';
+import { patchRefusal } from '../../app/deskGuard';
 import { store } from '../../app/state';
 import { handle } from '../../ipc/handle';
 import { fail, reply, runCmd } from './service';
@@ -54,6 +56,12 @@ export function registerCommandsIpc(
       ? fail('Αυτή η ρύθμιση αλλάζει μόνο από τα Αρχεία Excel / τους Φακέλους')
       : answer(runCmd(cmd)),
   );
+  // the OWN saved views while the data of another office is shown (the guard blocks `run` there)
+  handle('viewCmd', (_e, cmd: ViewCmd) => {
+    if (!USER_VIEW_CMDS.includes(cmd?.t)) return fail('Αυτή η εντολή δεν γίνεται από εδώ.');
+    const r = runCmd(cmd);
+    return r.ok ? { ok: true as const, text: r.text, views: store.state.tableViews ?? [] } : r;
+  });
   handle('sync', () => reply(''));
   // a new day with the app open: the day's jobs now (not within 10 minutes) and only what changed
   handle('dayCheck', () => {
@@ -72,6 +80,9 @@ export function registerCommandsIpc(
           last.text +
           '». Δες το Ιστορικό.',
       };
+    // L3.2: an action can be undone only while this desk still owns the areas it changed
+    const why = patchRefusal(last.patch, store.state.settings);
+    if (why) return { ok: false, error: why };
     try {
       const prev = store.state;
       store.transact(

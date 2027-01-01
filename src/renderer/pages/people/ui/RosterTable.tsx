@@ -39,9 +39,9 @@ function heading(m: PeopleModel, k: string, l: string, tip = l) {
 export function RosterTable({ m }: { m: PeopleModel }) {
   const { rows, height, rowH, stOf, lists, open, narrow, withSt, filter, unit, room, dq, sort, nav, marks } = m;
   const { unitMode, withSub, noPR, date } = m;
-  const [base, baseMin] = gridOf(narrow, withSt, unitMode, withSub, noPR, m.all);
-  const cw = useColWidths(PEOPLE_COLS, base, baseMin, gridKeys(narrow, withSt, unitMode, withSub, noPR));
-  const cols = colsOf(narrow, unitMode, withSub, noPR);
+  const [base, baseMin] = gridOf(narrow, withSt, unitMode, withSub, noPR, m.all, m.noCols);
+  const cw = useColWidths(PEOPLE_COLS, base, baseMin, gridKeys(narrow, withSt, unitMode, withSub, noPR, m.noCols));
+  const cols = colsOf(narrow, unitMode, withSub, noPR, m.all ? m.subHead : undefined, m.noCols);
   return (
     // biome-ignore lint/a11y/useSemanticElements: frozen DOM, a div with role="table" as before
     <div className="ptable ptable--roster" role="table" aria-rowcount={rows.length} style={colsStyle(cw.grid)}>
@@ -82,6 +82,8 @@ export function RosterTable({ m }: { m: PeopleModel }) {
                 pick={m.pick.picking}
                 ticked={m.pick.picked.has(p.id)}
                 onTick={m.pick.toggle}
+                ess={m.E.mark(p.id)}
+                noDn={!m.D.outs}
               />
             )}
           />

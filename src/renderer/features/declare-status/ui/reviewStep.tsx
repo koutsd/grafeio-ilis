@@ -11,9 +11,14 @@ import { timesTxt } from '../../../../shared/hours';
 import { upperOrd } from '../../../../shared/text';
 import { HK } from '../../../../shared/unit';
 import { RkName, rkShort } from '../../../entities/person';
-import { ChangePlanList } from '../../../entities/status';
+import { ChangePlanList, openPlanFiles } from '../../../entities/status';
+import { fnShown } from '../../../shared/lib/functions';
+import { openLong } from '../../../shared/lib/openSide';
+import { joinWords } from '../../../shared/lib/joinWords';
 import { Alert, Badge, Button, Dialog } from '../../../shared/ui';
 import type { ChangeEvent } from 'react';
+import { noteWords } from '../model/openWords';
+import type { DepEnd } from '../model/derive';
 import type { Declare } from '../model/useDeclare';
 import type { StepChrome } from './chrome';
 import type { ReactNode } from 'react';
@@ -72,7 +77,9 @@ function reviewIntro(d: Declare, stBadges: ReactNode) {
                 : 'Άδεια: ' + cmd.kind
               : med
                 ? med.name + (med.warn ? '' : ' (σαν ' + t.label + ')')
-                : t.long}
+                : cmd.type === 'APS' && cmd.kind
+                  ? cmd.kind
+                  : openLong(state.settings, t.long)}
           </Badge>
         )}{' '}
         {one ? (
@@ -120,6 +127,20 @@ function reviewIntro(d: Declare, stBadges: ReactNode) {
   );
 }
 
+/** Why the days of a penalty are not the written ones. */
+function depWhy(x: DepEnd, written: string, guard: boolean): string {
+  if (x.from !== written) return ', μετά την ποινή που έχει ήδη.';
+  const duty = x.why.some((w) => w === 'duty' || w === 'night');
+  // a closed «Υπηρεσίες» is not named: only that the day moved
+  if (duty && !guard) return ': η λήξη μετακινείται.';
+  const reasons = [
+    duty && 'έχει υπηρεσία ή βραδινή εκπαίδευση μέσα στις μέρες της ποινής',
+    x.why.includes('nos') && 'οι μέρες στο νοσοκομείο δεν μετράνε',
+    x.why.includes('pun') && 'πρώτα εκτίεται η βαρύτερη ποινή',
+  ].filter(Boolean);
+  return reasons.length ? ', γιατί ' + reasons.join(' και ') + '.' : '.';
+}
+
 /** The lines written to the medical list, the deprivation end dates and the note-only notice. */
 function reviewDetails(d: Declare) {
   const { pm, cmd, medPicks, noteInfo, open, depEnds } = d;
@@ -159,11 +180,20 @@ function reviewDetails(d: Declare) {
                 <b>
                   <RkName p={pm.get(x.pid)!} />
                 </b>{' '}
+                {x.from !== cmd.from && (
+                  <>
+                    αρχίζει{' '}
+                    <b>
+                      {dow(x.from)} {dm(x.from)}
+                    </b>{' '}
+                    και{' '}
+                  </>
+                )}
                 λήγει{' '}
                 <b>
                   {dow(x.to)} {dm(x.to)}
                 </b>
-                , γιατί έχει υπηρεσία ή βραδινή εκπαίδευση μέσα στις μέρες της ποινής.
+                {depWhy(x, cmd.from, fnShown(d.state.settings, 'guard'))}
               </span>
             ))}
           </span>
@@ -171,10 +201,7 @@ function reviewDetails(d: Declare) {
       )}
       {noteInfo && (
         <Alert tone="info">
-          <span>
-            Μόνο σημείωση: δεν αλλάζει υπηρεσίες, έξοδο, ΗΚΑΙ και Δύναμη. Φαίνεται στην καρτέλα του και στα Ιατρικά ›
-            Σημειώσεις.
-          </span>
+          <span>{noteWords(d.state.settings)}</span>
         </Alert>
       )}
     </>
@@ -184,18 +211,20 @@ function reviewDetails(d: Declare) {
 /** What the plan changes, its conflicts, the unlock of past days and the other statuses alongside. */
 function reviewPlan(d: Declare) {
   const { state, pm, unlock, setUnlock, plan } = d;
+  const duty = fnShown(state.settings, 'guard');
+  const strict = joinWords([duty && 'στις υπηρεσίες', fnShown(state.settings, 'outs') && 'στην έξοδο'], 'και');
   return (
     <>
-      {plan && plan.files.length > 0 && (
+      {plan && openPlanFiles(state.settings, plan.files).length > 0 && (
         <div className="field">
           <span className="field__label">Επηρεάζει</span>
           <ChangePlanList plan={plan} />
         </div>
       )}
-      {plan && plan.conflicts.length > 0 && (
+      {duty && plan && plan.conflicts.length > 0 && (
         <Alert tone="warn">Μετά την αποθήκευση θα σου προταθεί αντικαταστάτης στις Υπηρεσίες.</Alert>
       )}
-      {plan && (plan.past.length > 0 || unlock) && (
+      {duty && plan && (plan.past.length > 0 || unlock) && (
         <label className="rule">
           <input
             type="checkbox"
@@ -226,7 +255,7 @@ function reviewPlan(d: Declare) {
               </span>
             ))}
             <br />
-            Ισχύουν και τα δύο· στις υπηρεσίες και στην έξοδο μετρά ο πιο αυστηρός περιορισμός.
+            {strict ? 'Ισχύουν και τα δύο· ' + strict + ' μετρά ο πιο αυστηρός περιορισμός.' : 'Ισχύουν και τα δύο.'}
           </span>
         </Alert>
       )}
@@ -235,8 +264,15 @@ function reviewPlan(d: Declare) {
 }
 
 /** The closing notes of the review. */
+/** What the overlap box calls the two records: «κατάσταση» when «Άδειες» is closed. */
+const overlapNoun = (d: Declare) => (fnShown(d.state.settings, 'records.leave', 'p') ? 'άδεια' : 'κατάσταση');
+
 function reviewNotes(d: Declare) {
-  const { ack, cmd, t, isKol, open, state, ovAsk, ovRange, topNew, closeIt, closeOn, full } = d;
+  const { ack, cmd, t, isKol, open, state, ovAsk, ovRange, topNew, closeIt, closeOn, full, err } = d;
+  const hkai = fnShown(state.settings, 'hkai');
+  const outs = fnShown(state.settings, 'outs');
+  // with «Εξοδούχοι» closed, «παρά την προειδοποίηση» is said only for an overlap the user saw
+  const warned = ack && (outs || (!!err && typeof err !== 'string' && err.overlaps.length > 0));
   return (
     <>
       {isKol && (
@@ -244,33 +280,40 @@ function reviewNotes(d: Declare) {
           <b>{cmd.note.trim()}</b>.{' '}
           {cmd.minus
             ? 'Αφαιρείται από τους παρόντες' +
-              (cmd.hkCol === KOL_NO_COL
-                ? ' και μετρά στους κωλυόμενους της Δύναμης, δεν μπαίνει στην ' + HK() + '.'
-                : ' και μετρά στην ' + HK() + ', στη στήλη «' + kolColName(cmd.hkCol, state.settings.lists) + '».')
-            : 'Μένει στους παρόντες και δεν μπαίνει στην ' + HK() + '.'}{' '}
-          {cmd.noOut ? 'Δεν βγαίνει έξοδο.' : 'Βγαίνει κανονικά έξοδο.'} Δεν μπαίνει στις δικές μας υπηρεσίες.
+              (!hkai
+                ? ' και μετρά στους κωλυόμενους της Δύναμης.'
+                : cmd.hkCol === KOL_NO_COL
+                  ? ' και μετρά στους κωλυόμενους της Δύναμης, δεν μπαίνει στην ' + HK() + '.'
+                  : ' και μετρά στην ' + HK() + ', στη στήλη «' + kolColName(cmd.hkCol, state.settings.lists) + '».')
+            : hkai
+              ? 'Μένει στους παρόντες και δεν μπαίνει στην ' + HK() + '.'
+              : 'Μένει στους παρόντες.'}{' '}
+          {outs && (cmd.noOut ? 'Δεν βγαίνει έξοδο.' : 'Βγαίνει κανονικά έξοδο.')}
+          {fnShown(state.settings, 'guard') && ' Δεν μπαίνει στις δικές μας υπηρεσίες.'}
         </span>
       )}
       {RECORD_CATS.includes(t.cat) && cmd.type !== 'PUN' && (
         <span className="note">
           {open
-            ? 'Χωρίς λήξη: μένει μέχρι να πατήσεις «Τελειώνει νωρίτερα» στα Ιατρικά.'
+            ? cmd.type === 'APS'
+              ? 'Χωρίς λήξη: μένει μέχρι να πατήσεις «Επιστροφή…» στις Κινήσεις.'
+              : 'Χωρίς λήξη: μένει μέχρι να πατήσεις «Τελειώνει νωρίτερα» στα Ιατρικά.'
             : 'Στις ' + dm(addDays(cmd.to, 1)) + ' αφαιρείται αυτόματα και γράφεται στο Ιστορικό.'}
         </span>
       )}
-      {ack && (
+      {warned && (
         <Alert tone="warn">
-          <span>Δηλώνεται παρά την προειδοποίηση (επικάλυψη ή «δεν βγαίνει έξοδο»).</span>
+          <span>Δηλώνεται παρά την προειδοποίηση (επικάλυψη{outs ? ' ή «δεν βγαίνει έξοδο»' : ''}).</span>
         </Alert>
       )}
       {ack && ovAsk.length > 0 && (
         <span className="note">
           {closeIt
             ? 'Το νοσοκομείο κλείνει στις ' + closeOn + ' και η νέα άδεια ξεκινά εκεί. Μία αναίρεση τα γυρίζει και τα δύο.'
-            : 'Στα πλέγματα φαίνεται ' + (topNew ? 'η νέα άδεια' : 'η παλιά άδεια') + ' στις μέρες ' + ovRange + '.'}
+            : 'Στα πλέγματα φαίνεται ' + (topNew ? 'η νέα ' : 'η παλιά ') + overlapNoun(d) + ' στις μέρες ' + ovRange + '.'}
         </span>
       )}
-      {full.dropOuts && <span className="note">Βγαίνουν και οι έξοδοι των ημερών της κατάστασης.</span>}
+      {outs && full.dropOuts && <span className="note">Βγαίνουν και οι έξοδοι των ημερών της κατάστασης.</span>}
       <span className="note">Μπορείς να το αναιρέσεις αμέσως μετά ή από το Ιστορικό.</span>
     </>
   );

@@ -10,6 +10,7 @@
 // Why: the cell is the same as in the «Έλεγχος υπηρεσιών» (core/duty/dayCell.ts: duty, else absence, else move); on top
 //   of it the Έξοδος/ΔΝ and the exception from duties. One rule for the screen and the Excel, so they never differ.
 // Covering test: test/month-cal-7a.test.ts.
+import { aboveOn, aboveText, logKey } from '../duty/fromAbove';
 import { MONTHS, addDays, type ISODate } from '../lib/dates';
 import { upper, upperOrd } from '../lib/text';
 import type { Person } from '../model/person';
@@ -22,7 +23,7 @@ import { bareOf, codeOf } from '../duty/dutyCodes';
 import { dutyStats, monthStats } from '../duty/dutyStats';
 import { allPosts, postBy, postsOf } from '../duty/posts';
 import { byName } from '../hkai/hkaiText';
-import { live, moveStays, statusLbl } from '../people/kinds';
+import { live, medRecord, moveStays, statusLbl } from '../people/kinds';
 import { listRows, rankTxt } from '../people/ranks';
 import { absShownCode, absTypeFallback, DASH, imerCode } from '../statuses/imer';
 import { PLAN_X, planDays, type PlanDay } from './plan';
@@ -68,6 +69,27 @@ export const CAL_OUT = 'ΕΞ',
   CAL_DN = 'ΔΝ';
 const NO_UNIT = 'Χωρίς ουλαμό';
 
+/**
+ * Which marks the grid of the SCREEN draws: a closed function (Ρυθμίσεις › Λειτουργίες) leaves no mark in it.
+ * The Excel passes none, so it draws all of them.
+ * @see test/closed-inside.test.ts
+ */
+export interface CalShow {
+  guard: boolean;
+  outs: boolean;
+  leave: boolean;
+  med: boolean;
+  kin: boolean;
+}
+const SHOW_ALL: CalShow = { guard: true, outs: true, leave: true, med: true, kin: true };
+
+/** The status belongs to a function the grid draws. */
+function drawn(t: Status, s: AppState, show: CalShow): boolean {
+  if (medRecord(t, s.settings.lists)) return show.med;
+  if (TYPES[t.type].cat === 'abs') return show.leave;
+  return t.type !== 'APS' || show.kin;
+}
+
 /** The platoons that have people in the month, in the order of the platoons («Χωρίς ουλαμό» last, if needed). */
 export function calUnits(s: Pick<AppState, 'settings'>, people: Person[]): CalUnit[] {
   const pls = platoonsOf(s.settings).map((u) => platoonShort(u.name));
@@ -100,7 +122,7 @@ function dutyCodes(s: AppState, days: ISODate[]): Map<number, Map<ISODate, strin
     else m.set(d, [c]);
   };
   for (const d of days) {
-    for (const e of s.dutyLog?.[d] || []) set(e.pid, d, bareOf(undefined, e.kind));
+    for (const e of s.dutyLog?.[d] || []) set(e.pid, d, e.c ?? bareOf(logKey(e), e.kind));
     const g = s.guards[d] || {};
     for (const k of Object.keys(g).sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0))) {
       const p = postBy(s, k);
@@ -117,10 +139,29 @@ export const calPeople = (s: AppState, days: ISODate[]): Person[] =>
     .sort((a, b) => (a.room ?? 99) - (b.room ?? 99) || byName(a, b));
 const outOf = (st: Status): TypeKey | null => (st.type === 'OUT' || st.type === 'DN' ? st.type : null);
 
+// The tip that names a seat of the unit above (L4.5). Only the tip: the text of the cell is also the Excel paper.
+function aboveTip(s: AppState, pid: number, d: ISODate, duty: string): { tip?: string } {
+  if (!duty || !s.dutyLog?.[d]) return {};
+  const tip = aboveOn(s, d)
+    .filter((e) => e.pid === pid)
+    .map(aboveText)
+    .join('\n');
+  return tip ? { tip } : {};
+}
+
 // One cell: the cell of the Έλεγχος (dayCell), else the Έξοδος/ΔΝ, else only the exception.
-function cellOf(s: AppState, ls: Status[], p: Person, d: ISODate, duty: string, outs: Status[], ad?: AutoDay): CalCell {
+function cellOf(
+  s: AppState,
+  ls: Status[],
+  p: Person,
+  d: ISODate,
+  duty: string,
+  outs: Status[],
+  ad: AutoDay | undefined,
+  show: CalShow,
+): CalCell {
   const dc = dayCell(s, ls, p.id, d, duty, p);
-  const skip = p.skips?.some((k) => !k.armed && k.from <= d && d <= k.to);
+  const skip = show.guard && p.skips?.some((k) => !k.armed && k.from <= d && d <= k.to);
   if (dc.text)
     return {
       text: dc.text,
@@ -128,11 +169,11 @@ function cellOf(s: AppState, ls: Status[], p: Person, d: ISODate, duty: string, 
       ...(dc.move ? { move: true as const } : {}),
       ...(skip ? { skip: true as const } : {}),
       ...(ad?.outs.has(p.id) && !duty ? { tip: 'έξοδος απόψε (αυτόματα)' } : {}),
+      ...aboveTip(s, p.id, d, duty),
     };
   const o = outs.find((t) => coversDay(t, d));
   if (o) return { text: o.type === 'DN' ? CAL_DN : CAL_OUT, kind: 'out', ...(skip ? { skip: true as const } : {}) };
-  if (ad?.outs.has(p.id))
-    return { text: CAL_OUT, kind: 'out', auto: true, ...(skip ? { skip: true as const } : {}) };
+  if (ad?.outs.has(p.id)) return { text: CAL_OUT, kind: 'out', auto: true, ...(skip ? { skip: true as const } : {}) };
   const stay = ad?.marked.has(p.id) ? { stay: true as const } : {};
   const why = ad?.state === 'on' ? autoOutWhy(s, d, p.id) : '';
   const extra = { ...stay, ...(why ? { tip: why } : {}) };
@@ -144,23 +185,24 @@ function cellOf(s: AppState, ls: Status[], p: Person, d: ISODate, duty: string, 
  * «Υπ.» is the total of the Έλεγχος υπηρεσιών (`monthStats`: «Μετρά για 1» and the duties by hand are in it).
  * @see test/month-cal-7a.test.ts
  */
-export function calModel(s: AppState, ym: string, unit: string): CalModel {
+export function calModel(s: AppState, ym: string, unit: string, show: CalShow = SHOW_ALL): CalModel {
   const days = planDays(s.settings, ym);
   const ds = days.map((x) => x.d);
   const everyone = calPeople(s, ds);
   const units = calUnits(s, everyone);
   const people = everyone.filter((p) => calInUnit(s, p, unit));
   const per = dutyCodes(s, ds);
-  const ls = live(s);
+  const ls = live(s).filter((t) => drawn(t, s, show));
   const stat = monthStats(dutyStats(s), ym);
   // automatic exit holders (unit mode + setting): every day is calculated once, not per cell
-  const auto: AutoDay[] | null = autoOn(s) ? ds.map((d) => autoOutsOn(s, d)) : null;
+  const auto: AutoDay[] | null = show.outs && autoOn(s) ? ds.map((d) => autoOutsOn(s, d)) : null;
   const rows = people.map((p) => {
     const x = per.get(p.id);
     const outs = s.statuses.filter(
-      (t) => t.pid === p.id && outOf(t) && t.from <= ds[ds.length - 1] && (t.open || t.to >= ds[0]),
+      (t) => show.outs && t.pid === p.id && outOf(t) && t.from <= ds[ds.length - 1] && (t.open || t.to >= ds[0]),
     );
-    const cells = ds.map((d, i) => cellOf(s, ls, p, d, x?.get(d)?.join('/') || '', outs, auto?.[i]));
+    const duty = (d: ISODate) => (show.guard ? x?.get(d)?.join('/') || '' : '');
+    const cells = ds.map((d, i) => cellOf(s, ls, p, d, duty(d), outs, auto?.[i], show));
     return { p, cells, total: stat.get(p.id)?.total ?? 0 };
   });
   return { ym, days, units, unit, rows };
@@ -198,7 +240,9 @@ export function calMoveInit(
   to: ISODate,
 ): { on: ISODate; back: ISODate; why?: string } {
   const lists = s.settings.lists;
-  const why = listRows(lists, 'moveWhys').find((r) => !r.builtin && !r.ready && !r.hidden && moveStays(r.name, lists))?.name;
+  const why = listRows(lists, 'moveWhys').find(
+    (r) => !r.builtin && !r.ready && !r.hidden && moveStays(r.name, lists),
+  )?.name;
   return { on: from, back: addDays(to, 1), ...(why ? { why } : {}) };
 }
 

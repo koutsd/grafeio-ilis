@@ -92,6 +92,16 @@ export async function buildBundle(repo) {
     'LegendDialog',
     'VirtualList',
     'Caps',
+    'StatTile',
+    'ChartFrame',
+    'BarList',
+    'ColumnChart',
+    'LineChart',
+    'MonthMap',
+    'BarTable',
+    'SmallMultiples',
+    'PieChart',
+    'DotPlot',
   ];
   const header = `/* @ds-bundle: ${JSON.stringify({ format: 4, namespace: NAMESPACE, components: names.map((name) => ({ name })) })} */`;
   return { text: `${header}\n${body}window.${NAMESPACE} = ${NAMESPACE};\n`, names };

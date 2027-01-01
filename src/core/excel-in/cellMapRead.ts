@@ -14,7 +14,9 @@ import { seatAlias } from '../duty/posts';
 import type { Phase } from '../model/duty';
 import type { Settings } from '../model/settings';
 import { isBackItem } from './cellMapBackItems';
-import { isListState } from './cellMapLists';
+import { MAX_FMT, asComboFields, comboPartOf } from './cellMapCombo';
+import { readSource } from './cellMapMulti';
+import { isListKey } from './cellMapLists';
 import {
   MAX_GROW,
   MAX_OP_ROWS,
@@ -25,10 +27,13 @@ import {
   isSeatPart,
   type CellMap,
   type GrowOp,
+  type HoursFields,
+  type ListPart,
   type MapHead,
   type MapSeen,
   type MapSlot,
   type RowOp,
+  type SeatPart,
 } from './cellMapTypes';
 import { asColRule, asRowRule } from './hkRules';
 
@@ -43,9 +48,14 @@ function asSlot(x: unknown): MapSlot | null {
     const col = asColRule(x.col);
     return row && col ? { ...at, t: 'count', row, col, ...(x.zero === true ? { zero: true } : {}) } : null;
   }
-  if (x.t === 'seat' && typeof x.k === 'string' && x.k && isSeatPart(x.part))
-    return { ...at, t: 'seat', k: x.k, part: x.part };
-  if (x.t === 'text' && typeof x.text === 'string') return { ...at, t: 'text', text: x.text.trim() ? x.text : '' };
+  if (x.t === 'seat' && typeof x.k === 'string' && x.k) {
+    const combo = asComboFields(x);
+    if (combo === null) return null;
+    if (combo) return { ...at, t: 'seat', k: x.k, part: comboPartOf(combo.parts!, true) as SeatPart, ...combo };
+    return isSeatPart(x.part) ? { ...at, t: 'seat', k: x.k, part: x.part } : null;
+  }
+  if (x.t === 'text' && typeof x.text === 'string')
+    return { ...at, t: 'text', text: x.text.trim() ? x.text : '', ...asHoursFields(x) };
   if (x.t === 'list' || x.t === 'back') return asRowSlot(at, x);
   return null;
 }
@@ -55,7 +65,24 @@ function asRowSlot(at: { ref: string; sheet?: string }, x: Record<string, unknow
   if (!Number.isInteger(x.i) || (x.i as number) < 0) return null;
   const i = x.i as number;
   if (x.t === 'back') return isBackItem(x.item) ? { ...at, t: 'back', item: x.item, i } : null;
-  return isListState(x.state) && isListPart(x.part) ? { ...at, t: 'list', state: x.state, i, part: x.part } : null;
+  const source = readSource(x);
+  if (!source) return null;
+  const { state, fields } = source;
+  const combo = asComboFields(x);
+  if (combo === null) return null;
+  if (combo) return { ...at, t: 'list', state, i, part: comboPartOf(combo.parts!, false) as ListPart, ...combo, ...fields };
+  return isListPart(x.part) ? { ...at, t: 'list', state, i, part: x.part, ...fields } : null;
+}
+
+/** The optional fields of a text cell with seat words (PC.2); what cannot be read is left out (the text stays). */
+function asHoursFields(x: Record<string, unknown>): HoursFields {
+  const hf = typeof x.hf === 'string' && x.hf && x.hf.length <= MAX_FMT ? x.hf : '';
+  return {
+    ...(typeof x.k === 'string' && x.k ? { k: x.k } : {}),
+    ...(hf ? { hf } : {}),
+    ...(hf && typeof x.hs === 'string' && x.hs.length <= 20 ? { hs: x.hs } : {}),
+    ...(x.hn === true ? { hn: true as const } : {}),
+  };
 }
 
 function asHead(x: unknown): MapHead | null {
@@ -110,9 +137,7 @@ function asRowOp(x: unknown): RowOp | null {
   if (!isObj(x) || !rowNum(x.r, 1, 1048576) || !rowNum(x.n, 1, MAX_OP_ROWS)) return null;
   if (x.t === 'del') return { t: 'del', r: x.r, n: x.n };
   if (x.t === 'hide')
-    return typeof x.svc === 'string' && x.svc && x.svc.length <= 80
-      ? { t: 'hide', r: x.r, n: x.n, svc: x.svc }
-      : null;
+    return typeof x.svc === 'string' && x.svc && x.svc.length <= 80 ? { t: 'hide', r: x.r, n: x.n, svc: x.svc } : null;
   const outside = rowNum(x.to, 0, 1048576) && (x.to < x.r || x.to >= x.r + x.n - 1);
   if (x.t !== 'copy' || !outside) return null;
   const times = x.times == null ? 1 : x.times;
@@ -144,7 +169,7 @@ export function asRowOps(x: unknown): RowOp[] | null {
  * export says how many people did not fit), so the map stays in use.
  */
 export const asGrowLists = (x: unknown): string[] => [
-  ...new Set((Array.isArray(x) ? (x as unknown[]) : []).filter(isListState)),
+  ...new Set((Array.isArray(x) ? (x as unknown[]) : []).filter(isListKey)),
 ];
 
 /** The keys of `CellMap.skipSeen`: strings that are also in `skip` (a seat that left `skip` leaves here). No key is not a broken map. */

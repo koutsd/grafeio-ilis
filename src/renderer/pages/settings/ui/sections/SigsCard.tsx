@@ -6,12 +6,14 @@
 //   text nodes are exactly what the htm version rendered. The toolbar is a plain function.
 // Covering test: test/screens-settings-guide.test.ts, test/settings-sigs-view.test.ts.
 import type { ChangeEvent } from 'react';
+import { fnShown } from '../../../../shared/lib/functions';
 import { isOutsAll } from '../../../../../shared/domain';
 import type { Layout } from '../../../../../shared/layout';
-import { SIG_FORMS, sigDefaults, sigsClean, sigsCustom, sigsText, type SigForm } from '../../../../../shared/sigs';
+import { sigDefaults, sigsClean, sigsCustom, sigsTextFor, type SigForm } from '../../../../../shared/sigs';
 import { LayoutDialog } from '../../../../features/layout-edit';
 import { SigEditor } from '../../../../features/sigs-edit';
 import { Button, Card, Select, type ValueEvent } from '../../../../shared/ui';
+import { hdSideNote } from '../../model/hdSideNote';
 import { formOptionText, movedAny, sigLabelOf, sigsNoteTail } from '../../model/sigsView';
 import { useSigs } from '../../model/useSigs';
 import { OutsAdik } from './OutsAdik';
@@ -27,34 +29,44 @@ const SIGS_NOTE =
 const HD_LEFT_TIP =
   'Σε όλα τα έντυπα και τα Excel, εκτός από την ΗΚΑΙ που έχει πάντα την κεφαλίδα αριστερά: ημερομηνία (τόπος) πάνω ' +
   'αριστερά και κεφαλίδα (μονάδα) πάνω δεξιά. Ξετσέκαρε για την παλιά διάταξη.';
+/** The same without the ΗΚΑΙ exception (the ΗΚΑΙ is closed). */
+const HD_LEFT_TIP_NO_HKAI = HD_LEFT_TIP.replace(', εκτός από την ΗΚΑΙ που έχει πάντα την κεφαλίδα αριστερά', '');
 /** The label after the checkbox, with the space before it, as one text node. */
 const HD_LEFT_LABEL = ' Κεφαλίδα πάνω δεξιά, ημερομηνία πάνω αριστερά';
 
 /** The header side checkbox: the date on the left and the unit on the right, or the old layout. */
 function headerSide(m: SigsModel) {
-  const { state, run } = m;
+  const { state, run, form } = m;
+  const note = hdSideNote(state.settings, form);
   return (
-    <label className="ui-checkrow" style={{ marginTop: '10px' }} data-tip={HD_LEFT_TIP}>
-      <input
-        type="checkbox"
-        className="ui-check"
-        aria-label="Κεφαλίδα πάνω δεξιά, ημερομηνία πάνω αριστερά"
-        checked={!state.settings.hdLeft}
-        onChange={(e: ChangeEvent<HTMLInputElement>) =>
-          run(
-            {
-              t: 'setSettings',
-              settings: { hdLeft: e.target.checked ? undefined : true },
-              text:
-                'κεφαλίδα και ημερομηνία: ' +
-                (e.target.checked ? 'ημερομηνία αριστερά, κεφαλίδα δεξιά' : 'παλιά διάταξη'),
-            },
-            false,
-          )
-        }
-      />
-      {HD_LEFT_LABEL}
-    </label>
+    <>
+      <label
+        className="ui-checkrow"
+        style={{ marginTop: '10px' }}
+        data-tip={fnShown(state.settings, 'hkai') ? HD_LEFT_TIP : HD_LEFT_TIP_NO_HKAI}
+      >
+        <input
+          type="checkbox"
+          className="ui-check"
+          aria-label="Κεφαλίδα πάνω δεξιά, ημερομηνία πάνω αριστερά"
+          checked={!state.settings.hdLeft}
+          onChange={(e: ChangeEvent<HTMLInputElement>) =>
+            run(
+              {
+                t: 'setSettings',
+                settings: { hdLeft: e.target.checked ? undefined : true },
+                text:
+                  'κεφαλίδα και ημερομηνία: ' +
+                  (e.target.checked ? 'ημερομηνία αριστερά, κεφαλίδα δεξιά' : 'παλιά διάταξη'),
+              },
+              false,
+            )
+          }
+        />
+        {HD_LEFT_LABEL}
+      </label>
+      {note && <p className="note">{note}</p>}
+    </>
   );
 }
 
@@ -75,7 +87,7 @@ function toolbar(m: SigsModel) {
         <Button
           variant="ghost"
           onClick={reset}
-          data-tip={'Όπως το έντυπο: ' + sigsText(sigDefaults(state.settings, form))}
+          data-tip={'Όπως το έντυπο: ' + sigsTextFor(state.settings, sigDefaults(state.settings, form))}
         >
           Όπως το έντυπο
         </Button>
@@ -101,7 +113,7 @@ function toolbar(m: SigsModel) {
 /** «Υπογραφές». */
 export function SigsCard() {
   const m = useSigs();
-  const { state, today, form, setForm, lay, setLay, lf, edit, list, changed, setList, saveLayout } = m;
+  const { state, today, form, shownForms, setForm, lay, setLay, lf, edit, list, changed, setList, saveLayout } = m;
   return (
     <Card
       title="Υπογραφές"
@@ -112,7 +124,7 @@ export function SigsCard() {
           value={form}
           onChange={(e: ValueEvent) => setForm(e.target.value as SigForm)}
         >
-          {SIG_FORMS.map((f) => (
+          {shownForms.map((f) => (
             <option key={f} value={f}>
               {formOptionText(edit, state.settings, f)}
             </option>
@@ -125,6 +137,11 @@ export function SigsCard() {
         {sigsNoteTail(form)}
       </p>
       <SigEditor value={list} onChange={setList} id={'sg-' + form} />
+      {form === 'outs' && !isOutsAll(state.settings) && (
+        <p className="note">
+          Η σελίδα 2 (ΔΥΝΑΜΗ) υπάρχει μόνο στη μορφή «Όλη η δύναμη»: την αλλάζεις στην οθόνη Εξοδούχοι, «Μορφή».
+        </p>
+      )}
       {form === 'outs' && isOutsAll(state.settings) && <OutsSig2 />}
       {form === 'outs' && isOutsAll(state.settings) && <OutsAdik />}
       {headerSide(m)}

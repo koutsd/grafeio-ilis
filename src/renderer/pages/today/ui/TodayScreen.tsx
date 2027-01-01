@@ -6,100 +6,117 @@
 //   React render counts stay as they were.
 // Covering test: test/screens-main.test.ts (HTML snapshot), test/notes.test.ts (note reminders on the screen),
 //   test/today-page-view.test.ts.
-import { useState } from 'react';
-import { DayFormsDialog } from '../../../features/day-forms';
+import { DayFormsDialog, dayItems } from '../../../features/day-forms';
 import { SendDialog } from '../../../features/org-send';
 import { RestoredNote } from '../../../features/restore-backup';
-import { SourcesAlert, useSourceStatus } from '../../../widgets/sources-alert';
-import { Alert, PageHeader } from '../../../shared/ui';
+import { OrdersInCard } from '../../../widgets/orders-in';
+import { ProposalsCard } from '../../../widgets/proposals';
+import { SourcesAlert } from '../../../widgets/sources-alert';
+import { PageHeader } from '../../../shared/ui';
 import { dutyStartOf } from '../../../../shared/domain';
 import { isShown } from '../../../shared/lib/shown';
-import { useOrg, useReadOnly } from '../../../shared/model';
-import { childDone, childTasks } from '../model/readOnly';
-import { useToday } from '../model/useToday';
-import { todayDone, usbWhen } from '../model/done';
-import { newestMade } from '../../../../core/forms/madeDays';
-import { dayJobs } from '../model/dayJobs';
-import { donePaper, paperTasks } from '../model/paperTasks';
-import { brokenTask } from '../model/brokenTask';
-import { orgTask } from '../model/orgTask';
+import { useHkaiGap, useShownOffice, useShownUnit, useTodayArea } from '../../../shared/model';
+import { emptyShown } from '../model/jobs';
+import { statusShown } from '../../../shared/lib/openSide';
+import { declareWords, paperWords, tileKeys } from '../model/tiles';
+import { fnShown, sidesOf } from '../../../shared/lib/functions';
+import { CadreOnboarding, cadreCards } from './CadreCards';
+import type { useToday } from '../model/useToday';
+import { usbWhen } from '../model/done';
 import { nowBoxes } from '../model/nowBoxes';
-import { endRows, todaySub, todayTasks } from '../model/view';
+import { endRows, todaySub } from '../model/view';
 import { isUnit } from '../../../../shared/mode';
 import { TodayMoves } from '../../../features/unit-moves';
-import { doNowTiles } from './TodayTiles';
+import { useTodayJobs } from '../model/useTodayJobs';
+import { DataFallbackAlert } from './DataFallbackAlert';
+import { DoNowTiles, type TileActs } from './TodayTiles';
 import { ToParentCard } from './ToParentCard';
 import { awayCard, endsCard, kolCard, onboarding, returnsCard } from './TodayCards';
 import { TodayJobs } from './TodayJobs';
+import { EndedToday } from './EndedToday';
 import { lochosNow, type NowBox } from './LochosNow';
+
+/** What the two header rows of «Σήμερα» do: the actions of the tiles. */
+function tileActs({ nav, today, setForms }: ReturnType<typeof useToday>): TileActs['go'] {
+  return {
+    declare: () => nav.declare({}),
+    forms: () => setForms(true),
+    outs: () => nav.go('outs', { outDate: today }),
+    hkai: () => nav.go('hkai', { hkaiDate: today }),
+    guard: () => nav.go('guard'),
+    arms: () => nav.go('weapons', { wtab: 'moves' }),
+    cduty: () => nav.go('cadre', { cview: 'duty' }),
+  };
+}
 
 /** The «Σήμερα» page. */
 export function TodayScreen() {
-  const t = useToday();
-  const { org: ownOrg, sentAt } = useOrg();
-  // a child office shown read only: the own «send to parent» card and job are not its business
-  const ro = useReadOnly();
-  const org = ro ? null : ownOrg;
-  const [sending, setSending] = useState(false);
-  const { state, today, tomorrow, boot, nav, usb, forms, setForms, due, pm, c, empty, kol, wOut, scan } = t;
-  const status = useSourceStatus();
-  const made = status.forms;
-  if (!c.total && !ro) return onboarding(state, nav); // its buttons fill the own office: never a copy
-  // What must be done today and what merely ends. Order: what is needed now, then by the hour (TodayJobs sorts)
-  const rules = brokenTask(isShown(state.settings, 'guard') ? t.broken : 0, today, nav); // seats against a rule
-  const tasks = childTasks(ro, [
-    ...rules,
-    ...dayJobs({ state, today, nowMin: t.now, made, madeDays: newestMade(status.madeDays, boot.madeDays), nav }),
-    ...orgTask(org, sentAt, today, () => setSending(true)),
-    ...paperTasks(made, today, tomorrow, (f) => void window.api.printFile(f)),
-    ...todayTasks({ state, pm, today, tomorrow, empty, due, boot, nav, usb, maint: t.maint, cgaps: t.cgaps }),
-  ]);
-  const done = childDone(
-    ro,
-    todayDone({ state, today, tomorrow, paper: donePaper(made, tomorrow), lastUsb: boot.lastUsb ?? undefined, usbIsDue: due, nav, usb }),
-  );
-  const ends = endRows(scan, t.endTxt, today);
-  // hidden screens (Ρυθμίσεις › Οθόνες και καρτέλες, main #421): their buttons and tasks leave, their numbers stay
-  const sh = (view: string, tab?: string) => isShown(state.settings, view, tab);
-  const boxes: NowBox[] = nowBoxes({ settings: state.settings, today, nav, c, kol, wOut, nRec: scan.nRec });
+  const { t, sentAt, ro, org, orgNext, tasks, done, sending, setSending } = useTodayJobs();
+  const analyses = useTodayArea();
+  const { state, today, tomorrow, boot, nav, usb, forms, setForms, c, kol, wOut, scan, cadre } = t;
+  const st = state.settings;
+  const sides = sidesOf(st);
+  const hkGap = useHkaiGap(state, today);
+  const shownOffice = useShownOffice();
+  const unit = useShownUnit();
+  // its buttons fill the own office: never a copy
+  if (!ro && sides !== 'c' && !c.total) return onboarding(state, nav, unit.of);
+  if (!ro && cadre && !state.cadreList.some((m) => m.active)) return <CadreOnboarding state={state} nav={nav} />;
+  const boxes: NowBox[] = nowBoxes({ settings: st, today, nav, c, kol, wOut, nRec: scan.nRec, cadre: cadre?.counts });
   return (
     <div>
-      <PageHeader title="Σήμερα" sub={todaySub(today, tasks.length, empty, dutyStartOf(state.settings))} />
-      {!ro && boot.dataFallback && (
-        <Alert tone="warn">
-          <span>
-            <b>Τα δεδομένα είναι στο προφίλ του χρήστη</b> ({boot.dataDir}), όχι δίπλα στο GrafeioIlis.exe. Αν
-            μεταφέρεις την εφαρμογή σε άλλο PC, πάρε μαζί και αυτόν τον φάκελο, ή κάνε «Αντίγραφο σε USB».
-          </span>
-        </Alert>
-      )}
+      <PageHeader title="Σήμερα" sub={todaySub(today, tasks.length, emptyShown(t), dutyStartOf(st))} />
+      {!ro && boot.dataFallback && <DataFallbackAlert dir={boot.dataDir} />}
       {!ro && <RestoredNote from={boot.restoredFrom} />}
       <div className="today__top">
-        {doNowTiles({
-          declare: () => nav.declare({}),
-          forms: () => setForms(true),
-          outs: () => nav.go('outs', { outDate: today }),
-          hkai: () => nav.go('hkai', { hkaiDate: today }),
-          showOuts: sh('outs'),
-          showHkai: sh('hkai'),
-          usb,
-          usbWhen: usbWhen(boot.lastUsb, today),
-          readOnly: ro,
-        })}
-        {lochosNow(boxes)}
+        <DoNowTiles
+          keys={tileKeys(st, dayItems(state, today, tomorrow).length, ro)}
+          go={tileActs(t)}
+          papers={paperWords(st)}
+          declare={declareWords(st)}
+          usb={usb}
+          usbWhen={usbWhen(boot.lastUsb, today)}
+          readOnly={ro}
+        />
+        {lochosNow(boxes, sides === 'c' || !isShown(st, 'hkai') ? '' : hkGap, shownOffice, sides === 'c')}
       </div>
       {!ro && <SourcesAlert />}
       <TodayJobs tasks={tasks} done={done} today={today} />
+      {analyses}
+      <ProposalsCard />
+      <OrdersInCard />
+      {!ro && fnShown(st, 'records.leave', 'p') && <EndedToday />}
       <div className="cols cols--b">
-        {awayCard(t)}
-        {kol.man.length > 0 && kolCard(t)}
-        {t.away.length > 0 && returnsCard(t)}
-        {org?.parent && <ToParentCard org={org} sentAt={sentAt} today={today} onSend={() => setSending(true)} />}
-        {isUnit(t.state.settings) && <TodayMoves />}
-        {ends.length > 0 && endsCard(t, ends)}
+        {cadre ? cadreCards(state, today, nav, cadre, t.endAll) : soldierCards(t)}
+        {org?.parent && isShown(st, 'exchange') && (
+          <ToParentCard org={org} sentAt={sentAt} today={today} next={orgNext} onSend={() => setSending(true)} />
+        )}
+        {isUnit(st) && fnShown(st, 'records.kin', 'p') && <TodayMoves />}
+        {!cadre && endsPart(t)}
       </div>
       {forms && <DayFormsDialog onClose={() => setForms(false)} />}
       {sending && org && <SendDialog org={org} onClose={() => setSending(false)} />}
     </div>
   );
+}
+
+/** «Απόντες», «Κωλυόμενοι», «Ποιοι γυρίζουν» of the soldiers, each while its function is open. */
+function soldierCards(t: ReturnType<typeof useToday>) {
+  const st = t.state.settings;
+  const strength = isShown(st, 'strength');
+  return (
+    <>
+      {strength && awayCard(t)}
+      {strength && t.kol.man.length > 0 && kolCard(t)}
+      {t.away.some(({ s }) => statusShown(st, s)) && returnsCard(t)}
+    </>
+  );
+}
+
+/** «Λήγουν» of the soldiers: after «Κινήσεις», as before. */
+function endsPart(t: ReturnType<typeof useToday>) {
+  const ends = endRows(t.scan, t.endTxt, t.today);
+  const endsIn7 = t.endAll.filter((r) => r.late || r.daysLeft <= 7).length;
+  if (!fnShown(t.state.settings, 'ends', 'p') || (!ends.length && !endsIn7)) return null;
+  return endsCard(t, ends, endsIn7);
 }

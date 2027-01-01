@@ -127,7 +127,7 @@ function dayFormsItem(d: Day, it: Item, i: number) {
       </label>
       <HeadPick
         box="dayforms__pick"
-        form={it.rep ? 'reports' : sigFormOf(it.kind as ExportKind)}
+        form={it.rep ? 'reports' : it.kind === 'hd' ? 'hd' : sigFormOf(it.kind as ExportKind)}
         own={it.rep?.hdId}
         value={hids[i]}
         onChange={(v) => setHids((h) => ({ ...h, [i]: v }))}
@@ -143,7 +143,12 @@ function dayFormsItem(d: Day, it: Item, i: number) {
         <div className="dayforms__grp">
           <p className="dayforms__ghd">
             Για ενημέρωση · {info.length} <span className="muted">Δεν εμποδίζουν το χαρτί.</span>
-            <Button size="sm" variant="outline" aria-expanded={!!infoOpen[i]} onClick={() => setInfoOpen((o) => ({ ...o, [i]: !o[i] }))}>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-expanded={!!infoOpen[i]}
+              onClick={() => setInfoOpen((o) => ({ ...o, [i]: !o[i] }))}
+            >
               {infoOpen[i] ? 'Κρύψε ▴' : 'Δες ονόματα ▾'}
             </Button>
           </p>
@@ -166,7 +171,10 @@ export function DayFormsDialog({ onClose }: DayFormsDialogProps) {
   return (
     <Dialog
       title="Τα χαρτιά της μέρας"
-      description={'Η εφαρμογή τα ελέγχει πριν βγουν. Βγάζεις όσα έχουν ✓. ' + (nWarn ? 'Αν συνεχίσεις, οι προειδοποιήσεις γράφονται στο Ιστορικό.' : '')}
+      description={
+        'Η εφαρμογή τα ελέγχει πριν βγουν. Βγάζεις όσα έχουν ✓. ' +
+        (nWarn ? 'Αν συνεχίσεις, οι προειδοποιήσεις γράφονται στο Ιστορικό.' : '')
+      }
       onClose={busy ? () => {} : onClose}
       size="lg"
       footer={dayFormsFoot(d, onClose)}

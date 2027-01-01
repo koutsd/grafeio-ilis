@@ -4,9 +4,10 @@
 // Does NOT: hold logic or save by itself.
 // Owner layer: renderer/features/hk-rows. Why: moved verbatim from screens/hkrows.ts (Phase 5.3b).
 // Covering test: test/unit.test.ts, test/ux-names.test.ts.
-import { HK, hkRowLabel, hkRowName } from '../../../../shared/unit';
+import { HK, hkRowLabel, hkRowName, unitKindOf } from '../../../../shared/unit';
 import { Alert, Badge, Button, Card, Segmented, Select } from '../../../shared/ui';
-import { EMPTY, GROUPS, hkRowsActions, useHkRowsState, type HkState } from '../model/useHkRows';
+import { EMPTY, GROUPS, hkRowsActions, rowsOfGroup, useHkRowsState, type HkGrp, type HkState } from '../model/useHkRows';
+import { rowMembers } from '../model/hkShown';
 
 /** Props of `HkRowsCard`. `bare`: only the body, for the dialog of `HkRowsButton`. */
 export interface HkRowsCardProps {
@@ -25,7 +26,7 @@ function hkRenameRow(d: HkState, a: Acts, r: string, ren: { key: string; name: s
           className="ui-input"
           style={{ flex: 1, minWidth: '180px' }}
           aria-label={'Άλλο όνομα για ' + hkRowLabel(r, st)}
-          placeholder={hkRowName(r, st.unitKind === 'lochos' ? 'lochos' : 'ili')}
+          placeholder={hkRowName(r, unitKindOf(st))}
           value={ren.name}
           data-autofocus
           onChange={(e) => setRen({ key: r, name: e.target.value })}
@@ -85,7 +86,7 @@ function hkRowItem(d: HkState, a: Acts, r: string) {
         <>
           {' '}
           <span className="muted" data-tip="Το αρχικό όνομα">
-            ({mine ? r : hkRowName(r, st.unitKind === 'lochos' ? 'lochos' : 'ili')})
+            ({mine ? r : hkRowName(r, unitKindOf(st))})
           </span>
         </>
       )}{' '}
@@ -117,13 +118,14 @@ function hkRowItem(d: HkState, a: Acts, r: string) {
 }
 
 /** One group (Αξιωματικοί / Οπλίτες): its rows and the total line. */
-function hkGroup(d: HkState, a: Acts, g: 'off' | 'nco', title: string, total: string) {
+function hkGroup(d: HkState, a: Acts, g: HkGrp, title: string, total: string) {
   const { R, ren } = d;
+  if (g === 'civ' && !R.civ.length) return null;
   return (
     <div key={g} className="field">
       <span className="field__label">{title}</span>
       <ul className="hist">
-        {(g === 'off' ? R.off : R.nco).map((r) => (ren?.key === r ? hkRenameRow(d, a, r, ren) : hkRowItem(d, a, r)))}
+        {rowsOfGroup(R, g).map((r) => (ren?.key === r ? hkRenameRow(d, a, r, ren) : hkRowItem(d, a, r)))}
         <li className="muted">{total}</li>
       </ul>
     </div>
@@ -180,7 +182,7 @@ function hkNewRowForm(d: HkState, a: Acts, submit: () => void) {
           <span className="field__label">Ομάδα</span>
           <Segmented
             value={f.grp}
-            onChange={(grp: 'off' | 'nco') => setF({ ...f, grp, after: '' })}
+            onChange={(grp: HkGrp) => setF({ ...f, grp, after: '' })}
             items={GROUPS.map(([v, l]) => ({ value: v, label: l }))}
           />
         </div>
@@ -195,7 +197,7 @@ function hkNewRowForm(d: HkState, a: Acts, submit: () => void) {
             onChange={(e) => setF({ ...f, after: e.target.value })}
           >
             <option value="">
-              {'Στο τέλος (πριν το ' + (f.grp === 'off' ? 'ΣΥΝΟΛΟ ΑΞΚΩΝ' : 'ΣΥΝΟΛΟ ΟΠΛΙΤΩΝ') + ')'}
+              {'Στο τέλος (πριν το ' + GROUPS.find((x) => x[0] === f.grp)![2] + ')'}
             </option>
             {groupRows(f.grp).map((r) => (
               <option key={r} value={r}>
@@ -207,8 +209,7 @@ function hkNewRowForm(d: HkState, a: Acts, submit: () => void) {
       </div>
       {hkRankChips(d, a)}
       <span className="field__help">
-        Στελέχη και στρατιώτες με αυτούς τους βαθμούς μετρούν σε αυτή τη γραμμή (τα στελέχη μετακινούνται μόνα τους).
-        Χωρίς βαθμό, η γραμμή μένει κενή ώσπου να τη διαλέξεις σε στέλεχος.
+        {rowMembers(st)} Χωρίς βαθμό, η γραμμή μένει κενή ώσπου να τη διαλέξεις σε στέλεχος.
       </span>
       {err && !ren && (
         <Alert tone="bad">

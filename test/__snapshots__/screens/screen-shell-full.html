@@ -53,7 +53,7 @@
       <button type="button" class="ui-btn ui-btn--outline ui-btn--sm topbar__btn" data-tip="Αναίρεση: Δήλωση: άδεια (10:40) · Ctrl+Z" data-tip-side="left">
         Αναίρεση
       </button>
-      <button type="button" class="ui-btn ui-btn--outline ui-btn--sm topbar__btn" aria-label="Οδηγός χρήσης" data-tip="Οδηγός: πώς δουλεύει αυτή η οθόνη και τι επηρεάζει (F1)" data-tip-side="left">
+      <button type="button" class="ui-btn ui-btn--outline ui-btn--sm topbar__btn" aria-label="Βοήθεια" data-tip="Βοήθεια για αυτή την οθόνη (F1)" data-tip-side="left">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <circle cx="12" cy="12" r="9"/>
           <path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.3-2.5 4"/>
@@ -163,23 +163,82 @@
           Στελέχη
         </span>
       </button>
-      <button type="button" class="navbtn" aria-keyshortcuts="Alt+6" title="Καταστάσεις (Alt+6)">
+    </div>
+    <div role="group" class="sidenav__grp" aria-labelledby="sidenav-grp-2">
+      <button type="button" class="sidenav__group sidenav__group--fold" id="sidenav-grp-2" aria-expanded="true" aria-keyshortcuts="Alt+6" title="Καταστάσεις (Alt+6)">
+        <span aria-hidden="true">
+          ▾ 
+        </span>
+        ΚΑΤΑΣΤΑΣΕΙΣ
+      </button>
+      <button type="button" class="navbtn" title="Ιατρικά">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <rect x="3" y="3" width="18" height="18" rx="3"/>
           <path d="M12 8v8M8 12h8"/>
         </svg>
         <span class="navbtn__lbl">
-          Καταστάσεις
+          Ιατρικά
         </span>
-        <span class="ui-badge ui-badge--warn" data-tip="Αιτήσεις που περιμένουν απάντηση" data-tip-side="left">
+        <span class="ui-badge ui-badge--info">
+          3
+        </span>
+      </button>
+      <button type="button" class="navbtn" title="Ποινές">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" width="22" height="22">
+          <path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/>
+        </svg>
+        <span class="navbtn__lbl">
+          Ποινές
+        </span>
+      </button>
+      <button type="button" class="navbtn" title="Άδειες">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" width="14" height="14">
+          <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>
+        </svg>
+        <span class="navbtn__lbl">
+          Άδειες
+        </span>
+        <span class="ui-badge ui-badge--info">
+          4
+        </span>
+      </button>
+      <button type="button" class="navbtn" title="Αιτήσεις">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/>
+          <path d="M14 3v5h5M9 13h6M9 17h6"/>
+        </svg>
+        <span class="navbtn__lbl">
+          Αιτήσεις
+        </span>
+        <span class="ui-badge ui-badge--warn">
           1
         </span>
       </button>
+      <button type="button" class="navbtn" title="Κινήσεις">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M19 12H5M11 18l-6-6 6-6"/>
+        </svg>
+        <span class="navbtn__lbl">
+          Κινήσεις
+        </span>
+      </button>
+      <button type="button" class="navbtn" title="Λήξεις">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+          <path d="M3 3v5h5M12 7v5l3 2"/>
+        </svg>
+        <span class="navbtn__lbl">
+          Λήξεις
+        </span>
+      </button>
     </div>
-    <div role="group" class="sidenav__grp" aria-labelledby="sidenav-grp-2">
-      <div class="sidenav__group" id="sidenav-grp-2">
+    <div role="group" class="sidenav__grp" aria-labelledby="sidenav-grp-3">
+      <button type="button" class="sidenav__group sidenav__group--fold" id="sidenav-grp-3" aria-expanded="true" title="Χαρτιά και υλικό">
+        <span aria-hidden="true">
+          ▾ 
+        </span>
         ΧΑΡΤΙΑ ΚΑΙ ΥΛΙΚΟ
-      </div>
+      </button>
       <button type="button" class="navbtn" title="Έντυπα (Ctrl+E)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M7 9V3h10v6"/>
@@ -188,6 +247,15 @@
         </svg>
         <span class="navbtn__lbl">
           Έντυπα
+        </span>
+      </button>
+      <button type="button" class="navbtn" title="Αναλύσεις">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="2"/>
+          <path d="M7 15v-3M12 15V8M17 15v-5"/>
+        </svg>
+        <span class="navbtn__lbl">
+          Αναλύσεις
         </span>
       </button>
       <button type="button" class="navbtn" title="Ημερήσια Διαταγή">
@@ -263,7 +331,7 @@
             Σήμερα
           </h1>
           <p class="page-head__sub">
-            Ημερήσια κατάσταση Δευτέρας 09/11/2026. 5 πράγματα θέλουν εσένα. Το πρώτο πριν τις 14:00.
+            Ημερήσια κατάσταση Δευτέρας 09/11/2026. 8 πράγματα θέλουν εσένα. Το πρώτο πριν τις 14:00.
           </p>
         </div>
       </div>
@@ -283,7 +351,7 @@
             </div>
           </div>
           <div class="today__tiles">
-            <button type="button" class="today__tile" data-tip="Ιατρικό, άδεια, έξοδος, ΔΝ ή ποινή, για έναν ή πολλούς">
+            <button type="button" class="today__tile">
               <span class="today__tile-ic" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <rect x="3" y="3" width="18" height="18" rx="3"/>
@@ -294,7 +362,7 @@
                 Δήλωσε άδεια, ιατρικό ή ποινή
               </span>
             </button>
-            <button type="button" class="today__tile" data-tip="Αυριανή ΦΡΟΥΡΑ, σημερινή ΗΚΑΙ και Εξοδούχοι: ένας έλεγχος για όλα, μετά «Αποθήκευση όλων σε Excel» ή «Τύπωσε όλα»">
+            <button type="button" class="today__tile">
               <span class="today__tile-ic" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <path d="M7 9V3h10v6"/>
@@ -317,7 +385,7 @@
                 Εξοδούχοι σήμερα
               </span>
             </button>
-            <button type="button" class="today__tile" data-tip="Βγαίνει μόνη της από τις υπηρεσίες και τις καταστάσεις">
+            <button type="button" class="today__tile">
               <span class="today__tile-ic" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/>
@@ -329,13 +397,15 @@
               </span>
             </button>
           </div>
+          <p class="today__tiletip" aria-live="polite">
+          </p>
         </section>
-        <section class="today__sec lochos-wrap" aria-label="Η Ίλη τώρα">
+        <section class="today__sec lochos-wrap" aria-label="Η Ίλη τώρα · στρατιώτες">
           <h2 class="today__hd">
-            Η Ίλη τώρα
+            Η Ίλη τώρα · στρατιώτες
           </h2>
           <div class="lochos">
-            <button type="button" class="lochos__box lochos__box--dyn" data-tip="Στρατιώτες σε δύναμη. Η ΗΚΑΙ μετρά και τα στελέχη, με τις 08:00">
+            <button type="button" class="lochos__box lochos__box--dyn" data-tip="Στρατιώτες σε δύναμη. Η ΗΚΑΙ μετρά και τα στελέχη και όσους έχουν υπηρεσία, με τις 08:00">
               <span class="lochos__n">
                 12
               </span>
@@ -343,7 +413,7 @@
                 Δύναμη
               </span>
             </button>
-            <button type="button" class="lochos__box lochos__box--present" data-tip="Χωρίς τους απόντες και τους κωλυόμενους που αφαιρούνται (0), όπως η Δύναμη">
+            <button type="button" class="lochos__box lochos__box--present" data-tip="Χωρίς τους απόντες και τους κωλυόμενους που αφαιρούνται (0), όπως η Δύναμη. Η ΗΚΑΙ μετρά και τα στελέχη και όσους έχουν υπηρεσία">
               <span class="lochos__n">
                 9
               </span>
@@ -351,7 +421,7 @@
                 Παρόντες
               </span>
             </button>
-            <button type="button" class="lochos__box lochos__box--kol" data-tip="0 αφαιρούνται από τους παρόντες">
+            <button type="button" class="lochos__box lochos__box--kol" data-tip="0 αφαιρούνται από τους παρόντες. Η ΗΚΑΙ μετρά και τα στελέχη και όσους έχουν υπηρεσία">
               <span class="lochos__n">
                 0
               </span>
@@ -359,7 +429,7 @@
                 Κωλυόμενοι
               </span>
             </button>
-            <button type="button" class="lochos__box lochos__box--away" data-tip="2 ΚΑ · 1 Αναρρωτική. Κάθε άτομο μία φορά. Ιατρικά σε ισχύ: 3">
+            <button type="button" class="lochos__box lochos__box--away" data-tip="2 ΚΑ · 1 Αναρρωτική. Κάθε άτομο μία φορά. Ιατρικά σε ισχύ: 3. Η ΗΚΑΙ μετρά και τα στελέχη και όσους έχουν υπηρεσία">
               <span class="lochos__n">
                 3
               </span>
@@ -378,34 +448,49 @@
           </div>
         </section>
       </div>
-      <div class="srcalert">
-        <div class="ui-alert ui-alert--info">
-          <span>
-            <b>
-              Αρχεία Excel.
-            </b>
-             Οι διορθώσεις στα άτομα δεν γράφονται ακόμα σε κανένα Excel. 
-            <button type="button" class="ui-btn ui-btn--link">
-              Όρισε το Δυναμολόγιο
-            </button>
-             
-            <button type="button" class="ui-btn ui-btn--ghost ui-btn--sm">
-              Κλείσε
-            </button>
-          </span>
-        </div>
-      </div>
       <section class="ui-card">
         <div class="ui-card__head">
           <h2>
             Οι δουλειές της μέρας
           </h2>
           <span class="card__meta">
-            5 θέλουν εσένα
+            8 θέλουν εσένα
           </span>
         </div>
         <div class="ui-card__body ui-card__body--flush">
           <ol class="tasks">
+            <li class="tasks__end tasks__end--s5">
+              <span class="tasks__at tasks__at--now">
+                Τώρα
+              </span>
+              <div>
+                <b>
+                  Λήγει σήμερα: ΣΤΡ ΠΡΟΣΩΡΙΝΟΣ Α. · ΣΤΡ ΠΑΡΑΔΕΙΓΜΑΤΑΚΗΣ Ζ.
+                </b>
+                <small>
+                  Κανονική · ΕΟ
+                </small>
+              </div>
+              <button type="button" class="ui-btn ui-btn--default">
+                Λήξεις ›
+              </button>
+            </li>
+            <li class="tasks__end tasks__end--s4">
+              <span class="tasks__at tasks__at--now">
+                Τώρα
+              </span>
+              <div>
+                <b>
+                  Λήγουν αύριο: 2
+                </b>
+                <small>
+                  Αναρρωτική άδεια ΣΤΡ ΘΕΩΡΗΤΙΚΟΣ Ζ. · Κανονική ΣΤΡ ΦΑΝΤΑΣΙΟΣ Θ.
+                </small>
+              </div>
+              <button type="button" class="ui-btn ui-btn--outline">
+                Λήξεις ›
+              </button>
+            </li>
             <li>
               <span class="tasks__at tasks__at--now">
                 Τώρα
@@ -418,7 +503,7 @@
                   ΠΑΡΑΔΕΙΓΜΑΤΑΚΗΣ Ζ. · πάτα «Εγκρίθηκε» ή «Απορρίφθηκε» όταν υπογράψει ο Διοικητής
                 </small>
               </div>
-              <button type="button" class="ui-btn ui-btn--default">
+              <button type="button" class="ui-btn ui-btn--outline">
                 Άνοιξε
               </button>
             </li>
@@ -455,6 +540,22 @@
               </button>
             </li>
             <li>
+              <span class="tasks__at tasks__at--now">
+                Τώρα
+              </span>
+              <div>
+                <b>
+                  Νέοι βαθμοί 2027: 4 στελέχη
+                </b>
+                <small>
+                  Πες τον νέο βαθμό του καθενός, ισχύει από 01/01/2027
+                </small>
+              </div>
+              <button type="button" class="ui-btn ui-btn--outline">
+                Άνοιξε
+              </button>
+            </li>
+            <li>
               <span class="tasks__at">
                 14:00
               </span>
@@ -487,6 +588,16 @@
               </button>
             </li>
           </ol>
+        </div>
+      </section>
+      <section class="tvt">
+        <div class="tvt__top">
+          <h2 class="tvt__title">
+            Από τις Αναλύσεις
+          </h2>
+          <button type="button" class="ui-btn ui-btn--outline">
+            + Πρόσθεσε προβολή
+          </button>
         </div>
       </section>
       <div class="cols cols--b">
@@ -599,6 +710,8 @@
                 </div>
                 <ul class="rows">
                   <li>
+                    <input type="checkbox" aria-label="Γύρισε: ΦΑΝΤΑΣΙΟΣ"/>
+                     
                     <button type="button" class="linkish">
                       <span>
                         <span class="rk">
@@ -612,9 +725,14 @@
                         ΚΑ
                       </span>
                        20:00 · Θαλαμοφύλακας 4ος
+                      <button type="button" class="ui-btn ui-btn--ghost ui-btn--sm" data-tip="Γύρισε νωρίτερα: η άδεια τελειώνει τώρα">
+                        Γύρισε
+                      </button>
                     </span>
                   </li>
                   <li>
+                    <input type="checkbox" aria-label="Γύρισε: ΠΡΟΣΩΡΙΝΟΣ"/>
+                     
                     <button type="button" class="linkish">
                       <span>
                         <span class="rk">
@@ -628,6 +746,9 @@
                         ΚΑ
                       </span>
                        πρωί · Λ/Υ από 14:00
+                      <button type="button" class="ui-btn ui-btn--ghost ui-btn--sm" data-tip="Γύρισε νωρίτερα: η άδεια τελειώνει τώρα">
+                        Γύρισε
+                      </button>
                     </span>
                   </li>
                 </ul>
@@ -638,6 +759,8 @@
                 </div>
                 <ul class="rows">
                   <li>
+                    <input type="checkbox" aria-label="Γύρισε: ΘΕΩΡΗΤΙΚΟΣ"/>
+                     
                     <button type="button" class="linkish">
                       <span>
                         <span class="rk">
@@ -651,6 +774,9 @@
                         Αναρρωτική
                       </span>
                        πρωί · Λ/Υ από 14:00
+                      <button type="button" class="ui-btn ui-btn--ghost ui-btn--sm" data-tip="Γύρισε νωρίτερα: η άδεια τελειώνει τώρα">
+                        Γύρισε
+                      </button>
                     </span>
                   </li>
                 </ul>
@@ -686,6 +812,9 @@
             <h2>
               Λήγουν
             </h2>
+            <button type="button" class="ui-btn ui-btn--ghost ui-btn--sm">
+              Όλες οι λήξεις (8) ›
+            </button>
             <button type="button" class="ui-btn ui-btn--ghost ui-btn--sm">
               Ιατρικά
             </button>

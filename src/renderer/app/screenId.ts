@@ -21,6 +21,8 @@ export const SCREEN_IDS = [
   'hd',
   'notes',
   'exchange',
+  'analyses',
+  'ends',
   'history',
   'templates',
   'guide',

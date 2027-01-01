@@ -6,7 +6,15 @@
 //   without a render.
 // Covering test: test/people-page-view.test.ts, test/perf.test.ts (the row count).
 import { isAway, live, type UserLists } from '../../../../shared/ranks';
-import { TYPES, roomTxt, type AppState, type DutyKind, type Person, type Status } from '../../../../shared/domain';
+import {
+  TYPES,
+  roomTxt,
+  type RoomsIn,
+  type AppState,
+  type DutyKind,
+  type Person,
+  type Status,
+} from '../../../../shared/domain';
 import { dm, type ISODate } from '../../../../shared/dates';
 import { autoCell, type ImerCell } from '../../../../shared/imer';
 import { ROSTER_FILTERS, rosterMatch, statusKind, type RosterFilter } from '../../../../shared/rosterLists';
@@ -14,22 +22,13 @@ import { statusesAt, statusesOn } from '../../../../shared/rules';
 import { siOf } from '../../../../shared/si';
 import { ekeState, essoKeyOf, subKeyOf, type SubRow } from '../../../../shared/mode';
 import { itemKey, listOf } from '../../../../shared/ranks';
-import { collator } from '../../../../shared/text';
 import { rkOn } from '../../../entities/person';
-import { byCell, rankCell } from '../../../shared/lib/colSort';
 import { UNIT } from '../../../../shared/unit';
+
+export { ariaSort, DEF_SORT, nextSort, sortArrow, sortRows, stSort, type SortState } from './rosterSort';
 
 /** Where the list stands: platoon («Όλη η Ίλη» = `'all'`), room (`null` = every room) and quick filter key. */
 export type Filt = { unit: string; room: number | null; filter: string };
-
-/** The sort kept in the route params: column key and direction (1 up, -1 down). */
-export type SortState = { k: string; dir: number };
-
-/** The status a person shows in the «Άδεια» / «Ποινή» column. */
-type StOf = (p: Person) => Status | undefined;
-
-/** Sort of a fresh screen: by last name, A to Z. */
-export const DEF_SORT: SortState = { k: 'last', dir: 1 };
 
 // Δυναμολόγιο (Michael, 17/10): μόνο τα στοιχεία του στρατιώτη, με τις στήλες του Δυναμολογίου. Οι άδειες και οι ποινές
 // φαίνονται μόνο στα αντίστοιχα φίλτρα, με μία στήλη ακόμα (τι και από πότε έως πότε)· τα ιατρικά στα «Ιατρικά και ποινές».
@@ -101,21 +100,20 @@ const SUB_WIDE: [string, number] = ['minmax(120px,1fr)', 120];
 
 /**
  * Which own-office filters show in «Όλη η Μονάδα» (the people are of several offices): the platoon buttons and the
- * room dropdown mean the own office only, so they are left out; the offices are the «Λόχος / Ίλη» buttons, counted from
- * the people (not from the own list of names).
+ * room dropdown mean the own office only, so they are left out; the offices are chosen with the office buttons above the
+ * tabs (widgets/office-row), and their names are counted from the people (not from the own list of names).
  */
-export const allFilters = (all: boolean): { platoons: boolean; rooms: boolean; subNamesFromList: boolean; officeButtons: boolean } => ({
+export const allFilters = (all: boolean): { platoons: boolean; rooms: boolean; subNamesFromList: boolean } => ({
   platoons: !all,
   rooms: !all,
   subNamesFromList: !all,
-  officeButtons: all,
 });
 
 /** Unit mode: the columns ΕΣΣΟ and «Ήρθε» (and «Λόχος/Ίλη» when the unit has sub-units), after the room. */
-const UNIT_COLS = (sub: boolean): [string, string][] => [
+const UNIT_COLS = (sub: boolean, subHead: string): [string, string][] => [
   ['essos', 'ΕΣΣΟ'],
   ['inOn', 'Ήρθε'],
-  ...(sub ? [['sub', 'Λόχος/Ίλη'] as [string, string]] : []),
+  ...(sub ? [['sub', subHead] as [string, string]] : []),
 ];
 const short = ([k, l]: [string, string]): [string, string] => [k, k === 'room' ? 'Θάλ.' : l];
 
@@ -124,12 +122,21 @@ const short = ([k, l]: [string, string]): [string, string] => [k, k === 'room' ?
  * @param unit - unit mode: the `UNIT_COLS` after the room
  * @param withSub - unit mode: the unit has sub-units (the «Λόχος/Ίλη» column)
  * @param noPR - unit mode below 1600px: without «Πόστο» and «Ρόλος» (they are on the card), so the unit columns fit
+ * @param subHead - the heading of the office column («Μονάδα» in a brigade, M7a)
  */
-export const colsOf = (narrow: boolean, unit = false, withSub = false, noPR = false): [string, string][] => {
+export const colsOf = (
+  narrow: boolean,
+  unit = false,
+  withSub = false,
+  noPR = false,
+  subHead = 'Λόχος/Ίλη',
+  skip: readonly string[] = [],
+): [string, string][] => {
   const at = COLS.findIndex(([k]) => k === 'room') + 1;
-  const all = unit ? [...COLS.slice(0, at), ...UNIT_COLS(withSub), ...COLS.slice(at)] : COLS;
+  const all = unit ? [...COLS.slice(0, at), ...UNIT_COLS(withSub, subHead), ...COLS.slice(at)] : COLS;
   const shown = unit && noPR ? all.filter(([k]) => k !== 'post' && k !== 'role').map(short) : all;
-  return narrow ? shown.filter(([k]) => !NARROW_HIDE.includes(k)).map(short) : shown;
+  const open = skip.length ? shown.filter(([k]) => !skip.includes(k)) : shown;
+  return narrow ? open.filter(([k]) => !NARROW_HIDE.includes(k)).map(short) : open;
 };
 
 /** The columns left of the status column (the status goes after the father's name). */
@@ -148,13 +155,16 @@ export function gridOf(
   withSub = false,
   noPR = false,
   wideSub = false,
+  skip: readonly string[] = [],
 ): [string, number] {
-  const ks = colsOf(narrow, unit, withSub, noPR).map(([k]) => k);
+  const ks = colsOf(narrow, unit, withSub, noPR, undefined, skip).map(([k]) => k);
   const head = ks.filter((k) => HEAD_KEYS.includes(k));
   const tail = ks.filter((k) => !HEAD_KEYS.includes(k));
   const w = (k: string): [string, number] =>
     (wideSub && k === 'sub' && SUB_WIDE) ||
-    ((narrow || (unit && noPR && k === 'room')) && (COL_WN[k] || UNIT_WN[k])) || COL_W[k] || UNIT_W[k];
+    ((narrow || (unit && noPR && k === 'room')) && (COL_WN[k] || UNIT_WN[k])) ||
+    COL_W[k] ||
+    UNIT_W[k];
   const aa = narrow ? 38 : 44;
   const cols = [
     `${aa}px`,
@@ -166,8 +176,15 @@ export function gridOf(
 }
 
 /** One key per column of `gridOf` (same order): «aa», the column keys, «st» for the status column. */
-export function gridKeys(narrow: boolean, withSt: boolean, unit = false, withSub = false, noPR = false): string[] {
-  const ks = colsOf(narrow, unit, withSub, noPR).map(([k]) => k);
+export function gridKeys(
+  narrow: boolean,
+  withSt: boolean,
+  unit = false,
+  withSub = false,
+  noPR = false,
+  skip: readonly string[] = [],
+): string[] {
+  const ks = colsOf(narrow, unit, withSub, noPR, undefined, skip).map(([k]) => k);
   const head = ks.filter((k) => HEAD_KEYS.includes(k));
   return ['aa', ...head, ...(withSt ? ['st'] : []), ...ks.filter((k) => !HEAD_KEYS.includes(k))];
 }
@@ -204,55 +221,6 @@ export const passesFilter = (p: Person, filter: string, ss: Status[], lists?: Us
     : p.active && legacyMatch(filter, ss, lists);
 };
 
-/** The value of the «Άδεια» / «Ποινή» cell for its sort: what it is, then the day it starts (`stTxt` shows dd/mm). */
-export const stSort = (st: Status | undefined, lists?: UserLists): string =>
-  st ? `${statusKind(st, lists)} ${st.from}` : '';
-
-/** The value a column sorts by; '' = an empty cell (ΔΝ: yes first; the Σ.Ι. only when the person has one, as shown). */
-const sortValue = (k: string, lists?: UserLists, stOf?: StOf): ((p: Person) => string) => {
-  if (k === 'rank') return rankCell(lists);
-  if (k === 'st') return (p) => stSort(stOf?.(p), lists);
-  if (k === 'dn') return (p) => (p.dn ? '0' : '1');
-  if (k === 'si') return (p) => (p.si ? siOf(p, lists).text : '');
-  return (p) => String((p as unknown as Record<string, unknown>)[k] ?? '');
-};
-
-const byName = (a: Person, b: Person): number =>
-  collator.compare(a.last, b.last) || collator.compare(a.first, b.first);
-
-/**
- * The rows in the chosen order. A search on the default sort keeps the order the search gave (best match first).
- * @param list - the filtered people
- * @param sort - column and direction
- * @param searching - true while the search box has text
- * @param stOf - the status of the «Άδεια» / «Ποινή» column, for its sort
- */
-export function sortRows(
-  list: Person[],
-  sort: SortState,
-  searching: boolean,
-  lists?: UserLists,
-  stOf?: StOf,
-): Person[] {
-  if (searching && sort.k === 'last' && sort.dir === 1) return list;
-  if (sort.k === 'last') return [...list].sort((a, b) => byName(a, b) * sort.dir);
-  return [...list].sort(byCell(sortValue(sort.k, lists, stOf), sort.dir, byName));
-}
-
-/**
- * The sort after a click on a heading: same column flips the direction, another column starts upwards; «Α/Α» (only the
- * number of the row) goes back to the sort of a fresh screen.
- */
-export const nextSort = (sort: SortState, k: string): SortState =>
-  k === 'aa' ? DEF_SORT : sort.k === k ? { k, dir: -sort.dir } : { k, dir: 1 };
-
-/** `aria-sort` of a heading button. */
-export const ariaSort = (sort: SortState, k: string): 'ascending' | 'descending' | 'none' =>
-  sort.k === k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none';
-
-/** The ▲ / ▼ after the heading of the sorted column. */
-export const sortArrow = (sort: SortState, k: string): string => (sort.k === k ? (sort.dir > 0 ? ' ▲' : ' ▼') : '');
-
 /** How many people each quick filter would show, in the chosen platoon and room (the numbers on the chips). */
 export function countFilters(
   people: Person[],
@@ -288,11 +256,15 @@ export const roomCounts = (active: Person[]): [number, number][] => {
   return [...m].sort((a, b) => a[0] - b[0]);
 };
 
-/** Subtitle under the page title. `total` = people in the force; unit mode: `essoN` = how many ΕΣΣΟ they come from. */
-export const peopleSub = (total: number, unitMode = false, essoN = 0): string =>
+/**
+ * Subtitle under the page title. `total` = people in the force; unit mode: `essoN` = how many ΕΣΣΟ they come from.
+ * @param gen - «Ίλης», «Ταξιαρχίας»: the genitive of the office shown (default: of the unit kind)
+ * @param tree - the office has an office above or below: unit mode then names the office shown, not «μονάδας»
+ */
+export const peopleSub = (total: number, unitMode = false, essoN = 0, gen = UNIT().gen, tree = false): string =>
   unitMode
-    ? `Δύναμη μονάδας: ${total} άτομα από ${essoN} ΕΣΣΟ. Πάτα ένα όνομα για την καρτέλα του.`
-    : `Δύναμη ${UNIT().gen}: ${total} άτομα. Πάτα ένα όνομα για την καρτέλα του.`;
+    ? `Δύναμη ${tree ? gen : 'μονάδας'}: ${total} άτομα από ${essoN} ΕΣΣΟ. Πάτα ένα όνομα για την καρτέλα του.`
+    : `Δύναμη ${gen}: ${total} άτομα. Πάτα ένα όνομα για την καρτέλα του.`;
 
 /** One religion of the dropdown filter: the list key and the name shown. */
 export type RelRow = { key: string; name: string };
@@ -331,10 +303,13 @@ export const filterLabel = (
   eidList: RelRow[] = [],
 ): string => {
   if (filter === 'eke') return 'Σε ΕΚΕ';
-  if (filter.startsWith('sub:')) return subList.find((r) => itemKey(r.name) === filter.slice(4))?.name || filter.slice(4);
+  if (filter.startsWith('sub:'))
+    return subList.find((r) => itemKey(r.name) === filter.slice(4))?.name || filter.slice(4);
   if (filter.startsWith('esso:')) return 'ΕΣΣΟ ' + filter.slice(5);
-  if (filter.startsWith('eid:')) return 'Ειδικότητα: ' + (eidList.find((r) => r.key === filter.slice(4))?.name || filter.slice(4));
-  if (filter.startsWith('rel:')) return 'Θρήσκευμα: ' + (relList.find((r) => r.key === filter.slice(4))?.name || filter.slice(4));
+  if (filter.startsWith('eid:'))
+    return 'Ειδικότητα: ' + (eidList.find((r) => r.key === filter.slice(4))?.name || filter.slice(4));
+  if (filter.startsWith('rel:'))
+    return 'Θρήσκευμα: ' + (relList.find((r) => r.key === filter.slice(4))?.name || filter.slice(4));
   return ROSTER_FILTERS.find(([k]) => k === filter)?.[1] ?? filter;
 };
 
@@ -345,15 +320,15 @@ export const chipTip = (k: string, dateLbl: string): string | undefined =>
     : undefined;
 
 /** The one line under a soldier's name on the phone card. */
-export const cardLine = (p: Person, lists?: UserLists): string =>
+export const cardLine = (p: Person, lists?: UserLists, st?: RoomsIn, noDn = false): string =>
   [
     p.father && `του ${p.father}`,
     !rkOn() && p.spec,
-    roomTxt(p),
+    roomTxt(p, st),
     p.phone,
     p.si && siOf(p, lists).text,
     p.post && `πόστο ${p.post}`,
-    p.dn && 'ΔΝ',
+    !noDn && p.dn && 'ΔΝ',
   ]
     .filter(Boolean)
     .join(' · ');

@@ -10,7 +10,10 @@ import type { ISODate } from '../../../shared/dates';
 import type { Check } from '../../../shared/preflight';
 import type { Sig } from '../../../shared/sigs';
 import { useToast, warnN, type ToastIn } from '../ui';
+import { isLeavesClosedWarning } from '../../../shared/hkaiText';
+import { fileWhere } from '../lib/folderTail';
 import { useMapOpen } from './mapOpen';
+import { useLeavesAlways, useLeavesToday } from './useLeavesAlways';
 import { useStore } from './store';
 import { usePrintFile } from './usePrintFile';
 
@@ -43,6 +46,8 @@ interface RunCtx {
   setBusy: (k: ExportKind | null) => void;
   setGate: Dispatch<SetStateAction<Gate | null>>;
   openMap: ReturnType<typeof useMapOpen>;
+  leavesToday: (date: ISODate) => Promise<boolean>;
+  leavesAlways: () => Promise<boolean>;
 }
 type ExecFn = (
   kind: ExportKind,
@@ -53,6 +58,7 @@ type ExecFn = (
   sigs?: Sig[],
   headId?: string,
   appTpl?: boolean,
+  dir?: string,
 ) => Promise<boolean>;
 
 /**
@@ -72,12 +78,17 @@ function doneToast(
   warnings: string[],
   print: boolean,
   mapOpen?: TplStop,
+  leaves?: { today: () => void; always: () => void },
 ): ToastIn {
   return {
     ...(warnings.length
-      ? { tone: 'warn' as const, title: `${verbFor(label, 'Βγήκε', 'Βγήκαν')} ${label}, με ${warnN(warnings.length)}`, items: warnings }
+      ? {
+          tone: 'warn' as const,
+          title: `${verbFor(label, 'Βγήκε', 'Βγήκαν')} ${label}, με ${warnN(warnings.length)}`,
+          items: warnings,
+        }
       : { title: `${verbFor(label, 'Βγήκε', 'Βγήκαν')} ${label}` }),
-    text: file.split(/[\\/]/).pop(),
+    text: fileWhere(file),
     actions: [
       ...(print
         ? []
@@ -91,9 +102,35 @@ function doneToast(
           ]),
       { label: 'Φάκελος', fn: () => window.api.openFolder('output') },
       // seats of the day the unit's form has no place for (P-151)
+      // the leaves of the day are not on the back page (P-219): the two answers are here, not only inside «Δες το χαρτί»
+      ...(leaves
+        ? [
+            { label: 'Γράψε τις σήμερα', fn: leaves.today },
+            { label: 'Γράφε τις πάντα', fn: leaves.always },
+          ]
+        : []),
       ...(mapOpen ? [{ label: mapOpen.see ? 'Δες τα' : 'Άνοιξε τον χάρτη…', fn: () => c.openMap(mapOpen.form) }] : []),
     ],
   };
+}
+
+/**
+ * The two buttons of a paper whose folder is not there (P-173): «Ξαναδοκίμασε» (same folder, maybe the stick is back) and
+ * «Γράψε σε άλλο φάκελο…» (a folder picker; this time only, the saved folder does not change).
+ * @param dir the folder that failed; the picker starts there
+ * @param go makes the export again; `undefined` = the same folder as before
+ */
+export function dirActions(dir: string, go: (dir?: string) => void) {
+  return [
+    { label: 'Ξαναδοκίμασε', fn: () => go() },
+    {
+      label: 'Γράψε σε άλλο φάκελο…',
+      fn: async () => {
+        const picked = await window.api.dirPick(dir);
+        if (picked) go(picked);
+      },
+    },
+  ];
 }
 
 /**
@@ -111,6 +148,7 @@ async function exportOnce(
   sigs?: Sig[],
   headId?: string,
   appTpl = false,
+  dir?: string,
 ): Promise<boolean> {
   if (c.busyRef.current) return false;
   c.busyRef.current = true;
@@ -124,6 +162,7 @@ async function exportOnce(
       ...(sigs ? { sigs } : {}),
       ...(headId ? { headId } : {}),
       ...(appTpl ? { appTpl: true } : {}),
+      ...(dir ? { dir } : {}),
     });
   } catch (e) {
     r = { ok: false, error: String(e) } as typeof r;
@@ -137,7 +176,18 @@ async function exportOnce(
       return new Promise<boolean>((resolve) =>
         c.setGate((g) => {
           g?.resolve(false);
-          return { kind, date, label, print, sigs, headId, checks: r.checks!, ...(tpl ? { tpl, ack } : {}), ...(r.ownForm ? { own: r.ownForm } : {}), resolve };
+          return {
+            kind,
+            date,
+            label,
+            print,
+            sigs,
+            headId,
+            checks: r.checks!,
+            ...(tpl ? { tpl, ack } : {}),
+            ...(r.ownForm ? { own: r.ownForm } : {}),
+            resolve,
+          };
         }),
       );
     c.toast({
@@ -149,16 +199,22 @@ async function exportOnce(
             {
               label: 'Ξανά',
               fn: () => {
-                again(kind, date, label, ack, print, sigs, headId, appTpl);
+                again(kind, date, label, ack, print, sigs, headId, appTpl, dir);
               },
             },
           ]
-        : undefined,
+        : r.dirStop
+          ? dirActions(r.dirStop.dir, (d) => again(kind, date, label, ack, print, sigs, headId, appTpl, d ?? dir))
+          : undefined,
     });
     return false;
   }
   await c.sync(); // «βγήκε» και ιστορικό: μόνο ό,τι άλλαξε
-  c.toast(doneToast(c, label, r.file, r.warnings, print, r.mapOpen));
+  const leaves =
+    kind === 'hkai' && r.warnings.some(isLeavesClosedWarning)
+      ? { today: () => void c.leavesToday(date), always: () => void c.leavesAlways() }
+      : undefined;
+  c.toast(doneToast(c, label, r.file, r.warnings, print, r.mapOpen, leaves));
   return true;
 }
 
@@ -171,6 +227,11 @@ export function useExportRunner() {
   const { sync } = useStore();
   const printFile = usePrintFile();
   const openMap = useMapOpen();
+  // the two leaves answers change with every state; a ref keeps `exec` (and the export context) the same object, so a
+  // command does not render every screen that uses the export again (bench: «μετά από εντολή (statuses)»)
+  const now = { always: useLeavesAlways().always, today: useLeavesToday() };
+  const leaves = useRef(now);
+  leaves.current = now;
   const [gate, setGate] = useState<Gate | null>(null);
   // Ποιο έντυπο βγαίνει τώρα: τα κουμπιά δείχνουν «Δημιουργία…» και δεύτερο κλικ δεν ξεκινά δεύτερη εξαγωγή
   const [busy, setBusy] = useState<ExportKind | null>(null);
@@ -185,9 +246,20 @@ export function useExportRunner() {
       sigs?: Sig[],
       headId?: string,
       appTpl = false,
+      dir?: string,
     ) =>
       exportOnce(
-        { toast, sync, printFile, busyRef, setBusy, setGate, openMap },
+        {
+          toast,
+          sync,
+          printFile,
+          busyRef,
+          setBusy,
+          setGate,
+          openMap,
+          leavesToday: (d) => leaves.current.today(d),
+          leavesAlways: () => leaves.current.always(),
+        },
         exec,
         kind,
         date,
@@ -197,6 +269,7 @@ export function useExportRunner() {
         sigs,
         headId,
         appTpl,
+        dir,
       ),
     [toast, sync, printFile, openMap],
   );

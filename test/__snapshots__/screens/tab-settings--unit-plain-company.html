@@ -20,6 +20,9 @@
       </button>
       <button type="button" class="settings__navitem">
         Υπηρεσίες
+        <span class="settings__moved">
+           · μεταφέρθηκαν
+        </span>
       </button>
       <button type="button" class="settings__navitem">
         Έξοδοι και ΗΚΑΙ
@@ -56,7 +59,7 @@
             ΕΣΣΟ
           </button>
           <button type="button" role="tab" aria-selected="false">
-            Οθόνες και καρτέλες
+            Λειτουργίες
           </button>
         </div>
       </div>
@@ -69,7 +72,7 @@
           </div>
           <div class="ui-card__body">
             <div class="field">
-              <span class="field__label">
+              <span class="field__label" data-ftip="Κέντρο: μία ΕΣΣΟ τη φορά. Μονάδα: σταθερό Δυναμολόγιο με στρατιώτες από πολλές ΕΣΣΟ. Η αλλαγή δεν σβήνει τίποτα.">
                 Λειτουργία
               </span>
               <div class="ui-seg" role="group">
@@ -102,20 +105,23 @@
                 <button type="button" aria-pressed="false">
                   Λόχος / Τάγμα (ΗΚΑΛ)
                 </button>
+                <button type="button" aria-pressed="false">
+                  Πυροβολαρχία / Μοίρα (ΗΚΑΠ)
+                </button>
               </div>
               <span class="field__help">
-                Η αναφορά λέγεται ΗΚΑΙ σε ίλη και ΗΚΑΛ σε λόχο. Αλλάζουν μόνα τους τα ονόματα στην εφαρμογή και στα έντυπα (τίτλος, γραμμές αξιωματικών, «ΔΚΤΗΣ ΙΛΗΣ» → «ΔΚΤΗΣ ΛΟΧΟΥ»). Δες και την κεφαλίδα από κάτω.
+                Η αναφορά λέγεται ΗΚΑΙ σε ίλη, ΗΚΑΛ σε λόχο και ΗΚΑΠ σε πυροβολαρχία. Αλλάζουν μόνα τους τα ονόματα στην εφαρμογή και στα έντυπα (τίτλος, γραμμές αξιωματικών, «ΔΚΤΗΣ ΙΛΗΣ» → «ΔΚΤΗΣ ΛΟΧΟΥ»). Δες και την κεφαλίδα από κάτω.
               </span>
             </div>
             <div class="field-row">
               <div class="field">
-                <label class="field__label" for="st-num-grp">
+                <label class="field__label" for="st-num-grp" data-ftip="Ο αριθμός της μονάδας πάνω από εσένα. Αλλάζει μαζί σε όλες τις κεφαλίδες.">
                   Επιλαρχία (αριθμός)
                 </label>
                 <input id="st-num-grp" class="ui-input" inputMode="numeric" value="2"/>
               </div>
               <div class="field">
-                <label class="field__label" for="st-num-sub">
+                <label class="field__label" for="st-num-sub" data-ftip="Ο αριθμός της δικής σου υπομονάδας. Αλλάζει στην κεφαλίδα και στον τίτλο των εντύπων.">
                   Ίλη (αριθμός)
                 </label>
                 <input id="st-num-sub" class="ui-input" inputMode="numeric" value="4"/>
@@ -125,7 +131,7 @@
               Ο αριθμός αλλάζει μόνος του την κεφαλίδα, τη μονάδα στον τίτλο και την κεφαλίδα της ΗΚΑΙ. Τις διορθώνεις και με το χέρι από κάτω.
             </span>
             <div class="field">
-              <span class="field__label">
+              <span class="field__label" data-ftip="Οι τρεις γραμμές με τη μονάδα στην κεφαλίδα των εντύπων.">
                 Κεφαλίδα εντύπων (3 γραμμές)
               </span>
               <div class="field-row">
@@ -161,7 +167,7 @@
               </div>
             </div>
             <div class="field">
-              <span class="field__label" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span class="field__label" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap" data-ftip="Μόνο τα στελέχη, χωρίς ονόματα. Οι στρατιώτες του Δυναμολογίου μετρώνται μόνοι τους, στη γραμμή του βαθμού τους.">
                 Στελέχη ανά βαθμό (ΗΚΑΙ, στήλη «Τοποθετημένοι») 
                 <button type="button" class="ui-btn ui-btn--outline ui-btn--sm" data-tip="Νέα γραμμή (π.χ. Λοχαγοί) ή άλλο όνομα σε γραμμή της ΗΚΑΙ">
                   Γραμμές και ονόματα…
@@ -293,12 +299,162 @@
         <section class="ui-card">
           <div class="ui-card__head">
             <h2>
+              Παραμεθόριος και θητεία
+            </h2>
+          </div>
+          <div class="ui-card__body">
+            <div class="stack" id="st-border">
+              <div class="field">
+                <span class="field__label" data-ftip="Ναι, αν η μονάδα είναι σε παραμεθόριο περιοχή: οι στρατιώτες παίρνουν ΤΑΠ και οι νέοι ξεκινούν με 9 μήνες θητεία.">
+                  Παραμεθόριος
+                </span>
+                <div class="field-row">
+                  <div class="ui-seg" role="group">
+                    <button type="button" aria-pressed="false">
+                      Ναι
+                    </button>
+                    <button type="button" aria-pressed="true">
+                      Όχι
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="field">
+                <div class="field-row">
+                  <label class="field__label" for="bd-serve" data-ftip="Με πόσους μήνες θητεία ξεκινά κάθε νέος στρατιώτης. Αλλάζει στην καρτέλα του.">
+                    Θητεία νέων στρατιωτών
+                  </label>
+                  <button type="button" class="fek" aria-label="ΦΕΚ: Μήνες θητείας" data-tip="ΦΕΚ Α΄ 3/2026, άρθρο 246">
+                    ΦΕΚ
+                  </button>
+                </div>
+                <button id="bd-serve" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" class="ui-dd ui-input">
+                  <span class="ui-dd__v">
+                    12 μήνες (πλήρης)
+                  </span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" width="16" height="16">
+                    <path d="M6 9l6 6 6-6"/>
+                  </svg>
+                </button>
+              </div>
+              <div class="field">
+                <span class="field__label" data-ftip="Οι μέρες αυτών των καταστάσεων δεν μετρούν ως θητεία: η απόλυση πάει πιο μετά κατά τόσες μέρες.">
+                  Μέρες που δεν μετρούν ως θητεία
+                </span>
+                <div class="field-row">
+                  <label class="ui-switchrow">
+                    <input type="checkbox" class="ui-switch" role="switch" aria-label="Δεν μετρά ως θητεία: Λιποταξία" aria-checked="true" checked=""/>
+                    <span class="ui-switchrow__text">
+                      Λιποταξία
+                    </span>
+                  </label>
+                  <label class="ui-switchrow">
+                    <input type="checkbox" class="ui-switch" role="switch" aria-label="Δεν μετρά ως θητεία: Αδικαιολόγητη απουσία" aria-checked="true" checked=""/>
+                    <span class="ui-switchrow__text">
+                      Αδικαιολόγητη απουσία
+                    </span>
+                  </label>
+                  <label class="ui-switchrow">
+                    <input type="checkbox" class="ui-switch" role="switch" aria-label="Δεν μετρά ως θητεία: Σε άγνοια" aria-checked="true" checked=""/>
+                    <span class="ui-switchrow__text">
+                      Σε άγνοια
+                    </span>
+                  </label>
+                </div>
+              </div>
+              <div class="field">
+                <div class="field-row">
+                  <label class="field__label" for="bd-jail" data-ftip="Οι μέρες φυλάκισης που ακόμα μετρούν ως θητεία, όλες οι ποινές του μαζί. Όσες είναι πάνω από αυτές πάνε την απόλυση πιο μετά (ν. 5265/2026, άρθρο 203). Κενό = μετρούν όλες.">
+                    Μέρες φυλάκισης που μετρούν ως θητεία
+                  </label>
+                  <button type="button" class="fek" aria-label="ΦΕΚ: Φυλάκιση και θητεία" data-tip="ΦΕΚ Α΄ 3/2026, άρθρο 203 παρ. 1β">
+                    ΦΕΚ
+                  </button>
+                </div>
+                <input id="bd-jail" class="ui-input" type="number" min="0" placeholder="όλες" value="20"/>
+              </div>
+              <div class="field">
+                <span class="field__label" data-ftip="Πόσες μέρες δίνει ο νόμος. Η εφαρμογή μόνο προειδοποιεί.">
+                  Όρια του νόμου (μέρες)
+                </span>
+                <div class="awlim">
+                  <span>
+                    <label class="field__label" for="aw-aps" data-ftip="Όλες οι αποσπάσεις στρατιώτη σε όλη τη θητεία (ν. 5265/2026, άρθρο 258).">
+                      Απόσπαση
+                    </label>
+                    <button type="button" class="fek" aria-label="ΦΕΚ: Μέρες απόσπασης και διάθεσης" data-tip="ΦΕΚ Α΄ 3/2026, άρθρο 258">
+                      ΦΕΚ
+                    </button>
+                  </span>
+                  <input id="aw-aps" class="ui-input" type="number" min="1" placeholder="χωρίς" value="45"/>
+                </div>
+                <div class="awlim">
+                  <span>
+                    <label class="field__label" for="aw-apsMore" data-ftip="Το όριο όταν υπάρχει απόφαση για 15 μέρες ακόμα.">
+                      Απόσπαση με απόφαση
+                    </label>
+                  </span>
+                  <input id="aw-apsMore" class="ui-input" type="number" min="1" placeholder="χωρίς" value="60"/>
+                </div>
+                <div class="awlim">
+                  <span>
+                    <label class="field__label" for="aw-dia" data-ftip="Όλες οι διαθέσεις στρατιώτη σε όλη τη θητεία.">
+                      Διάθεση
+                    </label>
+                  </span>
+                  <input id="aw-dia" class="ui-input" type="number" min="1" placeholder="χωρίς" value="15"/>
+                </div>
+                <div class="awlim">
+                  <span>
+                    <label class="field__label" for="aw-abs" data-ftip="Μετά από τόσες μέρες αδικαιολόγητης απουσίας ή άγνοιας (ν. 2287/1995, άρθρο 33).">
+                      Απουσία
+                    </label>
+                    <button type="button" class="fek" aria-label="ΦΕΚ: Απουσία: το όριο του νόμου" data-tip="ΦΕΚ Α΄ 20/1995, άρθρο 33">
+                      ΦΕΚ
+                    </button>
+                  </span>
+                  <input id="aw-abs" class="ui-input" type="number" min="1" placeholder="χωρίς" value="6"/>
+                </div>
+                <div class="awlim">
+                  <span>
+                    <label class="field__label" for="aw-absNew" data-ftip="Για νέο στρατιώτη (κάτω από 3 μήνες) ή όποιον δεν γύρισε στη μονάδα τη μέρα που έπρεπε.">
+                      Απουσία: νέος στρατιώτης ή δεν γύρισε στην ώρα του
+                    </label>
+                  </span>
+                  <input id="aw-absNew" class="ui-input" type="number" min="1" placeholder="χωρίς" value="15"/>
+                </div>
+                <span class="field__help">
+                  Κενό κουτί: χωρίς υπενθύμιση.
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="ui-card">
+          <div class="ui-card__head">
+            <h2>
               Επίπεδο γραφείου
             </h2>
           </div>
           <div class="ui-card__body">
             <div class="ol" id="st-level">
               <div class="ol__tiles" role="group" aria-label="Επίπεδο γραφείου">
+                <button type="button" class="ol__tile" aria-pressed="false">
+                  <b>
+                    Φυλάκιο
+                  </b>
+                  <small>
+                    Κάτω από διμοιρία ή λόχο / ίλη
+                  </small>
+                </button>
+                <button type="button" class="ol__tile" aria-pressed="false">
+                  <b>
+                    Διμοιρία / Ουλαμός
+                  </b>
+                  <small>
+                    Κάτω από λόχο / ίλη
+                  </small>
+                </button>
                 <button type="button" class="ol__tile" aria-pressed="true">
                   <b>
                     Λόχος / Ίλη
@@ -323,6 +479,14 @@
                     Έχει μονάδες από κάτω
                   </small>
                 </button>
+                <button type="button" class="ol__tile" aria-pressed="false">
+                  <b>
+                    Μεραρχία
+                  </b>
+                  <small>
+                    Έχει ταξιαρχίες από κάτω
+                  </small>
+                </button>
               </div>
               <p class="field__help">
                 Η «Λειτουργία» (Μονάδα / Κέντρο εκπαίδευσης) είναι άλλη ρύθμιση και μένει όπως είναι.
@@ -336,9 +500,14 @@
                     Κανένα
                   </span>
                 </div>
-                <button type="button" class="ui-btn ui-btn--outline ui-btn--sm">
-                  Άνοιξε πρόσκληση…
-                </button>
+                <span class="ol__acts">
+                  <button type="button" class="ui-btn ui-btn--outline ui-btn--sm">
+                    Άνοιξε πρόσκληση…
+                  </button>
+                  <button type="button" class="ui-btn ui-btn--outline ui-btn--sm">
+                    Άνοιξε πρόσκληση γραφείου (.gid)…
+                  </button>
+                </span>
               </div>
               <div class="ol__box">
                 <div>
@@ -346,8 +515,21 @@
                     Κάτω από εσένα (0)
                   </b>
                   <span class="ol__val">
-                    Για γραφεία από κάτω διάλεξε Μονάδα ή Ταξιαρχία.
+                    Κανένα ακόμα
                   </span>
+                </div>
+                <button type="button" class="ui-btn ui-btn--outline ui-btn--sm">
+                  Φτιάξε πρόσκληση…
+                </button>
+              </div>
+              <div class="ol__box ol__box--desks" id="st-desks">
+                <span class="dk__folded">
+                  Ένας υπολογιστής κάνει όλη τη δουλειά.
+                </span>
+                <div class="dk__acts">
+                  <button type="button" class="ui-btn ui-btn--outline ui-btn--sm">
+                    Πρόσκληση γραφείου…
+                  </button>
                 </div>
               </div>
               <div class="field-row ol__remind">
@@ -533,6 +715,209 @@
                   Λήγουν στο τέλος της χρονιάς
                 </button>
               </div>
+            </div>
+            <div class="pref">
+              <div>
+                <b>
+                  Τελευταία μέρα
+                </b>
+                <small>
+                  Στην καρτέλα του στελέχους και στις «Λήξεις», με βάση την ημέρα της υπηρεσίας.
+                </small>
+              </div>
+              <label class="ui-switchrow">
+                <input type="checkbox" class="ui-switch" role="switch" aria-label="Δείχνε ως πότε να πάρει" aria-checked="true" checked=""/>
+                <span class="ui-switchrow__text">
+                  Δείχνε ως πότε να πάρει κάθε απαλλαγή
+                </span>
+              </label>
+            </div>
+          </div>
+        </section>
+        <section class="ui-card">
+          <div class="ui-card__head">
+            <h2>
+              Κανόνες αδειών στελεχών
+            </h2>
+          </div>
+          <div class="ui-card__body">
+            <div id="st-cadre-leave-rules">
+              <table class="lrules__table">
+                <thead>
+                  <tr>
+                    <th class="lrules__th">
+                      Είδος
+                    </th>
+                    <th class="lrules__th">
+                      Κανόνας
+                    </th>
+                    <th class="lrules__th">
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="lrules__td">
+                      Κανονική άδεια 
+                      <button type="button" class="fek" aria-label="ΦΕΚ: Κανονική στελεχών" data-tip="ΦΕΚ Β΄ 2808/2016, άρθρο 2">
+                        ΦΕΚ
+                      </button>
+                    </td>
+                    <td class="lrules__td">
+                      5 μέρες και πάνω κάθε φορά, οι αργίες στις άκρες δεν χρεώνονται, οι μέρες από πέρσι φεύγουν πρώτες ως 31/01.
+                    </td>
+                    <td class="lrules__td">
+                      <button type="button" class="ui-btn ui-btn--outline ui-btn--sm">
+                        Άλλαξε
+                      </button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="lrules__td">
+                      Άδεια μικρής διάρκειας 
+                      <button type="button" class="fek" aria-label="ΦΕΚ: Άδεια μικρής διάρκειας στελεχών" data-tip="ΦΕΚ Β΄ 2808/2016, άρθρο 3">
+                        ΦΕΚ
+                      </button>
+                    </td>
+                    <td class="lrules__td">
+                      Ως 4 μέρες κάθε φορά, όχι μετά από Κανονική, ως 30/12.
+                    </td>
+                    <td class="lrules__td">
+                      <button type="button" class="ui-btn ui-btn--outline ui-btn--sm">
+                        Άλλαξε
+                      </button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="lrules__td">
+                      Άδεια μετάθεσης 
+                      <button type="button" class="fek" aria-label="ΦΕΚ: Άδειες μετάθεσης, γάμου, τέκνου, θανάτου, αιμοδοσίας" data-tip="ΦΕΚ Β΄ 2808/2016, άρθρα 5, 7, 13, 14, 15">
+                        ΦΕΚ
+                      </button>
+                    </td>
+                    <td class="lrules__td">
+                      Ως 10 μέρες κάθε φορά, οι αργίες στις άκρες δεν χρεώνονται.
+                    </td>
+                    <td class="lrules__td">
+                      <button type="button" class="ui-btn ui-btn--outline ui-btn--sm">
+                        Άλλαξε
+                      </button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="lrules__td">
+                      Άδεια γάμου 
+                      <button type="button" class="fek" aria-label="ΦΕΚ: Άδειες μετάθεσης, γάμου, τέκνου, θανάτου, αιμοδοσίας" data-tip="ΦΕΚ Β΄ 2808/2016, άρθρα 5, 7, 13, 14, 15">
+                        ΦΕΚ
+                      </button>
+                    </td>
+                    <td class="lrules__td">
+                      Ως 10 μέρες κάθε φορά, οι αργίες στις άκρες δεν χρεώνονται.
+                    </td>
+                    <td class="lrules__td">
+                      <button type="button" class="ui-btn ui-btn--outline ui-btn--sm">
+                        Άλλαξε
+                      </button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="lrules__td">
+                      Άδεια γέννησης τέκνου 
+                      <button type="button" class="fek" aria-label="ΦΕΚ: Άδειες μετάθεσης, γάμου, τέκνου, θανάτου, αιμοδοσίας" data-tip="ΦΕΚ Β΄ 2808/2016, άρθρα 5, 7, 13, 14, 15">
+                        ΦΕΚ
+                      </button>
+                    </td>
+                    <td class="lrules__td">
+                      Ως 5 μέρες κάθε φορά.
+                    </td>
+                    <td class="lrules__td">
+                      <button type="button" class="ui-btn ui-btn--outline ui-btn--sm">
+                        Άλλαξε
+                      </button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="lrules__td">
+                      Άδεια θανάτου συγγενούς 
+                      <button type="button" class="fek" aria-label="ΦΕΚ: Άδειες μετάθεσης, γάμου, τέκνου, θανάτου, αιμοδοσίας" data-tip="ΦΕΚ Β΄ 2808/2016, άρθρα 5, 7, 13, 14, 15">
+                        ΦΕΚ
+                      </button>
+                    </td>
+                    <td class="lrules__td">
+                      Ως 4 μέρες κάθε φορά.
+                    </td>
+                    <td class="lrules__td">
+                      <button type="button" class="ui-btn ui-btn--outline ui-btn--sm">
+                        Άλλαξε
+                      </button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="lrules__td">
+                      Άδεια αιμοδοσίας 
+                      <button type="button" class="fek" aria-label="ΦΕΚ: Άδειες μετάθεσης, γάμου, τέκνου, θανάτου, αιμοδοσίας" data-tip="ΦΕΚ Β΄ 2808/2016, άρθρα 5, 7, 13, 14, 15">
+                        ΦΕΚ
+                      </button>
+                    </td>
+                    <td class="lrules__td">
+                      Ως 3 εργάσιμες μέρες κάθε φορά.
+                    </td>
+                    <td class="lrules__td">
+                      <button type="button" class="ui-btn ui-btn--outline ui-btn--sm">
+                        Άλλαξε
+                      </button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="lrules__td">
+                      Φοιτητική άδεια 
+                      <button type="button" class="fek" aria-label="ΦΕΚ: Φοιτητική και σχολική άδεια στελεχών" data-tip="ΦΕΚ Β΄ 2808/2016, άρθρα 12, 20">
+                        ΦΕΚ
+                      </button>
+                    </td>
+                    <td class="lrules__td">
+                      10 μέρες τη χρονιά.
+                    </td>
+                    <td class="lrules__td">
+                      <button type="button" class="ui-btn ui-btn--outline ui-btn--sm">
+                        Άλλαξε
+                      </button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="lrules__td">
+                      Σχολική παρακολούθηση 
+                      <button type="button" class="fek" aria-label="ΦΕΚ: Φοιτητική και σχολική άδεια στελεχών" data-tip="ΦΕΚ Β΄ 2808/2016, άρθρα 12, 20">
+                        ΦΕΚ
+                      </button>
+                    </td>
+                    <td class="lrules__td">
+                      5 μέρες τη σχολική χρονιά, ως 1 ανά δίμηνο.
+                    </td>
+                    <td class="lrules__td">
+                      <button type="button" class="ui-btn ui-btn--outline ui-btn--sm">
+                        Άλλαξε
+                      </button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="lrules__td">
+                      Άδεια ασθένειας τέκνου 
+                      <button type="button" class="fek" aria-label="ΦΕΚ: Άδεια ασθένειας τέκνου στελεχών" data-tip="ΦΕΚ Β΄ 2808/2016">
+                        ΦΕΚ
+                      </button>
+                    </td>
+                    <td class="lrules__td">
+                      30 μέρες τη χρονιά.
+                    </td>
+                    <td class="lrules__td">
+                      <button type="button" class="ui-btn ui-btn--outline ui-btn--sm">
+                        Άλλαξε
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </section>

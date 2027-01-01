@@ -14,11 +14,13 @@ import { HK } from '../../model/unit';
 import { dm, dmy } from '../../lib/dates';
 import { upper } from '../../lib/text';
 import { OUT_NOTE, shortName, type Person } from '../../model/person';
+import { readServe } from '../../model/serve';
 import { KIND_NAME, type DutyKind } from '../../model/duty';
 import type { AppState, Baseline } from '../../model/state';
 import type { Cadre } from '../../model/cadreRecord';
 import { itemName, rankTxt, withOrigin } from '../../people/ranks';
-import { normExtra, normPersonal, XKEYS } from '../../people/personal';
+import { greekLook } from '../../lib/latinNames';
+import { FKEYS, normExtra, normFamily, normPersonal, XKEYS } from '../../people/personal';
 import { cleanEke, ekeWhy } from '../../people/unitMode';
 import type { CommandOf, Ctx, SeatMap, Result } from '../types';
 import { rememberChoices, makePerson } from '../personShape';
@@ -31,6 +33,8 @@ export function handleUpdatePerson(s: AppState, c: CommandOf<'updatePerson'>, ct
   if (!old) throw new Error('Δεν βρέθηκε το άτομο');
   // service limit per month (ΕΠΟΠ/ΟΒΑ): an integer above 0, otherwise no limit
   const person: Person = withOrigin({ ...c.person }, s.settings.lists);
+  // P-006: Latin look-alike letters typed in a name become Greek (only in a word that has Greek letters too)
+  for (const k of ['last', 'first', 'father'] as const) if (person[k]) person[k] = greekLook(person[k]);
   const mx = Math.floor(Number(person.monthMax));
   if (mx > 0) person.monthMax = mx;
   else delete person.monthMax;
@@ -54,15 +58,20 @@ export function handleUpdatePerson(s: AppState, c: CommandOf<'updatePerson'>, ct
   person.sub = (person.sub || '').replace(/\s+/g, ' ').trim();
   if (!person.sub) delete person.sub;
   if (person.inOn && !/^\d{4}-\d{2}-\d{2}$/.test(person.inOn)) delete person.inOn;
-  // the strength moves change only through their own commands; 9 months of service or nothing (12)
+  // the strength moves change only through their own commands; months of service only when they are not 12
   if (old.moves) person.moves = old.moves;
   else delete person.moves;
-  if (person.serve !== 9) delete person.serve;
+  if (old.rankNext)
+    person.rankNext = old.rankNext; // only `setNewRanks` changes it
+  else delete person.rankNext;
+  if (readServe(person.serve) === 12) delete person.serve;
   let next: AppState = {
     ...s,
     people: s.people.map((p) => (p.id === person.id ? person : p)),
     settings: rememberChoices(s.settings, person, old),
-    ...(noneNow ? { caps: { ...s.caps, [person.id]: { ...(s.caps[person.id] || {}), [NONE_KEY]: 'Από τον λοχία' } } } : {}),
+    ...(noneNow
+      ? { caps: { ...s.caps, [person.id]: { ...(s.caps[person.id] || {}), [NONE_KEY]: 'Από τον λοχία' } } }
+      : {}),
   };
   // went out of strength: leaves the duties from today on (the past ones stay as they were)
   const gone =
@@ -196,7 +205,11 @@ export function handleSetPersonal(s: AppState, c: CommandOf<'setPersonal'>): Res
     return q;
   };
   const same = (a: Person | Cadre, b: Person | Cadre) =>
-    keys.every((k) => a[k] === b[k]) && a.religion === b.religion && a.eid === b.eid && XKEYS.every((k) => (a as Person)[k] === (b as Person)[k]);
+    keys.every((k) => a[k] === b[k]) &&
+    a.religion === b.religion &&
+    a.eid === b.eid &&
+    XKEYS.every((k) => (a as Person)[k] === (b as Person)[k]) &&
+    FKEYS.every((k) => (a as Person)[k] === (b as Person)[k]);
   if (c.cid) {
     const o = s.cadreList.find((x) => x.id === c.cid);
     if (!o) throw new Error('Δεν βρέθηκε το στέλεχος');
@@ -214,6 +227,12 @@ export function handleSetPersonal(s: AppState, c: CommandOf<'setPersonal'>): Res
   for (const k of XKEYS) {
     if (c[k] === undefined) continue;
     const v = normExtra(k, c[k]);
+    if (v) q[k] = v;
+    else delete q[k];
+  }
+  for (const k of FKEYS) {
+    if (c[k] === undefined) continue;
+    const v = normFamily(k, c[k]);
     if (v) q[k] = v;
     else delete q[k];
   }
@@ -235,8 +254,14 @@ export function handleSetEke(s: AppState, c: CommandOf<'setEke'>, _ctx: Ctx, pm:
   const q: Person = { ...p };
   if (e) q.eke = e;
   else delete q.eke;
-  const when = e ? [e.from && 'από ' + dmy(e.from), e.to && 'έως ' + dmy(e.to)].filter(Boolean).join(' ') : 'βγήκε από ΕΚΕ';
-  return { state: { ...s, people: s.people.map((x) => (x === p ? q : x)) }, text: 'ΕΚΕ ' + shortName(p) + ': ' + when, files: [] };
+  const when = e
+    ? [e.from && 'από ' + dmy(e.from), e.to && 'έως ' + dmy(e.to)].filter(Boolean).join(' ')
+    : 'βγήκε από ΕΚΕ';
+  return {
+    state: { ...s, people: s.people.map((x) => (x === p ? q : x)) },
+    text: 'ΕΚΕ ' + shortName(p) + ': ' + when,
+    files: [],
+  };
 }
 /** Handler of the command `setPersonMove`. */
 export function handleSetPersonMove(s: AppState, c: CommandOf<'setPersonMove'>, _ctx: Ctx, pm: SeatMap): Result {

@@ -6,22 +6,17 @@
 // @decision Michael 12/11: «Αναζήτηση σε κάθε ρύθμιση χωριστά»; nothing is moved, the result opens where it lives.
 // Covering test: test/settings-index.test.ts.
 import { normGreek, translit } from '../../../../core/lib/text';
-import { SET_SECTIONS, dutySubOf, groupOf, sectionLabel } from './screenView';
+import { CHECK_ROWS } from './settingsChecks';
+import { ROUTES, type ScreenWhere } from './settingsRoutes';
+import { SET_SECTIONS, groupLabel, groupOf, sectionLabel } from './screenView';
 
-/** A setting inside «Ρυθμίσεις»: the section key (`tab` route parameter) and, for «Υπηρεσίες και αργίες», the part. */
+/** A setting inside «Ρυθμίσεις»: the section key (`tab` route parameter). */
 export interface TabWhere {
   tab: string;
-  dsub?: string;
-}
-
-/** A setting that lives inside another screen: the route to open it and how the path names it. */
-export interface ScreenWhere {
-  view: string;
-  params?: Record<string, string>;
-  /** Name of the screen as the menu shows it, e.g. «Υπηρεσίες». */
-  screen: string;
-  /** The button or dialog inside it, e.g. «Κανόνες». */
-  part: string;
+  /** The form the card opens on (`sform` route parameter), e.g. the signatures of the «outs» form (P-045). */
+  form?: string;
+  /** The id of an element inside the card the page scrolls to (`card` route parameter), on a tab with many cards. */
+  card?: string;
 }
 
 /** One searchable setting. `words` are extra Greek words (the old location names), `where` is the card that holds it. */
@@ -36,26 +31,10 @@ export interface SettingEntry {
 /** @returns true when the entry opens a card of «Ρυθμίσεις» itself */
 export const isTabWhere = (where: SettingEntry['where']): where is TabWhere => 'tab' in where;
 
-/**
- * Routes of the settings that stay inside other screens (shortcuts). Copied from app/paletteActions.ts (Ctrl+K) where
- * a command exists there; test/settings-index.test.ts reads that file and checks that the two stay equal.
- */
-export const ROUTES = {
-  rules: { view: 'guard', params: { gopen: 'rules' }, screen: 'Υπηρεσίες', part: 'Κανόνες' },
-  order: { view: 'guard', params: { gopen: 'order' }, screen: 'Υπηρεσίες', part: 'Κανόνες › Πώς διαλέγει η εφαρμογή' },
-  hours: { view: 'guard', params: { gopen: 'hours' }, screen: 'Υπηρεσίες', part: 'Κανόνες › Ώρες' },
-  fixed: { view: 'guard', screen: 'Υπηρεσίες', part: 'Μόνιμοι Λ/Υ' },
-  hkai: { view: 'hkai', screen: 'ΗΚΑΙ', part: 'Ενότητες' },
-  outs: { view: 'outs', screen: 'Εξοδούχοι', part: 'Μορφή' },
-  codes: { view: 'people', params: { ptab: 'imer' }, screen: 'Δυναμολόγιο', part: 'Ημερολόγιο › Κωδικοί' },
-  layout: { view: 'guard', screen: 'Υπηρεσίες', part: 'Θέσεις στο χαρτί…' },
-  hd: { view: 'hd', screen: 'Ημερήσια Διαταγή', part: 'Πρότυπο Word' },
-  reports: { view: 'reports', screen: 'Έντυπα', part: 'Πρότυπα και έτοιμα' },
-  views: { view: 'people', screen: 'Δυναμολόγιο', part: 'Αποθηκευμένες λίστες' },
-  diag: { view: 'diag', screen: 'Διάγνωση', part: 'Μνήμη και ταχύτητα' },
-} satisfies Record<string, ScreenWhere>;
+export { ROUTES };
+export type { ScreenWhere };
 
-const at = (tab: string, dsub?: string): TabWhere => (dsub ? { tab, dsub } : { tab });
+const at = (tab: string, card?: string): TabWhere => (card ? { tab, card } : { tab });
 
 /** The rows of checklist §16 (45 user settings; «Εσωτερικά» is not a user setting and is left out). */
 const SETTING_ROWS: SettingEntry[] = [
@@ -76,28 +55,28 @@ const SETTING_ROWS: SettingEntry[] = [
   {
     label: 'Σετ υπηρεσιών που ισχύει και δικά σου σετ',
     words: 'Θέσεις φάση Υπηρεσίες έντυπο υπηρεσιών νέο έντυπο',
-    where: at('duty', 'blocks'),
+    where: ROUTES.blocks,
     home: 'duty',
   },
   {
     label: 'Υπηρεσίες ΣΒΕΝ και ΣΠΕΝ: όνομα, νούμερα, άτομα, ώρες, ένοπλη, ενεργή, σειρά',
     words: 'Υπηρεσίες και αργίες βάρδιες θέσεις νέα υπηρεσία',
-    where: at('duty', 'blocks'),
+    where: ROUTES.blocks,
     home: 'duty',
   },
   {
     label: 'Σ.Ι.: σε ποιες υπηρεσίες μπαίνει',
     words: 'Υπηρεσίες και αργίες συντήρηση ικανότητα',
-    where: at('duty', 'si'),
+    where: ROUTES.sistat,
     home: 'duty',
   },
   {
     label: 'Καταστάσεις: σε ποιες υπηρεσίες μπαίνουν',
     words: 'Υπηρεσίες και αργίες ιατρικά ποινές άδειες',
-    where: at('duty', 'stat'),
+    where: ROUTES.sistat,
     home: 'duty',
   },
-  { label: 'Αργίες', words: 'Υπηρεσίες και αργίες γιορτές Πάσχα', where: at('duty', 'hol'), home: 'duty' },
+  { label: 'Αργίες', words: 'Υπηρεσίες και αργίες γιορτές Πάσχα', where: ROUTES.holidays, home: 'duty' },
   { label: 'Μόνιμοι Λ/Υ και Δ/Υ', words: 'Υπηρεσίες', where: ROUTES.fixed, home: 'duty' },
   { label: 'Κύκλος υπηρεσιών, ώρα αλλαγής', words: 'Κανόνες Ώρες 14:00', where: ROUTES.hours, home: 'duty' },
   {
@@ -128,13 +107,61 @@ const SETTING_ROWS: SettingEntry[] = [
   },
   { label: 'Ώρα ΗΚΑΙ', words: 'Κανόνες Ώρες 08:00', where: ROUTES.hours, home: 'outs' },
   {
-    label: 'Ενότητες ΗΚΑΙ, οχήματα, «Προβλέπονται», κεφαλίδα',
-    words: 'Ενότητες',
+    label: 'Ενότητες ΗΚΑΙ, οχήματα, «Άδειες στο 3. Άδειες», «Προβλέπονται», κεφαλίδα',
+    words: 'Ενότητες Τα οχήματα δεν μπαίνουν στην ΗΚΑΙ Από το μητρώο οχημάτων άδειες 3. Άδειες διακόπτης',
     where: ROUTES.hkai,
     home: 'outs',
   },
   {
+    label: 'Οδηγός ΗΚΑΙ',
+    words: 'Οδηγός ΗΚΑΛ χαρτί γραμμές στήλες κεφαλίδα υπογραφές πίσω σελίδα δοκιμή βήματα',
+    where: ROUTES.hkwiz,
+    home: 'outs',
+  },
+  {
     label: 'Γραμμές (βαθμοί) της ΗΚΑΙ',
+    words: 'Στήσιμο Γραμμές και ονόματα Στελέχη ανά βαθμό βαθμοί νέα γραμμή',
+    where: ROUTES.hkrows,
+    home: 'outs',
+  },
+  {
+    label: 'Δικές μου στήλες της ΗΚΑΙ',
+    words: 'Στήσιμο Μονάδα και έντυπα Δικές μου στήλες στήλες ΗΚΑΙ νέα στήλη Στήλη ΗΚΑΙ ανά κατάσταση',
+    where: ROUTES.hkcols,
+    home: 'outs',
+  },
+  {
+    label: 'Καταστάσεις της ΗΚΑΙ: ποια κατάσταση μετρά σε ποια στήλη',
+    words: 'Στήσιμο Καταστάσεις στήλη μετρά άδεια δικό σου είδος λόγος κίνησης πουθενά δεν μετρά',
+    where: ROUTES.hkstates,
+    home: 'outs',
+  },
+  {
+    label: 'Λειτουργεί και ως Κέντρο',
+    words: 'Μονάδα και έντυπα Λειτουργία Κέντρο ΕΣΣΟ που έρχεται φιλοξενία Μοιράζεται με την ΕΣΣΟ Φέρε κι άλλους στρατιώτες ΕΣΣΟ',
+    where: at('unit', 'st-centre'),
+    home: 'me',
+  },
+  {
+    label: 'Παραμεθόριος (ΤΑΠ) και μήνες θητείας',
+    words: 'Μονάδα και έντυπα Παραμεθόριος ΤΑΠ τιμητική άδεια παραμεθορίου θητεία 8 9 μήνες φυλάκιση Μέρες που δεν μετρούν ως θητεία λιποταξία αδικαιολόγητη απουσία άγνοια',
+    where: at('unit', 'st-border'),
+    home: 'me',
+  },
+  {
+    label: 'Κανόνες αδειών στρατιωτών: μέρες, το πολύ, κοινό όριο',
+    words: 'Καταστάσεις Άδειες Λίστες Κανόνες αδειών Κανονική Αναρρωτική Τιμητική ΤΑΠ ΕΠΟΠ ΟΒΑ κοινό όριο Όπως τα έφερε η εφαρμογή',
+    where: ROUTES.leaveRules,
+    home: 'lists',
+  },
+  {
+    label: 'Κανόνες αδειών στελεχών: μέρες, κάθε φορά ως, ως πότε',
+    words: 'Μονάδα και έντυπα Κανόνες αδειών στελεχών Κανονική μικρής διάρκειας ΑΜΔ μετάθεσης γάμου γέννησης θανάτου αιμοδοσίας φοιτητική σχολική ασθένειας τέκνου',
+    where: at('unit', 'st-cadre-leave-rules'),
+    home: 'me',
+  },
+  {
+    label: 'Αυτόματοι εξοδούχοι',
     words: 'Μονάδα και έντυπα Γραμμές και ονόματα Αυτόματοι εξοδούχοι',
     where: at('hkrows'),
     home: 'outs',
@@ -143,13 +170,25 @@ const SETTING_ROWS: SettingEntry[] = [
   {
     label: 'Υπογραφές στη σελίδα 2 των Εξοδούχων',
     words: 'Μονάδα και έντυπα Υπογραφές Εξοδούχοι',
-    where: at('sigs'),
+    where: { tab: 'sigs', form: 'outs' },
     home: 'outs',
   },
   {
-    label: 'Λίστες: βαθμοί, Ο/Σ, είδη άδειας, ιατρικών και ποινών, κείμενο στην ΗΚΑΙ',
-    words: 'Λίστες στήλη ΗΚΑΙ μόνο σημείωση',
+    label: 'Λίστες: βαθμοί, Ο/Σ, ειδικότητες, θρησκείες, κείμενο στην ΗΚΑΙ',
+    words: 'Λίστες στήλη ΗΚΑΙ μόνο σημείωση μετρά ως αξιωματικός οπλίτης',
     where: at('lists'),
+    home: 'lists',
+  },
+  {
+    label: 'Λίστες των καταστάσεων: ιατρικά, είδη ποινής, είδη άδειας, καταστάσεις στελεχών, λόγοι κίνησης',
+    words: 'Καταστάσεις Λίστες Ιατρικά Ποινές Άδειες Κινήσεις στήλη ΗΚΑΙ μόνο σημείωση',
+    where: ROUTES.statusLists,
+    home: 'lists',
+  },
+  {
+    label: 'Δικά μου πεδία στην καρτέλα στρατιώτη και στελέχους',
+    words: 'δικά μου πεδία κείμενο ημερομηνία ναι όχι λίστα καρτέλα Στρατιώτες Στελέχη',
+    where: ROUTES.ownFields,
     home: 'lists',
   },
   {
@@ -166,7 +205,8 @@ const SETTING_ROWS: SettingEntry[] = [
   },
   {
     label: 'Αρχεία Excel ανά είδος: φύλλο, στήλες, εγγραφή',
-    words: 'πηγές διαβάζει γράφει',
+    // PR 2.28: «στελέχη excel» (the cadre import) and «Νέος μήνας» (a new sheet of the duty check) are found here
+    words: 'πηγές διαβάζει γράφει στελέχη Excel φέρε στελέχη από Excel Νέος μήνας νέο φύλλο έλεγχος υπηρεσιών Χάρτης Χάρτης… χάρτη εντύπου της μονάδας κελιά πού γράφει',
     where: at('files'),
     home: 'files',
   },
@@ -210,43 +250,38 @@ const SETTING_ROWS: SettingEntry[] = [
   },
   { label: 'Αποθηκευμένες λίστες του Δυναμολογίου', words: 'φίλτρα προβολές', where: ROUTES.views, home: 'lists' },
   {
-    label: 'Εμφάνιση: θέμα, μέγεθος οθόνης, μενού αριστερά, το χαρτί στην οθόνη, βαθμός μπροστά',
+    label: 'Εμφάνιση: μέγεθος εφαρμογής και γραμμάτων, θέμα, μέγεθος οθόνης, μενού αριστερά, το χαρτί στην οθόνη, βαθμός μπροστά, βοήθεια στα πεδία, μόνο κεφαλαία',
     words:
-      'σκοτεινό φωτεινό μέγεθος πυκνότητα Κανονική Συμπαγής μενού Πλήρες Στενό Προεπισκόπηση Excel Χωρά ζουμ Αυτό το PC',
+      'σκοτεινό φωτεινό μέγεθος πυκνότητα Κανονική Συμπαγής μενού Πλήρες Στενό Προεπισκόπηση Excel Χωρά ζουμ Αυτό το PC γράμματα Μεγάλα Κανονικά μεγέθυνση Ctrl πλάτος πλαϊνών παραθύρων καρτέλα στρατιώτη στελέχους όπλου Φαρδύ βοήθεια πεδία συμβουλή εξήγηση ερωτηματικό κεφαλαία πεζά ΑΒΓ φόρμες ονόματα επώνυμο',
     where: at('look'),
     home: 'pc',
   },
   { label: 'Ώρα και ζώνη ώρας', words: 'ρολόι ώρα του PC', where: at('clock'), home: 'pc' },
-  { label: 'Αντίγραφα ασφαλείας, USB, επαναφορά', words: 'backup', where: at('backup'), home: 'pc' },
+  { label: 'Αντίγραφα ασφαλείας, USB, επαναφορά', words: 'backup στικάκι φλασάκι', where: at('backup'), home: 'pc' },
   { label: 'Ενημερώσεις', words: 'νέα έκδοση update', where: at('update'), home: 'pc' },
   { label: 'Διάγνωση', words: 'Ctrl+Shift+D μνήμη ταχύτητα', where: ROUTES.diag, home: 'pc' },
 ];
 
 /** One entry per section of the screen, so every tab name finds its own card (old names included). */
-const SECTION_ROWS: SettingEntry[] = SET_SECTIONS.map(([tab, label]) => ({ label, words: '', where: { tab } }));
-
+const SECTION_ROWS: SettingEntry[] = SET_SECTIONS.map(([tab, label]) => ({
+  label,
+  words: '',
+  // PR 2.35: the cadre duties live in Στελέχη › Υπηρεσίες now; the old section name still finds them
+  where: tab === 'cadreDuty' ? ROUTES.cadreDuty : { tab },
+}));
 /** Every searchable setting: the sections first (a tab name beats a longer sentence), then checklist §16 in order. */
-export const SETTINGS_INDEX: SettingEntry[] = [...SECTION_ROWS, ...SETTING_ROWS];
+export const SETTINGS_INDEX: SettingEntry[] = [...SECTION_ROWS, ...SETTING_ROWS, ...CHECK_ROWS];
 
 /** @returns the «Ομάδα › Ενότητα» or «Οθόνη X › Y» path under a result */
 export function pathOf(where: SettingEntry['where']): string {
   if (!isTabWhere(where)) return `Οθόνη ${where.screen} › ${where.part}`;
-  const base = `${groupOf(where.tab).label} › ${sectionLabel(where.tab)}`;
-  if (where.tab !== 'duty') return base;
-  const sub = dutySubOf(where.dsub);
-  const names: Record<string, string> = {
-    blocks: 'Υπηρεσίες',
-    si: 'Ποιος μπαίνει πού: Σ.Ι.',
-    stat: 'Ποιος μπαίνει πού: ιατρικά και ποινές',
-    hol: 'Αργίες',
-  };
-  return `${base} › ${names[sub]}`;
+  return `${groupLabel(groupOf(where.tab))} › ${sectionLabel(where.tab)}`;
 }
 
-/** Search texts of an entry: [label, words, path], each in the form the query is compared with. */
+/** Search texts of an entry: [label, words, path], as the query is compared. «Λειτουργίες» is found by its old name. */
 const keysOf = (entry: SettingEntry): [string, string, string] => [
   normGreek(entry.label),
-  normGreek(entry.words),
+  normGreek(entry.label === 'Λειτουργίες' ? 'οθόνες καρτέλες κρύψε κρυφές μενού κλείσε' : entry.words),
   normGreek(pathOf(entry.where)),
 ];
 

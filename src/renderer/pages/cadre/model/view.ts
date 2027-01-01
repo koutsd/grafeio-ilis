@@ -16,6 +16,8 @@ import {
   type CadreStatus,
 } from '../../../../shared/cadre';
 import { dayName, dayWord, dm } from '../../../../shared/dates';
+import { fileWhere } from '../../../shared/lib/folderTail';
+import { tabLabel } from './measuresView';
 
 /** Status of every member by id, on one day (`undefined` = present). */
 export type StatusMap = Map<string, CadreStatus | undefined>;
@@ -26,7 +28,7 @@ export type StatusMap = Map<string, CadreStatus | undefined>;
  * shows in the member's card and in the Excel.
  */
 export const GRID =
-  '84px 40px 92px 44px minmax(110px,1.4fr) minmax(80px,1fr) 66px 100px minmax(56px,.6fr) minmax(110px,1.4fr) 160px';
+  '84px 40px 114px 44px minmax(110px,1.4fr) minmax(80px,1fr) 66px 100px minmax(56px,.6fr) minmax(110px,1.4fr) 172px';
 
 /**
  * The same columns with narrow ones before the buttons: one for each kind of leave (ΚΑ, ΑΜΔ…) and «Απαλλαγή» (80 px: the word is read whole)
@@ -34,18 +36,20 @@ export const GRID =
  * legacy.css) and the table goes back to `GRID`.
  * @param nq - how many kinds of leave have a column
  */
-export const gridLv = (nq: number) => GRID.replace(/ 160px$/, ' 58px'.repeat(nq) + ' 80px 160px');
+export const gridLv = (nq: number) => GRID.replace(/ 172px$/, ' 58px'.repeat(nq) + ' 80px 172px');
 
 /**
  * «Όλη η Μονάδα» (read only, so the «Δήλωσε κατάσταση» column is empty): the column «Λόχος/Ίλη» goes after «Θέση» and
  * the empty button column leaves, so the table is no wider than the own office's. Same number of columns as `GRID`, so
  * below 1280 px the rule of `.cadre-tbl` in legacy.css lays it out too (the office gets the 1.4fr column, the status
  * the 160 px one).
+ * The first column has no ▲ ▼ there, so it is only a margin.
  * @decision Michael 10/12: the office of each member shows only in «Όλη η Μονάδα › Στελέχη».
  * @param nq - how many kinds of leave have a column
  * @see test/levels-17-cadre-office.test.ts
  */
-export const gridAll = (nq: number) => GRID.replace(/ 160px$/, ' minmax(110px,1.4fr)' + ' 58px'.repeat(nq) + ' 80px');
+export const gridAll = (nq: number) =>
+  GRID.replace(/^84px/, '12px').replace(/ 172px$/, ' minmax(110px,1.4fr)' + ' 58px'.repeat(nq) + ' 80px');
 
 /**
  * One key per column of `gridLv` / `gridAll` (head order), for the widths the user sets (`grafeio.prefs` `colW`):
@@ -62,12 +66,17 @@ export const cadreKeys = (lvIds: readonly string[], withOffice: boolean): string
   ...(withOffice ? [] : ['act']),
 ];
 
-/** The three views of the screen (nav param `cview`): the list, the monthly leave plan and the duties of the cadre. */
+/** The views of the screen (nav param `cview`): the list, the monthly leave plan, the duties of the cadre and, from PA.4, the benefit measures. */
 export const CADRE_VIEWS = [
   { value: 'list', label: 'Λίστα' },
   { value: 'plan', label: 'Πρόγραμμα αδειών' },
   { value: 'duty', label: 'Υπηρεσίες στελεχών' },
+  { value: 'measures', label: 'Ευεργετικά Μέτρα' },
 ];
+
+/** The tabs with the number of members who have a benefit measure today on the last one («Ευεργετικά Μέτρα (5)»). */
+export const cadreTabs = (measuresN: number) =>
+  CADRE_VIEWS.map((v) => (v.value === 'measures' ? { ...v, label: tabLabel(measuresN) } : v));
 
 /** The status of every member of `all` on `date` (ISODate, local time). */
 export const cadreStatusMap = (all: Cadre[], state: AppState, date: string): StatusMap =>
@@ -85,8 +94,11 @@ export const filterRows = (all: Cadre[], filter: CadreFilter, stOf: StatusMap, d
 export const dateLabel = (date: string, today: string): string =>
   date === today ? '' : dayName(date, today) + ' ' + dm(date);
 
-/** The header subtitle: the strength, and when there is any, the obstructed and absent counts for the shown day. */
-export function cadreSub(active: number, counts: Record<string, number>, dateLbl: string): string {
+/**
+ * The header subtitle: the strength, and when there is any, the obstructed and absent counts for the shown day.
+ * @param fixed - a read-only list: nothing moves there, so the sentence about the order goes
+ */
+export function cadreSub(active: number, counts: Record<string, number>, dateLbl: string, fixed = false): string {
   return (
     'Δυναμικό στελεχών: ' +
     active +
@@ -97,7 +109,7 @@ export function cadreSub(active: number, counts: Record<string, number>, dateLbl
         (counts.apo || 0) +
         (dateLbl ? ' (' + dateLbl.toLowerCase() + ')' : ' σήμερα')
       : '') +
-    '. Σύρε μια γραμμή για τη σειρά της ιεραρχίας.'
+    (fixed ? '' : '. Σύρε μια γραμμή για τη σειρά της ιεραρχίας.')
   );
 }
 
@@ -111,7 +123,7 @@ export const activeParts = (filter: CadreFilter, dateLbl: string, dq: string) =>
 /** The toast after a successful export: the file name (last path part, `\` or `/`), the sheets and the day. */
 export const exportToastText = (file: string, hasInactive: boolean, date: string, today: string): string =>
   'Βγήκε ' +
-  file.split(/[\\/]/).pop() +
+  fileWhere(file) +
   ': στελέχη, καταστάσεις' +
   (hasInactive ? ', εκτός δύναμης' : '') +
   (date === today ? ', για σήμερα.' : ', για ' + dayWord(date, today) + ' ' + dm(date) + '.');

@@ -10,9 +10,11 @@
 //   chosen it with a reason.
 // Covering tests: test/cases.test.ts, test/hkai.test.ts, test/phase5-rest.test.ts, test/note-only.test.ts,
 //   test/offdays.test.ts.
+import { looseLets } from '../duty/unarmed';
 import { withAutoOuts } from '../outs/autoOut';
 import { dm, dow, pskDays, type ISODate } from '../lib/dates';
 import { KIND_NAME } from '../model/duty';
+import { roomName, roomNums } from '../model/roomNames';
 import { TYPES, type TypeKey } from '../model/status';
 import { postTxt } from '../model/blocks';
 import { shortName } from '../model/person';
@@ -25,7 +27,9 @@ import { capBlock } from '../duty/whoDoes';
 import { dutyBlock, lastResort, statusWarn } from '../duty/leaveHours';
 import { strictOnly } from '../duty/strictUnarmed';
 import { hkaiCounts } from '../duty/hkaiCount';
-import { alreadyOn, outBlock, outRoomsOn, ruleBlock } from '../duty/dutyCheck';
+import { alreadyOn, outBlock, ruleBlock } from '../duty/dutyCheck';
+import { outRoomsDay } from '../outs/dayRooms';
+import { fixedExitWarn } from '../duty/fixedWeekend';
 import { secondDuty, twoMode } from '../duty/twoPerDay';
 import { postsOn } from '../duty/posts';
 import { seatlessOn } from '../duty/dutyIndex';
@@ -35,10 +39,10 @@ import {
   hkaiDiaLines,
   hkaiEgrLines,
   hkaiLeaveLines,
-  hkaiPunLines,
   hkaiReqLines,
   paperLines,
 } from '../hkai/hkaiText';
+import { hkPunLines } from '../hkai/hkaiCadreChanges';
 import { absKeysOf, hkRowList, kolKeysOf } from '../people/hkRows';
 import { live, isAway, leavePhrase } from '../people/kinds';
 import { rankTxt } from '../people/ranks';
@@ -47,7 +51,7 @@ import { rankTxt } from '../people/ranks';
 export interface Check {
   level: 'err' | 'warn';
   text: string;
-  go?: 'guard' | 'outs' | 'records' | 'settings' | 'people' | 'cadre';
+  go?: 'guard' | 'outs' | 'records' | 'settings' | 'people' | 'cadre' | 'hd';
   /** For information only: a rule the user passed by hand. It does not change the paper; the dialog groups these apart. */
   info?: boolean;
 }
@@ -121,7 +125,7 @@ export function frouraChecks(s: AppState, date: ISODate): Check[] {
       });
     }
     seen.set(pid, x.label);
-    const hard = dutyBlock(live(s), date, pid, x, s.settings.lists);
+    const hard = looseLets(s, date, pid, x) ? null : dutyBlock(live(s), date, pid, x, s.settings.lists);
     if (hard) out.push({ level: 'warn', text: name + ' (' + postTxt(x) + '): ' + hard, go: 'guard' });
     else if (outOn(s, pid, date))
       out.push({ level: 'warn', text: name + ' είναι και υπηρεσία και εξοδούχος', go: 'guard' });
@@ -139,7 +143,7 @@ export function frouraChecks(s: AppState, date: ISODate): Check[] {
         go: 'guard',
       });
     const soft =
-      capBlock(s, date, pid, x) ||
+      (looseLets(s, date, pid, x) ? null : capBlock(s, date, pid, x)) ||
       ruleBlock(without, date, pid, undefined, x.k) ||
       lastResort(live(s), date, pid, x, s.settings.lists) ||
       strictOnly(s, date, pid, x) ||
@@ -220,7 +224,7 @@ export function hkaiChecks(s: AppState, date: ISODate): Check[] {
     [hkaiEgrLines(s, date), '1. Εγγραφές'],
     [hkaiDiaLines(s, date), '2. Διαγραφές'],
     [hkaiLeaveLines(s, date), '3. Άδειες'],
-    [hkaiPunLines(s, date), '4. Ποινές'],
+    [hkPunLines(s, date), '4. Ποινές'],
     [hkaiReqLines(s, date), '5. Αιτήσεις'],
   ] as const) {
     const n = paperLines(ls);
@@ -257,6 +261,9 @@ export function outsChecks(state: AppState, date: ISODate): Check[] {
   for (const { p, st } of outs) {
     const r = outBlock(s, date, p.id);
     if (r) out.push({ level: 'warn', text: shortName(p) + ' είναι εξοδούχος αλλά δεν βγαίνει: ' + r, go: 'outs' });
+    // PR 2.19 (Q9, P-234): a permanent person whose post applies today: a warning only, he can still go out
+    const perm = r ? null : fixedExitWarn(s, date, p.id);
+    if (perm) out.push({ level: 'warn', text: shortName(p) + ' είναι εξοδούχος. ' + perm, go: 'outs' });
     const away = fromOut(s, p.id, date).find(
       (x) => x !== st && isAway(x, s.settings.lists) && TYPES[x.type].cat !== 'out',
     );
@@ -279,17 +286,17 @@ export function outsChecks(state: AppState, date: ISODate): Check[] {
           text: shortName(p) + ": ΔΝ χωρίς δικαίωμα ΔΝ (βάλ' το στην καρτέλα του ή άλλαξέ το σε έξοδο)",
           go: 'outs',
         });
-  const rooms = outRoomsOn(s.rules, date);
+  const rooms = outRoomsDay(s, date);
   if (rooms) {
     const wrong = outs.filter((x) => x.p.room != null && !rooms.includes(x.p.room) && x.st!.type !== ('DN' as TypeKey));
     if (wrong.length)
       out.push({
         level: 'warn',
         text:
-          'Βγαίνουν από θαλάμους που σήμερα μένουν (βγαίνουν οι ' +
-          rooms.join(',') +
-          '): ' +
-          wrong.map((x) => shortName(x.p) + ' Θ' + x.p.room).join(', '),
+          'Βγαίνουν από θαλάμους που αυτή τη μέρα μένουν (βγαίνουν οι θάλαμοι ' +
+          roomNums(s.settings, rooms) +
+          '). Άλλοι θάλαμοι αυτό το ΣΚ; Πάτα «Άλλοι θάλαμοι αυτό το ΣΚ…» στους Εξοδούχους: ' +
+          wrong.map((x) => shortName(x.p) + ' ' + roomName(s.settings, x.p.room!)).join(', '),
         go: 'outs',
       });
   }

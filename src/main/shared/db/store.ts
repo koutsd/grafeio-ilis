@@ -12,13 +12,7 @@
 import fs from 'fs';
 import path from 'path';
 import initSqlJs, { type Database } from 'sql.js';
-import {
-  emptyState,
-  markOldRequests,
-  noPending,
-  type AppState,
-  type AuditEntry,
-} from '../../../shared/domain';
+import { emptyState, markOldRequests, type AppState, type AuditEntry } from '../../../shared/domain';
 import { nowParts, today } from '../../../shared/dates';
 import { STORE_AMBIENT, applyAmbient } from '../../../core/ambient';
 import { writeDurable } from '../../files';
@@ -26,8 +20,10 @@ import { upgradeLists } from '../../../shared/ranks';
 import { CorruptDbError, quickCheck } from './errors';
 import { backupsToDelete, listBackups } from './backups';
 import { MIGRATIONS, SCHEMA_VERSION, UNDO_KEEP } from './schema';
-import { KV_ENTRIES, KV_KEYS, entriesOf } from './kv';
-import { applyKv, writeKv } from './kvState';
+import { KV_ENTRIES, STATE_KV, entriesOf, isRetiredKv } from './kv';
+import { revertRetired, writeKv } from './kvState';
+import { allRows, loadState } from './loadState';
+import { Changes, journalAudit, journalPrune, journalRenew, journalRows, journalSet, type JournalCtx, type JournalInfo, type RenewWhy } from './journal';
 import { diffMap, emptyPatch, type Patch } from './patch';
 import { REV_STEPS } from './revSteps';
 import { upgradeShared } from '../../../core/model/sharedServices';
@@ -99,6 +95,15 @@ export class Store {
       this.flush();
     }
   }
+  // L2.5: the change list (shared/db/journal.ts). Null = off: commit and flush do exactly what they did before.
+  private journal: JournalCtx = null;
+  /** Journal on (a context) or off (null); call after `open()`. @returns why the base was renewed, or null. */
+  setJournal(ctx: JournalCtx, info: JournalInfo = {}): RenewWhy | null {
+    const why = journalSet(this.db, this.journal, ctx, info);
+    this.journal = ctx;
+    if (why) this.flush();
+    return why;
+  }
   private SQL!: Awaited<ReturnType<typeof initSqlJs>>;
   // A database that was already set up: it has our tables (the same check as validate)
   private hasTables(db: Database = this.db): boolean {
@@ -142,34 +147,21 @@ export class Store {
   }
 
   private all<T>(sql: string): T[] {
-    const res = this.db.exec(sql);
-    if (!res.length) return [];
-    const { columns, values } = res[0];
-    return values.map((row) => Object.fromEntries(columns.map((c, i) => [c, row[i]])) as T);
+    return allRows<T>(this.db, sql);
   }
 
   private load() {
-    const s = emptyState();
-    s.people = this.all<{ data: string }>('SELECT data FROM person ORDER BY id').map((r) => JSON.parse(r.data));
-    s.statuses = noPending({
-      ...s,
-      statuses: this.all<{ data: string }>('SELECT data FROM status').map((r) => JSON.parse(r.data)),
-    }).statuses;
-    for (const r of this.all<{ date: string; data: string }>('SELECT date, data FROM guard'))
-      s.guards[r.date] = JSON.parse(r.data);
-    for (const r of this.all<{ pid: number; data: string }>('SELECT pid, data FROM cap'))
-      s.caps[r.pid] = JSON.parse(r.data);
-    const kv = new Map(
-      this.all<{ key: string; value: string }>('SELECT key, value FROM kv').map((r) => [r.key, JSON.parse(r.value)]),
-    );
-    applyKv(s, kv);
-    s.requests = this.all<{ data: string }>('SELECT data FROM request').map((r) => JSON.parse(r.data));
-    this.state = s;
-    applyAmbient(s, STORE_AMBIENT);
+    this.state = loadState(this.db);
+    applyAmbient(this.state, STORE_AMBIENT);
   }
 
+  /** L3.3a (remoteApply.ts): `fn` works on the open database (it keeps its own transaction),
+   * then the state is read again from it (`reload` false = `fn` only reads or writes `meta`: L3.3b). */
+  withDb<T>(fn: (db: Database, journal: JournalCtx) => T, reload = true): T {
+    try { return fn(this.db, this.journal); } finally { if (reload) this.load(); } // after a rollback too: memory = file
+  }
   // Writes the new state: only what changed, and returns the patch for undo
-  commit(next: AppState): Patch {
+  commit(next: AppState, inTx?: (jr: Changes | null) => void): Patch {
     const prev = this.state;
     const patch = emptyPatch();
     const tables: [
@@ -209,20 +201,24 @@ export class Store {
         'pid',
       ],
     ];
+    const jr = this.journal ? new Changes(!!this.journal.desks) : null; // journal off: nothing below runs for it
     this.db.run('BEGIN');
     try {
       for (const [name, b, a, table, key] of tables) {
         const d = diffMap(b, a);
         for (const k of [...d.changed, ...d.removed]) (patch[name]!.put as [unknown, unknown][]).push([k, b.get(k)]);
         for (const k of d.added) (patch[name]!.del as unknown[]).push(k);
-        for (const k of [...d.changed, ...d.added])
-          this.db.run(`INSERT OR REPLACE INTO ${table} (${key}, data) VALUES (?, ?)`, [
-            k as any,
-            JSON.stringify(a.get(k)),
-          ]);
-        for (const k of d.removed) this.db.run(`DELETE FROM ${table} WHERE ${key} = ?`, [k as any]);
+        for (const k of [...d.changed, ...d.added]) {
+          const json = JSON.stringify(a.get(k));
+          this.db.run(`INSERT OR REPLACE INTO ${table} (${key}, data) VALUES (?, ?)`, [k as any, json]);
+          jr?.table(name, k, json);
+        }
+        for (const k of d.removed) {
+          this.db.run(`DELETE FROM ${table} WHERE ${key} = ?`, [k as any]);
+          jr?.table(name, k, null);
+        }
       }
-      for (const k of KV_KEYS)
+      for (const k of STATE_KV)
         if (prev[k] !== next[k]) {
           if (KV_ENTRIES[k]) {
             const b = entriesOf(k, prev[k]),
@@ -230,8 +226,11 @@ export class Store {
             if (d.changed.length || d.removed.length || d.added.length)
               patch.kvd!.push({ key: k, put: [...d.changed, ...d.removed].map((x) => [x, b.get(x)]), del: d.added });
           } else patch.kv.put.push([k, prev[k]]);
-          writeKv(this.db, k, next[k]);
+          const json = writeKv(this.db, k, next[k]);
+          jr?.kv(k, prev[k], next[k], json);
         }
+      inTx?.(jr);
+      if (jr && this.journal) journalRows(this.db, this.journal, jr);
       this.db.run('COMMIT');
     } catch (e) {
       this.db.run('ROLLBACK');
@@ -268,17 +267,15 @@ export class Store {
       caps,
       requests: [...requests.values()],
     };
-    patch.kv.put.forEach(([k, v]) => {
-      (next as any)[k] = v;
-    });
-    for (const e of patch.kvd || []) {
+    patch.kv.put.forEach(([k, v]) => ((next as any)[k] = v));
+    for (const e of (patch.kvd || []).filter((x) => !isRetiredKv(x.key))) {
       const m = entriesOf(e.key, (next as any)[e.key]);
       e.del.forEach((k) => m.delete(k));
       e.put.forEach(([k, v]) => m.set(k, v));
       (next as any)[e.key] = KV_ENTRIES[e.key] === 'ids' ? [...m.values()] : Object.fromEntries(m);
     }
     const shared = upgradeShared(next) || next; // an action of an older version puts back its settings and seats
-    this.commit(upgradeSentries(shared) || shared);
+    this.commit(upgradeSentries(shared) || shared, (jr) => revertRetired(this.db, patch.kvd, jr));
   }
 
   // flush=false: the caller writes once at the end (for example many history rows from one action)
@@ -350,6 +347,7 @@ export class Store {
   // bring soldiers or duties of the old ΕΣΣΟ back into the new one.
   clearAudit(): void {
     this.db.run('DELETE FROM audit');
+    if (this.journal) journalRenew(this.db, 'esso');
     this.db.run('VACUUM');
     this.flush();
   }
@@ -358,19 +356,18 @@ export class Store {
     return this.db.export();
   }
   hasAuditToday(day: string, source: string): boolean {
-    return (
-      this.all(
-        "SELECT 1 FROM audit WHERE day = '" +
-          day.replace(/'/g, '') +
-          "' AND source = '" +
-          source.replace(/'/g, '') +
-          "' LIMIT 1",
-      ).length > 0
-    );
+    const q = (v: string) => v.replace(/'/g, '');
+    return this.all(`SELECT 1 FROM audit WHERE day = '${q(day)}' AND source = '${q(source)}' LIMIT 1`).length > 0;
+  }
+  /** L2.7: drops the journal rows up to `upTo` (confirmed by the office above) and writes the file. */
+  pruneJournal(upTo: number): void {
+    journalPrune(this.db, upTo);
+    this.flush();
   }
 
   // Atomic write to disk. On Windows the antivirus may hold the file for a moment: we retry.
   flush(): void {
+    if (this.journal) journalAudit(this.db);
     writeDurable(this.file, this.db.export());
   }
 

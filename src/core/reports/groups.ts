@@ -11,6 +11,7 @@
 import type { ISODate } from '../lib/dates';
 import { capsOrd, collator, upper } from '../lib/text';
 import { unitOf } from '../model/settingsAccess';
+import { ownRoomName } from '../model/roomNames';
 import type { Person } from '../model/person';
 import type { AppState } from '../model/state';
 import type { Report, RepKind, RepSplit } from '../model/reportTypes';
@@ -33,8 +34,9 @@ export function groupOf(s: Pick<AppState, 'settings'>, x: Row, split: RepSplit):
   let key: string, label: string, short: string;
   if (split === 'room') {
     key = p.room == null ? '~' : String(p.room).padStart(3, '0');
-    label = p.room == null ? 'ΧΩΡΙΣ ΘΑΛΑΜΟ' : 'ΘΑΛΑΜΟΣ ' + p.room;
-    short = p.room == null ? 'ΧΩΡΙΣ ΘΑΛ' : 'Θ' + p.room;
+    const own = p.room == null ? '' : upper(ownRoomName(s.settings, p.room));
+    label = p.room == null ? 'ΧΩΡΙΣ ΘΑΛΑΜΟ' : own || 'ΘΑΛΑΜΟΣ ' + p.room;
+    short = p.room == null ? 'ΧΩΡΙΣ ΘΑΛ' : own || 'Θ' + p.room;
   } else if (split === 'unit') {
     const u = unitOf(p, s.settings);
     key = u === '—' ? '~' : u;
@@ -81,13 +83,7 @@ export function groupsOf(
  * format of Ρυθμίσεις › Ονόματα αρχείων (default dd-mm-yyyy, e.g. 19-10-2026).
  */
 export const repFileName = (r: Pick<Report, 'name'>, d: ISODate, st?: Pick<Settings, 'fileNames'>) =>
-  fileName(
-    st || {},
-    'report',
-    safeName(upper(r.name || 'ΕΝΤΥΠΟ')),
-    d,
-    'xlsx',
-  );
+  fileName(st || {}, 'report', safeName(upper(r.name || 'ΕΝΤΥΠΟ')), d, 'xlsx');
 const baseName = (f?: string) => (f || '').split(/[\\/]/).pop() || '';
 /** The word for a split in the singular and the plural, for the text of the plan. */
 export const SPLIT_NOUN: Record<RepSplit, [string, string]> = {

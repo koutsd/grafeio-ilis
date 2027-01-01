@@ -79,7 +79,10 @@ export async function signSheets(
     }
     // date on the left and heading on the right (unless hdLeft); the positions the user dragged count AFTER, from the
     // new place (Michael, 29/10 22:04: the ΗΚΑΙ keeps the heading on the left)
-    const sw = s.settings.hdLeft || form === 'hkai' || x.designed ? blocks : await swapHeadDate(wb, x.ws, blocks);
+    const sw =
+      s.settings.hdLeft || form === 'hkai' || form === 'personCard' || x.designed
+        ? blocks
+        : await swapHeadDate(wb, x.ws, blocks);
     if (x.spanHead && sw !== blocks) spanHeadBlock(x.ws, sw, { name: L.font, sz: hdr?.sz ?? 10, b: hdr?.b ?? true });
     out.push({ key: x.key, sheet: x.ws.name, blocks: applyMoves(wb, x.ws, sw, mv(x.key)) });
   }
@@ -127,6 +130,7 @@ export async function signMade(
         dates: m0.date,
         dateText,
         fit: form === 'hd',
+        day: date,
       });
       hdone = r;
       m = {
@@ -136,6 +140,7 @@ export async function signMade(
         title: m0.title.map((t) => t.replace(/\d+$/, (n) => String(r.shift(+n)))),
         foot: r.shift(m0.foot),
       };
+      if (m0.repeat) wb.setPrintTitles(m0.sheet, r.shift(m0.repeat), r.shift(m0.repeat), true);
     }
     if (list.length) {
       const r = m.foot + 2;
@@ -164,6 +169,7 @@ export async function designMade(
   marks: MadeMark[],
   headId: string | null | undefined,
   dateText: string,
+  day?: ISODate,
 ): Promise<Buffer> {
   const hd = headFor(s.settings, form, headId);
   if (!hd) return data;
@@ -176,6 +182,7 @@ export async function designMade(
         dates: m.date,
         dateText,
         fit: form === 'hd',
+        day,
       });
   return wb.save({ lowerOrd: true });
 }

@@ -19,17 +19,20 @@ import { blocksOf } from '../model/settingsAccess';
 import { svcTargets } from './listSvc';
 import { foldVersions } from './cellMapVersions';
 import { backSlotLabel } from './cellMapBack';
-import { MORE_LABEL, listLabel } from './cellMapLists';
+import { MORE_LABEL, listKey, listLabel } from './cellMapLists';
 import {
   isNamePart,
   listRank,
   type CellMap,
+  type ComboPart,
   type ListPart,
   type MapHead,
   type MapSlot,
+  type MultiFields,
   type RowOp,
   type SeatPart,
 } from './cellMap';
+import { COMBO_LABEL } from './cellMapCombo';
 import { cdOf } from './cellMapSources';
 import { seatHasCell } from './cellMapSeats';
 import { rcRef, refRC } from './cellMapShift';
@@ -264,16 +267,23 @@ export function seatSlots(refs: string[], seats: string[], part: SeatPart): MapS
  * A name list: the cells go on after the cells the list has already for this column (1st, 2nd... top to bottom). The
  * cells with the same number are the row of one person. A cell of another sheet with the same reference is not `refs`.
  */
-export function listSlots(slots: MapSlot[], refs: string[], state: string, part: ListPart): MapSlot[] {
+export function listSlots(
+  slots: MapSlot[],
+  refs: string[],
+  state: string,
+  part: ListPart,
+  multi: MultiFields = {},
+): MapSlot[] {
   const own = new Set(refs);
+  const key = listKey({ state, ...multi });
   const next = slots.reduce(
     (max, slot) =>
-      slot.t === 'list' && slot.state === state && slot.part === part && (slot.sheet || !own.has(slot.ref))
+      slot.t === 'list' && listKey(slot) === key && slot.part === part && (slot.sheet || !own.has(slot.ref))
         ? Math.max(max, slot.i + 1)
         : max,
     0,
   );
-  return sortRefs(refs).map((ref, j): MapSlot => ({ ref, t: 'list', state, i: next + j, part }));
+  return sortRefs(refs).map((ref, j): MapSlot => ({ ref, t: 'list', state, ...multi, i: next + j, part }));
 }
 
 /** What a draft has and what it lacks. `noCell` = services with seats that have no name cell and no «not on this form». */
@@ -312,6 +322,10 @@ export const PART_LABEL: Record<ListPart, string> = {
   ...MORE_LABEL,
 };
 
+/** What a seat or list cell writes of the person, for the screen: a combination says its parts («Βαθμός + Επώνυμο + Όνομα»). */
+export const partLabel = (slot: { part: ListPart; parts?: ComboPart[] }): string =>
+  slot.parts?.length ? slot.parts.map((part) => COMBO_LABEL[part]).join(' + ') : PART_LABEL[slot.part];
+
 /**
  * What a map cell holds, for the screen.
  * @param slots the cells of the map: with them a list cell shows the person it really takes (`listRank`, no holes)
@@ -325,15 +339,15 @@ export function slotLabel(
 ): string {
   if (slot.t === 'seat' && cdOf(slot.k) != null) {
     const name = cadre?.find((x) => x.value === slot.k)?.label || cdOf(slot.k);
-    return 'Υπηρεσία στελέχους ' + name + ' · ' + PART_LABEL[slot.part];
+    return 'Υπηρεσία στελέχους ' + name + ' · ' + partLabel(slot);
   }
   if (slot.t === 'seat') {
     const seat = svcs.flatMap((svc) => svc.seats).find((x) => x.k === slot.k);
-    return seat ? seat.label + ' · ' + PART_LABEL[slot.part] : 'Θέση που δεν υπάρχει πια (' + slot.k + ')';
+    return seat ? seat.label + ' · ' + partLabel(slot) : 'Θέση που δεν υπάρχει πια (' + slot.k + ')';
   }
   if (slot.t === 'list') {
     const person = (slots ? listRank(slots)(slot) : slot.i) + 1;
-    return listLabel(slot.state) + ' · ' + person + 'ος · ' + PART_LABEL[slot.part];
+    return listLabel(listKey(slot)) + ' · ' + person + 'ος · ' + partLabel(slot);
   }
   if (slot.t === 'text') return slot.text ? 'Κείμενο: ' + slot.text : 'Άδειο κελί';
   if (slot.t === 'back') return backSlotLabel(slot, slots);

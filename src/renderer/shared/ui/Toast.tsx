@@ -1,4 +1,4 @@
-// The small messages at the bottom of the screen («Αποθηκεύτηκε», «Δεν έγινε.», a file with warnings), each with a ✕.
+// The small messages at the top left of the screen, next to the side menu («Αποθηκεύτηκε», «Δεν έγινε.», a file with warnings), each with a ✕.
 // Purpose: `ToastProvider` shows at most `TOAST_MAX` toasts; `useToast()` returns the function that adds one;
 //   `useToastPrune()` removes the undo buttons that are no longer valid.
 // Does NOT: decide what can be undone (the caller passes `undoId`) or keep toasts across a reload.
@@ -73,6 +73,15 @@ const ToastCtx = createContext<Toast>(() => {});
 const PruneCtx = createContext<(live: number) => void>(() => {});
 /** Adds a toast; a no-op outside a `ToastProvider`. */
 export const useToast = (): Toast => useContext(ToastCtx);
+/**
+ * Re-provides `useToast()` below it with the toasts that `drop` says no to removed (L3.5c: the screens' success
+ * toasts of a command that became an order, see app/ScopeProvider.tsx). Every other toast goes on as before.
+ */
+export function ToastFilter({ drop, children }: { drop: (t: ToastIn) => boolean; children?: ReactNode }) {
+  const push = useContext(ToastCtx);
+  const filtered = useCallback<Toast>((t) => (drop(t) ? undefined : push(t)), [drop, push]);
+  return <ToastCtx.Provider value={filtered}>{children}</ToastCtx.Provider>;
+}
 /** `prune(liveUndoId)`: keeps only the undo buttons of that action (and the buttons without an `undoId`). */
 export const useToastPrune = (): ((live: number) => void) => useContext(PruneCtx);
 

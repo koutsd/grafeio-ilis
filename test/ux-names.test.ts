@@ -92,7 +92,7 @@ describe('Ctrl+K βρίσκει οθόνες, ενέργειες, Ρυθμίσε
     for (const t of ['Στελέχη', 'Οπλισμός', 'Νέος στρατιώτης', 'Γρήγορη εισαγωγή', 'Κανόνες υπηρεσιών', 'Εκτός δύναμης', 'Εκτύπωση', 'Γράμματα Excel', 'Υπογραφές', 'Πρότυπα εφαρμογής', 'Ρυθμίσεις › Ποιος μπαίνει πού: Σ.Ι.', 'Ρυθμίσεις › Αργίες'])
       expect(titles.some(x => x.startsWith(t) || x.includes('› ' + t)), t).toBe(true);
     // every topic of the Οδηγός is an entry (the old check only saw that the source mapped GUIDE_TITLES)
-    expect(titles.filter(x => x.startsWith('Οδηγός: '))).toEqual(GUIDE_TITLES.map(([, t]) => 'Οδηγός: ' + t.replace(/ΗΚΑΙ/g, HK())));
+    expect(titles.filter(x => x.startsWith('Βοήθεια: '))).toEqual(GUIDE_TITLES.map(([, t]) => 'Βοήθεια: ' + t.replace(/ΗΚΑΙ/g, HK())));
   });
   it('«εκτ» βρίσκει κάτι (πριν: «Δεν βρέθηκε τίποτα»)', () => {
     const titles = optionTitles(paletteOf('εκτ'));
@@ -115,9 +115,11 @@ describe('Ctrl+K βρίσκει οθόνες, ενέργειες, Ρυθμίσε
       expect(selectedTab(r.after)?.startsWith(tab), gopen).toBe(true);
       expect(r.sets, gopen).toContainEqual({ gopen: undefined });   // the param is consumed, so Back does not reopen it
     }
+    // PA.6b: the rules are a page of the tab «Ρύθμιση» now (part `rules` in the route parameter `gset`), no longer a dialog
     const rules = open('guard', GuardScreen, { gopen: 'rules' });
-    expect(textsIn(rules.before, 'h2')).not.toContain('Κανόνες υπηρεσιών');
-    expect(textsIn(rules.after, 'h2')).toContain('Κανόνες υπηρεσιών');
+    expect(selectedTab(rules.before)?.startsWith('Θέσεις')).toBe(true);
+    expect(selectedTab(rules.after)).toBe('Ρύθμιση');
+    expect(rules.sets).toContainEqual({ gopen: undefined, gset: 'rules' });
     const titleOf = (name: string) => textsIn(renderCase(name), 'h2')[0];
     const one = open('people', PeopleScreen, { quickAdd: 'one' }), many = open('people', PeopleScreen, { quickAdd: 'many' });
     expect(textsIn(one.before, 'h2')).not.toContain(titleOf('people-NewPersonDialog'));
@@ -131,6 +133,7 @@ describe('Ctrl+K βρίσκει οθόνες, ενέργειες, Ρυθμίσε
     const loaded = [...staticClosure(rendererEntry())].map(f => f.replace(/\\/g, '/'));
     expect(loaded.some(f => /\/guideTopic\.tsx?$/.test(f))).toBe(true);   // Ctrl+K reads the titles from here: the scan is not vacuous
     expect(loaded.filter(f => /\/guideText\.tsx?$/.test(f))).toEqual([]);
+    expect(loaded.filter(f => /\/renderer\/help\//.test(f))).toEqual([]);   // the job texts of «Βοήθεια» too
   });
 });
 
@@ -190,17 +193,17 @@ describe('γκρι κουμπιά λένε γιατί (Μ5)', () => {
 });
 
 describe('«πήγαινε στο…» είναι σύνδεσμοι (Χ5)', () => {
-  it('Κανόνες υπηρεσιών: οι βάρδιες ανοίγουν τις Ρυθμίσεις › Υπηρεσίες', () => {
+  it('Κανόνες υπηρεσιών: οι βάρδιες ανοίγουν τις Υπηρεσίες › Ρύθμιση', () => {
     const go = vi.fn(), onClose = vi.fn();
     session = startSession(() => H.renderIn(world, 'guard', {}, createElement(RulesDialog as never, { onClose }), {}, { go }));
     const out = session.render();
-    expect(buttonsOf(out).some(b => b.label === 'Ρυθμίσεις › Υπηρεσίες και αργίες › Υπηρεσίες')).toBe(false);   // on the other tab
+    expect(buttonsOf(out).some(b => b.label === 'Υπηρεσίες › Ρύθμιση › Οι υπηρεσίες της μονάδας')).toBe(false);   // on the other tab
     session.press('Ώρες');   // the shifts are explained on the third tab of the dialog
     const hours = session.render();
-    const link = buttonLabelled(hours, 'Ρυθμίσεις › Υπηρεσίες και αργίες › Υπηρεσίες');
+    const link = buttonLabelled(hours, 'Υπηρεσίες › Ρύθμιση › Οι υπηρεσίες της μονάδας');
     expect(link.attrs.class).toContain('golink');   // a link, not a plain sentence
-    session.press('Ρυθμίσεις › Υπηρεσίες και αργίες › Υπηρεσίες');
-    expect(go).toHaveBeenCalledWith('templates', { tab: 'duty', dsub: 'blocks' });
+    session.press('Υπηρεσίες › Ρύθμιση › Οι υπηρεσίες της μονάδας');
+    expect(go).toHaveBeenCalledWith('guard', { gopen: 'blocks' });   // PA.6b: the services are the tab «Ρύθμιση» of Υπηρεσίες
     expect(onClose.mock.invocationCallOrder[0]).toBeLessThan(go.mock.invocationCallOrder[0]);   // the dialog closes first
   });
   it('Ρυθμίσεις › Μονάδα: η κεφαλίδα των άλλων εντύπων είναι «τα τρία πεδία πιο πάνω»', () => {
@@ -284,7 +287,7 @@ describe('UX βήμα 0, 4/12: ένα όνομα για κάθε πράγμα, �
   it('Ctrl+K: το παλιό όνομα βρίσκει την εντολή με το νέο όνομα', () => {
     finds('εισαγωγη δυναμολογιου', 'Φέρε Δυναμολόγιο από Excel…');
     finds('αντιστοιχιση', 'Αρχεία Excel › Πού γράφει η εφαρμογή σε αυτό το Excel');
-    finds('αντιστοιχιση προτυπου', 'Οδηγός: Πού γράφει η εφαρμογή σε αυτό το Excel');
+    finds('αντιστοιχιση προτυπου', 'Βοήθεια: Πού γράφει η εφαρμογή σε αυτό το Excel');
     finds('σειρα δικαιοσυνης', 'Κανόνες υπηρεσιών');
     finds('υπογραφη', 'Ρυθμίσεις › Υπογραφές');
     finds('καταστασεις και υπηρεσιες', 'Ρυθμίσεις › Ποιος μπαίνει πού: ιατρικά και ποινές');

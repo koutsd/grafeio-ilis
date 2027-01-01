@@ -7,13 +7,14 @@
 //   text nodes are exactly what the htm version rendered. The section body is a plain function.
 // Covering test: test/screens-settings-guide.test.ts, test/ux-names.test.ts, test/status-fix.test.ts.
 import type { ReactNode } from 'react';
-import { HkColsCard, HkRowsCard, TypeColsCard } from '../../../features/hk-rows';
 import { UpdatesCard } from '../../../features/update';
 import { requestLeave } from '../../../shared/lib/pending';
 import { useNav, useStore } from '../../../shared/model';
+import { useCardJump } from '../../../shared/model/useCardJump';
 import { BackLine, PageHeader, Tabs } from '../../../shared/ui';
 import { isUnit } from '../../../../shared/mode';
-import { HOME_SECTION, SET_GROUPS, groupOf, sectionLabel, sectionOf } from '../model/screenView';
+import { HOME_SECTION, sectionLabel, sectionOf } from '../model/screenView';
+import { headerText, shownGroupLabel, shownGroups, shownSectionLabel } from '../model/settingsShown';
 import { useSettingsSearch } from '../model/useSettingsSearch';
 import { AppearanceCard } from './sections/AppearanceCard';
 import { OfficeLevelCard } from './sections/OfficeLevelCard';
@@ -21,24 +22,28 @@ import { AutoOutCard } from './sections/AutoOutCard';
 import { BackupsCard } from './sections/BackupsCard';
 import { BrandCard } from './sections/BrandCard';
 import { ClockCard } from './sections/ClockCard';
-import { DutySection } from './sections/DutySection';
+import { DutyMoved } from './sections/DutyMoved';
 import { EssoCards } from './sections/EssoCards';
 import { FileNamesCard } from './sections/FileNamesCard';
 import { FoldersCard } from './sections/FoldersCard';
 import { HeadsSection } from './heads/HeadsSection';
+import { HkMoved } from './sections/HkMoved';
 import { ImportCard } from './sections/ImportCard';
 import { ListsCard } from './sections/ListsCard';
 import { RoomsCard } from './sections/RoomsCard';
-import { CadreDutyCard } from './sections/CadreDutyCard';
+import { CadreDutyMoved } from './sections/CadreDutyMoved';
 import { AssetsCard } from './sections/AssetsCard';
 import { CadreLeaveCard } from './sections/CadreLeaveCard';
+import { CadreLeaveRulesCard } from './sections/CadreLeaveRulesCard';
+import { BorderCard } from './sections/BorderCard';
+import { CentreCard } from './sections/CentreCard';
 import { SettingsCard } from './sections/SettingsCard';
 import { SigsCard } from './sections/SigsCard';
 import { SourcesView } from './sections/SourcesView';
 import { templatesTab } from './sections/templatesTab';
 import { XlLookCard } from './sections/XlLookCard';
 import { ScreensCard } from './screens/ScreensCard';
-import { settingShown } from '../../../shared/lib/shown';
+import { settingShown } from '../../../shared/lib/sectionRules';
 import { SettingsHome, countText, settingsTotal } from './SettingsHome';
 import { SettingsResults, SettingsSearchBox } from './SettingsSearch';
 
@@ -47,8 +52,11 @@ function sectionBody(tab: string, templates: ReactNode) {
   return tab === 'unit' ? (
     <div className="stack">
       <SettingsCard />
+      <CentreCard />
+      <BorderCard />
       <OfficeLevelCard />
       <CadreLeaveCard />
+      <CadreLeaveRulesCard />
     </div>
   ) : tab === 'heads' ? (
     <HeadsSection />
@@ -59,16 +67,14 @@ function sectionBody(tab: string, templates: ReactNode) {
   ) : tab === 'hkrows' ? (
     <div className="stack">
       <AutoOutCard />
-      <HkRowsCard />
-      <HkColsCard />
-      <TypeColsCard />
+      <HkMoved />
     </div>
   ) : tab === 'rooms' ? (
     <RoomsCard />
   ) : tab === 'duty' ? (
-    <DutySection />
+    <DutyMoved />
   ) : tab === 'cadreDuty' ? (
-    <CadreDutyCard />
+    <CadreDutyMoved />
   ) : tab === 'assets' ? (
     <AssetsCard />
   ) : tab === 'lists' ? (
@@ -105,28 +111,28 @@ function sectionBody(tab: string, templates: ReactNode) {
 export function TemplatesScreen() {
   const { boot, state } = useStore();
   const nav = useNav();
-  // a section that serves only a hidden part hides with it (Ρυθμίσεις › Οθόνες και καρτέλες): the overview opens
+  useCardJump();
+  // a section that serves only a hidden part hides with it (Ρυθμίσεις › Λειτουργίες): the overview opens
   const want = sectionOf(nav.params.tab);
   const tab = settingShown(state.settings, want) ? want : HOME_SECTION;
   const home = tab === HOME_SECTION;
-  const group = groupOf(tab);
-  const sections = group.sections.filter((k) => settingShown(state.settings, k));
+  const groups = shownGroups(state.settings);
+  const group = groups.find((g) => g.sections.includes(tab)) ?? groups[0]!;
+  const sections = group.sections;
+  const label = (k: string) => shownSectionLabel(state.settings, k, isUnit(state.settings));
   // built on every render, used or not, exactly as before (the elements are only created, never mounted)
-  const templates = templatesTab(boot);
-  const search = useSettingsSearch(tab, nav.params.dsub);
-  const open = (section: string, dsub?: string) =>
+  const templates = templatesTab(boot, state.settings);
+  const search = useSettingsSearch(tab);
+  const open = (section: string) =>
     requestLeave(() => {
       search.setQ('');
-      nav.set({ tab: section, dsub });
+      nav.set({ tab: section });
     });
   return (
     <div>
-      <PageHeader
-        title="Ρυθμίσεις"
-        sub="Η μονάδα, οι υπηρεσίες, οι λίστες, τα αρχεία Excel και τα έντυπα που συμπληρώνει η εφαρμογή."
-      >
+      <PageHeader title="Ρυθμίσεις" sub={headerText(state.settings)}>
         <SettingsSearchBox s={search} />
-        {home && !search.on && <span className="settings__total">{countText(settingsTotal())}</span>}
+        {home && !search.on && <span className="settings__total">{countText(settingsTotal(state.settings))}</span>}
       </PageHeader>
       <div className="settings__grid">
         <nav className="settings__nav" aria-label="Ρυθμίσεις">
@@ -138,20 +144,16 @@ export function TemplatesScreen() {
           >
             {sectionLabel(HOME_SECTION)}
           </button>
-          {SET_GROUPS.map((g) => (
+          {groups.map((g) => (
             <button
               key={g.key}
               type="button"
               className="settings__navitem"
               aria-current={!home && group.key === g.key ? 'page' : undefined}
-              // a click on the open group «Υπηρεσίες» also leaves a page of its hub (UX v2 full test: it stayed on «Αργίες»)
-              onClick={() =>
-                home || group.key !== g.key || (g.key === 'duty' && nav.params.dsub)
-                  ? open(g.sections[0] as string)
-                  : search.setQ('')
-              }
+              onClick={() => (home || group.key !== g.key ? open(g.sections[0] as string) : search.setQ(''))}
             >
-              {g.label}
+              {shownGroupLabel(state.settings, g)}
+              {g.key === 'duty' && <span className="settings__moved"> · μεταφέρθηκαν</span>}
             </button>
           ))}
         </nav>
@@ -165,7 +167,7 @@ export function TemplatesScreen() {
                   <Tabs
                     value={tab}
                     onChange={(section) => tab !== section && open(section)}
-                    items={sections.map((value) => ({ value, label: sectionLabel(value, isUnit(state.settings)) }))}
+                    items={sections.map((value) => ({ value, label: label(value) }))}
                   />
                 </div>
               )}
@@ -173,8 +175,10 @@ export function TemplatesScreen() {
                 <BackLine
                   steps={[
                     { label: 'Ρυθμίσεις', onClick: () => open(HOME_SECTION) },
-                    { label: 'Υπηρεσίες', onClick: () => open('duty') },
-                    { label: sectionLabel(tab) },
+                    ...(settingShown(state.settings, 'duty')
+                      ? [{ label: 'Υπηρεσίες', onClick: () => open('duty') }]
+                      : []),
+                    { label: label(tab) },
                   ]}
                 />
               )}

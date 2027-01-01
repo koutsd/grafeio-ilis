@@ -7,9 +7,9 @@ import type { AppState, AuditEntry } from '../../core/model/state';
 import type { Command } from '../commands';
 import type { ISODate } from '../../core/lib/dates';
 import type { ImportNames } from '../../core/commands/importNames';
+import type { EssoStart } from './essoStart';
 import type { ExportKind } from '../../core/model/exportKind';
 import type { Check } from '../preflight';
-import type { Esso, EssoUnit } from '../esso';
 import type { RawSheet } from '../roster';
 import type { Sig } from '../sigs';
 import type { ImerReq } from '../imer';
@@ -17,8 +17,10 @@ import type { ImagesApi } from './images';
 import type { FormInfo, TplApi } from './tpl';
 import type { MapApi } from './cellMap';
 import type { BackupInfo, BackupsApi, RestoredFrom, RestorePlan } from './backups';
-import type { CmdResult, Fail, LostPath, TplStop } from './results';
+import type { CmdResult, DirStop, Fail, LostPath, TplStop } from './results';
 import type { OrgApi } from './org';
+import type { DutyTotalsApi } from './dutyTotals';
+import type { CardApi } from './card';
 import type { HdDoc } from '../hd';
 import type { Block } from '../layout';
 import type { FormPv, FormPvReq, LayoutPv, LayoutReq } from './layout';
@@ -32,11 +34,11 @@ import type {
   StatusKind,
   TableHit,
 } from '../sources';
-export type { ExportKind, FormInfo, CmdResult, Fail, TplStop, LostPath, BackupInfo, RestoredFrom, RestorePlan };
+export type { EssoStart, ExportKind, FormInfo, CmdResult, Fail, TplStop, DirStop, LostPath, BackupInfo, RestoredFrom, RestorePlan };
 // print: print preview instead of Excel · sigs: signatures for this export only (Settings › Signatures: permanent)
 export interface ExportOpts {
   open?: boolean; ack?: boolean;
-  print?: boolean;
+  print?: boolean; dir?: string; // dir: this time in this folder only; the saved folder stays («Γράψε σε άλλο φάκελο…», P-173)
   sigs?: Sig[];
   headId?: string; // document header for this export only (Ρυθμίσεις › Επικεφαλίδες εγγράφων: the default)
   appTpl?: boolean; // this time with the form of the app, not the unit's file (its template is not ready)
@@ -56,7 +58,7 @@ export interface Boot {
   restoredFrom?: RestoredFrom; // the data are from a copy (restore): «Σήμερα» says so until «Κλείσε»
   seenUntil: number;
   sessionStart: number;
-  dataFallback?: boolean;
+  dataFallback?: boolean; hasOffices?: true; // hasOffices: main desk with offices below (the first page waits)
 } // dataFallback: the data lives in the user profile, not next to the exe
 export interface TemplateInfo {
   id: string;
@@ -67,7 +69,7 @@ export interface TemplateInfo {
 }
 export type ExportResult =
   | { ok: true; file: string; warnings: string[]; mapOpen?: TplStop }
-  | { ok: false; error: string; checks?: Check[]; needAck?: boolean; locked?: boolean; tplStop?: TplStop; ownForm?: TplStop };
+  | { ok: false; error: string; checks?: Check[]; needAck?: boolean; locked?: boolean; tplStop?: TplStop; ownForm?: TplStop; dirStop?: DirStop };
 export interface RepHistEntry {
   at: string;
   date: ISODate;
@@ -79,14 +81,16 @@ export interface RepHistEntry {
 }
 export type RepRunResult =
   | { ok: true; file: string; warnings: string[]; sheets?: string[] }
-  | { ok: false; error: string; locked?: boolean; confirm?: string[] };
-export type UsbResult = { ok: true; file: string; day: string; warning?: string } | { ok: false; error: string } | null;
+  | { ok: false; error: string; locked?: boolean; confirm?: string[]; exists?: string };
+export type UsbResult = { ok: true; file: string; day: string; warning?: string; dir?: string; kept?: number } | { ok: false; error: string } | null;
 // Auto-update (main/update.ts): main keeps the state and sends the whole UpdInfo on every change
 export interface UpdAvail {
   version: string;
   date: string;
   size: number;
   notes: string[];
+  /** Notes of every version in the manifest, newest first (optional: an old manifest has none). */
+  log?: { v: string; notes: string[] }[];
   setup: boolean;
 } // setup: a different Electron, needs Setup.exe
 export interface UpdInfo {
@@ -153,7 +157,8 @@ export interface ImportPreview extends ImportNames {
   changes: { who: string; what: string }[];
   same: number;
   /** Not empty = the file does not look like a roster: the window says it in red and asks a second press (P-002). */
-  notRoster: string; outNew?: number; noRoom?: string[]; noAsm?: string[]; cols?: string[]; // PR 2.3: out men not in the app (box «Μόνο όσοι είναι σε δύναμη»), men with no room / no ΑΣΜ, the columns read
+  notRoster: string; outNew?: number; noRoom?: string[]; noAsm?: string[]; cols?: string[]; fixedNames?: number; // PR 2.28: people whose name had Latin look-alike letters, now Greek. PR 2.3: out men not in the app (box «Μόνο όσοι είναι σε δύναμη»), men with no room / no ΑΣΜ, the columns read
+  men?: { k: number; name: string; room: number | null }[]; // PB.4b: only from `essoRoster`: the new men of the file (k = row index)
 }
 
 // Excel files: one workbook as the mapping sees it (cell values and the tables that were recognised)
@@ -224,16 +229,6 @@ export interface EssoInfo {
   newRoot: string; // defaults: where the archive is written, inside which folder the folder of the new one is created
   archives: EssoArchiveInfo[];
 }
-// roster: preview token of the new Δυναμολόγιο; newDir: own folder (else newRoot\<name>); unit: kind, header, title unit
-export interface EssoStart {
-  esso: Esso;
-  archiveRoot: string;
-  newDir?: string;
-  roster?: string;
-  rosterName?: string; // file name of the new empty Δυναμολόγιο (optional)
-  stay?: number[]; // ids of the soldiers who stay with all their data (step «Ποιοι μένουν;»)
-  unit?: EssoUnit;
-}
 // «Νέο αρχείο…»: sheet: the sheet created; inRoster: it went into the Δυναμολόγιο as a sheet; found: Δυναμολόγιο had
 // such a table; sheets: the sheets that went together into the new Δυναμολόγιο
 export type NewFile = { ok: true; file: string; sheet: string; inRoster?: boolean; found?: boolean; sheets?: string[] };
@@ -248,7 +243,7 @@ export interface TplInspect {
   headers: { c: number; text: string; f: string | null }[];
   tags: RepCell[];
   unknown?: { ref: string; tag: string }[];
-  prepared: number;
+  sigNames?: { text: string; key: string }[]; prepared: number;
   guessed: boolean;
 }
 // counts: per table, how many rows are shown out of how many (only when a sample was requested)
@@ -265,7 +260,7 @@ export interface TplFile {
 }
 // Draft of a form for the preview: from a template file, or from the options of «Φτιάξ' το εδώ» (no file yet)
 export type RepSource = { file: string } | { build: BuildOpts };
-export interface Api extends ImagesApi, TplApi, MapApi, BackupsApi, OrgApi {
+export interface Api extends ImagesApi, TplApi, MapApi, BackupsApi, OrgApi, CardApi, DutyTotalsApi<ExportResult> {
   boot(): Promise<Boot>;
   run(cmd: Command): Promise<CmdResult>;
   undo(id?: number): Promise<CmdResult>; // id: undoes only if that is still the last action
@@ -279,6 +274,8 @@ export interface Api extends ImagesApi, TplApi, MapApi, BackupsApi, OrgApi {
   exportHd(req: { date: ISODate; doc: HdDoc; print?: boolean; sigs?: Sig[]; headId?: string }): Promise<ExportResult>;
   // your own Word template with {…} tags
   pickHdTpl(): Promise<{ ok: true; file: string; name: string; known: string[]; unknown: string[] } | { ok: false; error: string } | null>;
+  // the built-in template as a new .docx where the user says, to change in Word and pick as his own
+  saveHdTpl(): Promise<{ ok: true; file: string } | { ok: false; error: string } | null>;
   exportImer(req: ImerReq, print?: boolean, sigs?: Sig[], headId?: string): Promise<ExportResult>; // Ημερολόγιο κωλυομένων
   exportRoster(date: ISODate, print?: boolean, sigs?: Sig[], headId?: string): Promise<ExportResult>; // total Δυναμολόγιο, ΗΚΑΙ header
   exportWeapons(date: ISODate, print?: boolean, sigs?: Sig[], headId?: string): Promise<ExportResult>; // Οπλισμός (weapons.ts)
@@ -295,7 +292,8 @@ export interface Api extends ImagesApi, TplApi, MapApi, BackupsApi, OrgApi {
   exportVehicles(print?: boolean, sigs?: Sig[], headId?: string): Promise<ExportResult>; // Οχήματα: a new Excel («ΚΑΤΑΣΤΑΣΗ ΟΧΗΜΑΤΩΝ»), a sheet per category, ΚΑΥΣΙΜΑ and ΣΥΝΤΗΡΗΣΕΙΣ; print: print preview
   exportCadrePlan(ym: string, print?: boolean, filter?: string, sigs?: Sig[], headId?: string): Promise<ExportResult>; // Πρόγραμμα αδειών στελεχών: a new Excel for the month ym (YYYY-MM); print: print preview instead of Excel
   pickRoster(): Promise<ImportPreview | { ok: false; error: string } | null>;
-  applyRoster(token: string, deactivateMissing: boolean, onlyInStrength?: boolean): Promise<CmdResult>;
+  /** `guest` (PD.2a, «Φέρε κι άλλους…»): the series of a guest ΕΣΣΟ of the settings; then only NEW men go in with that ΕΣΣΟ, nobody changes or goes out, the file is not linked. */
+  applyRoster(token: string, deactivateMissing: boolean, onlyInStrength?: boolean, guest?: { s: string; y: number }): Promise<CmdResult>;
   backup(): Promise<{ ok: boolean; file?: string; error?: string }>;
   openFolder(which: 'output' | 'templates' | 'data' | 'backups'): Promise<void>;
   chooseOutputDir(): Promise<string | null>;
@@ -344,6 +342,8 @@ export interface Api extends ImagesApi, TplApi, MapApi, BackupsApi, OrgApi {
   srcStatus(): Promise<{ sources: SourceStatus[]; forms: FormOut[]; lost?: LostPath[]; madeDays?: { hkai?: string[]; outs?: string[] } }>;
   onSources(cb: (st: { sources: SourceStatus[]; forms: FormOut[]; lost?: LostPath[]; madeDays?: { hkai?: string[]; outs?: string[] } }) => void): () => void;
   onBusy(cb: (b: ExcelBusy) => void): () => void;
+  /** L3.3a: rows of another desk went into the live database; the renderer calls `sync`. */
+  onRemote(cb: () => void): () => void;
   formPick(form: FormKind): Promise<FormInfo | Fail | null>;
   formInfo(form: FormKind): Promise<FormInfo | Fail>;
   formSave(form: FormKind, b: FormBinding | null): Promise<CmdResult>;
@@ -357,6 +357,7 @@ export interface Api extends ImagesApi, TplApi, MapApi, BackupsApi, OrgApi {
   essoPick(): Promise<EssoArchiveInfo | Fail | null>; // pick an ΕΣΣΟ archive folder to restore
   essoRestore(dir: string): Promise<{ ok: true } | Fail>; // restore and restart
   essoOpen(dir: string): Promise<void>;
+  essoEndArchive(root: string, name: string): Promise<{ ok: true; dir: string } | Fail>; // PF.1: archive before «Τέλος ΕΣΣΟ…»
   // Forms (file: file name inside the folder «Πρότυπα εντύπων»)
   repUpload(kind: RepKind): Promise<{ ok: true; tpl: RepTpl; insp: TplInspect } | Fail | null>;
   repInspect(file: string, kind: RepKind, sheet?: string, head?: number): Promise<TplInspect | Fail>;
@@ -375,7 +376,7 @@ export interface Api extends ImagesApi, TplApi, MapApi, BackupsApi, OrgApi {
   ): Promise<RepPreview | Fail>;
   layoutPreview(q: LayoutReq): Promise<LayoutPv | Fail>;
   formPreview(q: FormPvReq): Promise<FormPv | Fail>; // the same file as the export, as pages (the preview on the screen)
-  // out 'sheet': writes a sheet into the Δυναμολόγιο/another Excel; confirm: same-name sheets the form did not make
+  // out 'sheet': writes a sheet into the Δυναμολόγιο/another Excel; confirm: same-name sheets the form did not make; exists: file of the day is there (opts.dup)
   repRun(
     r: Report,
     file: string,
@@ -383,7 +384,7 @@ export interface Api extends ImagesApi, TplApi, MapApi, BackupsApi, OrgApi {
     date: ISODate,
     print?: boolean,
     force?: boolean,
-    opts?: { quiet?: boolean; again?: boolean; headId?: string },
+    opts?: { quiet?: boolean; again?: boolean; headId?: string; dup?: 'replace' | 'new' },
   ): Promise<RepRunResult>;
   repHist(id: string): Promise<RepHistEntry[]>; // history of versions: the last 10, newest first
   repTimes(id: string): Promise<Record<string, number>>; // random picks: times each came out in this ΕΣΣΟ

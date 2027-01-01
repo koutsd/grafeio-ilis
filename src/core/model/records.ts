@@ -74,6 +74,39 @@ export interface DutyFix {
 export interface SeatlessDuty {
   pid: number;
   kind: DutyKind;
+  /**
+   * The own service the old duty belongs to (`b:<id>`, the fairness key of `dutyType`): it counts in the column of
+   * that service. Optional and additive (PR 2.20, P-036): an older version reads the duty as `kind` only.
+   */
+  t?: string;
+  /**
+   * The id of the HIGHER office that put this duty (a unit seat sent down, L4.4). Missing = a duty from Excel as today.
+   * Optional and additive: an older version reads a plain duty without a seat (still counted).
+   */
+  x?: string;
+  /**
+   * The label to show («ΦΡΟΥΡΑ ΣΤΡΑΤΟΠΕΔΟΥ Θ1α», «Σκοπιά · 1ος Λόχος»). Optional and additive: an older version ignores it
+   * and reads a plain duty without a seat (still counted).
+   */
+  l?: string;
+  /** The hours 'HH:MM-HH:MM' when known. Optional and additive: an older version ignores it. */
+  h?: string;
+  /** An armed seat of the higher office (L4.4; read by the weapons in L4.5). Optional and additive: an older version ignores it. */
+  a?: true;
+  /**
+   * The seat of the higher office is its «Δ/Υ» (L4.6): the papers write the code of a Δ/Υ («ΔΥ»), not the code of the kind
+   * («ΛΥ»). Optional and additive: an older version ignores it.
+   */
+  dy?: true;
+  /**
+   * L5.6: the office whose seat it is, when it is not `x` (a unit seat that a middle office passed down to this platoon). The
+   * pool of the unit skips such an entry: the unit's own guards hold it. Optional and additive: an older version ignores it.
+   */
+  u?: string;
+  /** Only in a joined state, never stored: the code the office of the duty writes in the day cell. */
+  c?: string;
+  /** Only in a joined state, never stored: the ΗΚΑΙ column of the man that day (on one entry of the day). */
+  hk?: string;
 }
 /** Seatless duties per day. */
 export type DutyLog = Record<ISODate, SeatlessDuty[]>;

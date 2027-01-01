@@ -23,7 +23,16 @@ import { off, useWorker, warmWorker } from '../offload';
 import { readBook, setBookReader } from '../sources';
 import { CorruptDbError, Store } from '../shared/db';
 import { createUpdater } from '../updater';
-import { HOLD_UNDO, daily, hold, holdPastForms, kindsOf, retryPending, runAuto, scheduleAuto } from '../features/autowrite';
+import {
+  HOLD_UNDO,
+  daily,
+  hold,
+  holdPastForms,
+  kindsOf,
+  retryPending,
+  runAuto,
+  scheduleAuto,
+} from '../features/autowrite';
 import { heldAtStart, registerBackupFoldersIpc, registerBackupsIpc } from '../features/backups';
 import { registerCommandsIpc, reply, type runCmd, snapshot } from '../features/commands';
 import { registerDiagIpc } from '../features/diag';
@@ -31,13 +40,10 @@ import { registerImagesIpc } from '../features/images';
 import { registerDirsIpc } from '../features/dirs';
 import { registerEssoIpc } from '../features/esso';
 import { registerOrgIpc, startOrgPoll } from '../features/org';
-import {
-  registerAssetsIpc,
-  registerExportsIpc,
-  registerHdIpc,
-  registerImerIpc,
-  templates,
-} from '../features/exports';
+import { registerAnalysisIpc } from '../features/analysis';
+import { registerCardIpc } from '../features/card';
+import { registerTableviewIpc } from '../features/tableview';
+import { registerAssetsIpc, registerDutyTotalsIpc, registerExportsIpc, registerHdIpc, registerImerIpc, templates } from '../features/exports';
 import { registerFormsIpc } from '../features/forms';
 import { registerPrintIpc, registerPrintJobIpc, registerPrintOutputIpc } from '../features/print';
 import {
@@ -55,6 +61,11 @@ import { lockdown } from './lockdown';
 import { readMeta, writeMeta } from './meta';
 import { DATA, DATA_AT, DEV, USER_TPL } from './paths';
 import { recover } from './recover';
+import { sweepAtStart } from './tmpStart';
+import { isMainDesk } from '../../core/org';
+import { loadOrg } from '../features/org/orgDisk';
+import { syncJournal } from '../features/org/journalOn';
+import { replayPending } from '../features/org/deskFull';
 import {
   dirty,
   seenUntil,
@@ -134,6 +145,9 @@ function restoreSession(): void {
   writeMeta({ seenAudit: sessionStart });
 }
 
+/** Offices below on the main desk: the only PC that holds their copies and starts on the total. */
+const showsOffices = (org: ReturnType<typeof loadOrg>): boolean => isMainDesk(org) && org.children.length > 0;
+
 /** The `boot` handler: the first payload the renderer asks for (state snapshot plus the folders and versions). */
 function registerBootIpc(): void {
   handle(
@@ -151,6 +165,7 @@ function registerBootIpc(): void {
       seenUntil,
       sessionStart,
       dataFallback: DATA_AT.fallback,
+      ...(showsOffices(loadOrg(DATA)) ? { hasOffices: true as const } : {}),
     }),
   );
 }
@@ -158,11 +173,12 @@ function registerBootIpc(): void {
 /** Registers every IPC handler, in the order the boot always did (the order is part of the contract, see header). */
 function registerAllIpc(t0: number): void {
   registerBootIpc();
-  const answer = (r: ReturnType<typeof runCmd>): CmdResult => (r.ok ? reply(r.text) : r);
+  const answer = (r: ReturnType<typeof runCmd>): CmdResult => (r.ok ? { ...reply(r.text), ...(r.proposeTo && { proposeTo: r.proposeTo }) } : r);
   // files and folders change only from main's dialogs (src:save, form:save, folders), never by a UI command
   const MAIN_ONLY = ['sources', 'forms', 'outputDir', 'newDirs'];
   registerCommandsIpc(answer, MAIN_ONLY, { daily, hold, kindsOf, HOLD_UNDO, scheduleAuto, notify });
   registerExportsIpc();
+  registerDutyTotalsIpc();
   registerAssetsIpc();
   registerHdIpc();
   registerImerIpc();
@@ -198,6 +214,9 @@ function registerAllIpc(t0: number): void {
   registerDirsIpc();
   registerEssoIpc();
   registerOrgIpc();
+  registerAnalysisIpc();
+  registerCardIpc();
+  registerTableviewIpc();
   startOrgPoll();
   registerUpdate();
 }
@@ -217,6 +236,7 @@ function showWindow(): void {
   // is written, and only where the table did not change in the meantime, as in every automatic write.
   setTimeout(warmWorker, 2500);
   setTimeout(() => {
+    sweepAtStart();
     for (const k of KINDS) if (bindingOf(k.id)) dirty.add(k.id);
     const meta = readMeta();
     if (meta.restoredFrom && heldAtStart(meta)) {
@@ -261,6 +281,8 @@ export async function startApp(t0: number): Promise<void> {
     if (runUpdaterStartup()) return;
     prepareRuntime();
     if (!(await openStore())) return;
+    syncJournal(loadOrg(DATA)); // an office with a tree writes the change list from the first save
+    replayPending(); // L3.3b: own rows a desk saved before it took a full database
     restoreSession();
     registerAllIpc(t0);
     showWindow();

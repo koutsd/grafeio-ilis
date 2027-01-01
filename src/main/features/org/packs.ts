@@ -1,92 +1,137 @@
 // Packages `.gil`: make, read and put into `data/orgs/<id>/`.
 //
-// Purpose: `makePack` (gzip of JSON `{meta, db: base64}`), `readPack`, `takePack` (checks, then writes the copy).
+// Purpose: `makePack` (gzip of JSON `{meta, db: base64}`), `readPack`, `takePack` (checks, then writes the copy); L2.6:
+//   `makeChangePack` / `readAnyPack` (a package of changes: `{meta, rows}`, no `db`), `takePackAsync` (the rows go into the
+//   copy in the worker).
 // Does NOT: open dialogs or folders (ipc.ts, shared.ts), flush the database (the caller does) or open a copy
 //   (shared/db/mirror.ts). `takePack` never touches `data/ilh.db`.
 // Owner layer: main (architecture), `features/org`. Takes the data folder and a `validate` function as arguments.
 // Rebind: `meta.invite` names a child with no copy yet = the same office under the id we gave it; never one that has a copy.
 // Why: a package comes from another PC and can be junk, old, for another office or from a newer app. The copy is
 //   written to a `.tmp` file first, checked, then renamed over `ilh.db`; the copy it replaces stays as `ilh.prev.db`.
-//   Same or older `at` than the copy we have = ignored, so the same package twice changes nothing.
+//   A full package with no position (`meta.seq`, an older company app) keeps the Phase 1 rule: the same or an older `at` than
+//   the copy we have is ignored. With a position nothing reads a clock (core/org/changes.ts). A package of changes is
+//   applied to a COPY of the copy in the worker (`applyChanges`), never to `data/ilh.db`; the old copy stays as `ilh.prev.db`.
 // Covering test: test/levels-pack.test.ts.
-import fs from 'fs';
 import path from 'path';
-import { gunzipSync, gzipSync } from 'zlib';
-import { childById, readPackMeta, type OrgFile, type PackMeta } from '../../../core/org';
-import { copyDurable, writeDurable } from '../../files';
+import { childById, mainOnly, type ChildOffice, type OrgFile, type PackMeta } from '../../../core/org';
 import { safeId } from './orgDisk';
+import { prepareChanges, prepareFull, putChild, type ApplyJob, type Prepared, type TakeEnv, type TakeResult } from './copyTake';
+import { readAnyPack, type ParsedPack } from './packWire';
+import { queueTaken, withRelay } from './relayTake';
 
-/** The newest database version this app can read (`SCHEMA_VERSION`; main passes it, a test may pass another). */
-export interface TakeEnv {
-  dataDir: string;
-  schema: number;
-  /** `null` = the file is a good database, else the reason. */
-  validate: (file: string) => string | null;
-}
+export { makeChangePack, makePack, readAnyPack, readPack } from './packWire';
+export type { ApplyJob, TakeEnv, TakeResult } from './copyTake';
 
-/** The bytes of a package file. */
-export const makePack = (meta: PackMeta, db: Uint8Array): Buffer =>
-  gzipSync(JSON.stringify({ meta, db: Buffer.from(db).toString('base64') }));
+const withChild = putChild;
 
-/** A package from its bytes, or the Greek reason it cannot be read. */
-export function readPack(bytes: Uint8Array): { ok: true; meta: PackMeta; db: Buffer } | { ok: false; error: string } {
-  const bad = { ok: false as const, error: 'Το αρχείο δεν είναι πακέτο του Γραφείου Λοχία.' };
-  try {
-    const json: unknown = JSON.parse(gunzipSync(bytes).toString('utf8'));
-    const o = json as { meta?: unknown; db?: unknown };
-    const meta = readPackMeta(o?.meta);
-    if (!meta || typeof o.db !== 'string' || !o.db) return bad;
-    return { ok: true, meta, db: Buffer.from(o.db, 'base64') };
-  } catch {
-    return bad;
-  }
-}
-
-/** The result of taking one package: the org file to save (changed only for status `new`). */
-export type TakeResult = { ok: true; status: 'new' | 'old'; org: OrgFile; text: string } | { ok: false; error: string };
-
-/** Checks a package against this office and, when it is new, writes the copy. Returns the org file; the caller saves it. */
-export function takePack(env: TakeEnv, org: OrgFile, bytes: Uint8Array, fileName: string): TakeResult {
-  const p = readPack(bytes);
-  if (!p.ok) return p;
-  const { meta } = p;
-  if (meta.to.id !== org.self.id) return { ok: false, error: 'Αυτό το πακέτο είναι για άλλο γραφείο.' };
+/** The checks both kinds share: for this office, from a child (an invitation may rebind it), not from a newer app. */
+function resolve(env: TakeEnv, org: OrgFile, meta: PackMeta): { org: OrgFile; child: ChildOffice } | { error: string } {
+  if (meta.to.id !== org.self.id) return { error: 'Αυτό το πακέτο είναι για άλλο γραφείο.' };
   let child = childById(org, meta.from.id);
   // the first package of an office that opened an invitation: it still has the id we gave it, so it becomes the real id
   const waiting = !child && meta.invite ? childById(org, meta.invite) : undefined;
   if (waiting && !waiting.last) {
-    child = { id: meta.from.id, level: meta.from.level, name: meta.from.name || waiting.name };
+    child = {
+      id: meta.from.id,
+      level: meta.from.level,
+      name: meta.from.name || waiting.name,
+      ...(meta.from.tier !== undefined && { tier: meta.from.tier }),
+    };
     const rebound = child;
     org = { ...org, children: org.children.map((c) => (c === waiting ? rebound : c)) };
   }
-  if (!child || !safeId(child.id)) {
-    return { ok: false, error: 'Αυτό το πακέτο είναι από γραφείο που δεν είναι κάτω από εσένα.' };
+  if (!child || !safeId(child.id)) return { error: 'Αυτό το πακέτο είναι από γραφείο που δεν είναι κάτω από εσένα.' };
+  if (meta.schema > env.schema) return { error: 'Ενημέρωσε την εφαρμογή για να διαβάσεις αυτό το πακέτο.' };
+  return { org, child };
+}
+
+/** A prepared take, with the parsed package (its relay and tree, L5.3) and the child it is from. */
+interface Taking {
+  r: Prepared;
+  pack?: Extract<ParsedPack, { ok: true }>;
+  childId?: string;
+}
+
+function prepare(env: TakeEnv, org: OrgFile, bytes: Uint8Array, fileName: string): Taking {
+  const gate = mainOnly(org, 'παίρνει πακέτα από τα γραφεία κάτω από αυτό'); // L3.1a: one gate for every way a package is taken
+  if (gate) return { r: { done: { ok: false, error: gate } } };
+  const p = readAnyPack(bytes);
+  if (!p.ok) return { r: { done: p } };
+  const r = resolve(env, org, p.meta);
+  if ('error' in r) return { r: { done: { ok: false, error: r.error } } };
+  const dir = path.join(env.dataDir, 'orgs', r.child.id);
+  const prep = p.rows
+    ? prepareChanges(r.org, r.child, p.meta, p.rows, dir, fileName)
+    : prepareFull(env, r.org, r.child, p.meta, p.db, dir, fileName);
+  return { r: prep, pack: p, childId: r.child.id };
+}
+
+/**
+ * Checks a package against this office and, when it is new, writes the copy. Returns the org file; the caller saves it.
+ * A package of changes needs `applySync` (a test gives one; the app uses `takePackAsync`, which runs it in the worker).
+ */
+export function takePack(
+  env: TakeEnv,
+  org: OrgFile,
+  bytes: Uint8Array,
+  fileName: string,
+  applySync?: (job: ApplyJob) => string | null,
+): TakeResult {
+  const { r } = prepare(env, org, bytes, fileName); // the relay of a package needs the worker: `takePackAsync`
+  if ('done' in r) return r.done;
+  if (!applySync) return { ok: false, error: 'Αυτό το πακέτο αλλαγών θέλει ασύγχρονη ανάγνωση.' };
+  return r.finish(applySync(r.job));
+}
+
+/**
+ * L3.5a: after a package was taken (`status` new), the child whose copy changed gets `ordersDone` = what its copy says it did,
+ * so the next answer to it carries only the orders it has not done. Needs `env.doneOf`; a failure to read leaves the list as it was.
+ */
+async function withOrdersDone(env: TakeEnv, before: OrgFile, r: TakeResult): Promise<TakeResult> {
+  if (!r.ok || r.status !== 'new' || !env.doneOf) return r;
+  let org = r.org;
+  for (const c of r.org.children) {
+    if (!c.last || before.children.find((b) => b.id === c.id)?.last === c.last) continue;
+    try {
+      const { ids, bad } = await env.doneOf(path.join(env.dataDir, 'orgs', c.id, 'ilh.db'));
+      org = withChild(org, c.id, ({ ordersDone: _o, ordersBad: _b, ...rest }) => ({
+        ...rest,
+        ...(ids.length > 0 && { ordersDone: ids }),
+        ...(bad.length > 0 && { ordersBad: bad }),
+      }));
+    } catch (e) {
+      console.error('org: εντολές που έγιναν', e);
+    }
   }
-  if (meta.schema > env.schema) return { ok: false, error: 'Ενημέρωσε την εφαρμογή για να διαβάσεις αυτό το πακέτο.' };
-  if (child.last && meta.at <= child.last.at) {
-    return {
-      ok: true,
-      status: 'old',
-      org,
-      text: `Το πακέτο του «${child.name}» δεν είναι νεότερο από αυτό που έχεις.`,
-    };
+  return { ...r, org };
+}
+
+/**
+ * Like `takePack`; the rows of a package of changes are put into the copy by `apply` (the worker job `applyChanges`). L5.3: a
+ * taken package of changes waits in the queue for the office above, and the tree and relay items inside it are taken too
+ * (`withRelay`).
+ */
+export async function takePackAsync(
+  env: TakeEnv,
+  org: OrgFile,
+  bytes: Uint8Array,
+  fileName: string,
+  apply: (job: ApplyJob) => Promise<string | null>,
+): Promise<TakeResult> {
+  const t = prepare(env, org, bytes, fileName);
+  let done: TakeResult;
+  if ('done' in t.r) done = t.r.done;
+  else {
+    try {
+      done = t.r.finish(await apply(t.r.job));
+    } catch (e) {
+      done = t.r.finish(e instanceof Error ? e.message : String(e));
+    }
   }
-  const dir = path.join(env.dataDir, 'orgs', child.id);
-  const live = path.join(dir, 'ilh.db');
-  const tmp = path.join(dir, 'ilh.in.db');
-  fs.mkdirSync(dir, { recursive: true });
-  try {
-    writeDurable(tmp, p.db);
-    const bad = env.validate(tmp);
-    if (bad) return { ok: false, error: 'Το πακέτο δεν έχει καλή βάση: ' + bad };
-    if (fs.existsSync(live)) copyDurable(live, path.join(dir, 'ilh.prev.db'));
-    fs.renameSync(tmp, live);
-  } finally {
-    fs.rmSync(tmp, { force: true });
+  if (done.ok && t.pack && t.childId) {
+    if (done.status === 'new') queueTaken(env, done.org, t.childId, t.pack.meta, t.pack.rows);
+    if (t.pack.relay.length || t.pack.sums.length || t.pack.meta.tree) done = await withRelay(env, done, t.childId, t.pack, fileName, apply);
   }
-  const next: OrgFile = {
-    ...org,
-    children: org.children.map((c) => (c.id === child.id ? { ...c, last: { at: meta.at, file: fileName } } : c)),
-  };
-  return { ok: true, status: 'new', org: next, text: `Το πακέτο του «${child.name}» διαβάστηκε.` };
+  return withOrdersDone(env, org, done);
 }

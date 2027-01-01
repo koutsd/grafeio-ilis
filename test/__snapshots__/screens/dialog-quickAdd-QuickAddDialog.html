@@ -17,11 +17,20 @@
     </div>
     <div class="ui-dialog__body">
       <div class="qa__top">
-        <div class="field" style="width:150px;flex:none">
-          <label class="field__label" for="qa-essos">
-            ΕΣΣΟ για όλους
-          </label>
-          <input id="qa-essos" class="ui-input" placeholder="π.χ. 2026 Γ΄" value="2026 Γ΄"/>
+        <div style="width:170px;flex:none">
+          <div class="field">
+            <label class="field__label" for="qa-essos">
+              ΕΣΣΟ για όλους
+            </label>
+            <button id="qa-essos" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" class="ui-dd ui-input">
+              <span class="ui-dd__v">
+                2026 Γ΄
+              </span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" width="16" height="16">
+                <path d="M6 9l6 6 6-6"/>
+              </svg>
+            </button>
+          </div>
         </div>
         <ul class="qa__keys">
           <li>
@@ -101,6 +110,18 @@
               <th class="qa__si">
                 Σ.Ι.
               </th>
+              <th class="qa__matro">
+                Μητρώνυμο
+              </th>
+              <th class="qa__resid">
+                Κατοικία διαμονής
+              </th>
+              <th class="qa__momPhone">
+                Τηλ. μητέρας
+              </th>
+              <th class="qa__dadPhone">
+                Τηλ. πατέρα
+              </th>
               <th class="qa__st">
               </th>
               <th>
@@ -138,6 +159,18 @@
               </td>
               <td>
                 <input class="qa__in" data-r="0" data-c="8" aria-label="Σ.Ι., γραμμή 1" autoComplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" value="Ι1"/>
+              </td>
+              <td>
+                <input class="qa__in" data-r="0" data-c="9" aria-label="Μητρώνυμο, γραμμή 1" autoComplete="off" spellcheck="false" value=""/>
+              </td>
+              <td>
+                <input class="qa__in" data-r="0" data-c="10" aria-label="Κατοικία διαμονής, γραμμή 1" autoComplete="off" spellcheck="false" value=""/>
+              </td>
+              <td>
+                <input class="qa__in" data-r="0" data-c="11" aria-label="Τηλ. μητέρας, γραμμή 1" inputMode="tel" autoComplete="off" spellcheck="false" value=""/>
+              </td>
+              <td>
+                <input class="qa__in" data-r="0" data-c="12" aria-label="Τηλ. πατέρα, γραμμή 1" inputMode="tel" autoComplete="off" spellcheck="false" value=""/>
               </td>
               <td class="qa__st">
               </td>

@@ -46,6 +46,8 @@
     </button>
   </div>
   <div class="ui-sheet__body">
+    <div class="card-grip" role="separator" aria-orientation="vertical" aria-label="Μέγεθος καρτέλας" data-tip="Σύρε για να αλλάξεις το μέγεθος της καρτέλας· διπλό πάτημα = το αρχικό μέγεθος">
+    </div>
     <div class="ui-alert ui-alert--warn">
       <span>
         <b>
@@ -61,6 +63,9 @@
       <button type="button" class="ui-btn ui-btn--outline">
         Άλλαξε
       </button>
+      <button type="button" class="ui-btn ui-btn--outline">
+        Εξαγωγή καρτέλας…
+      </button>
       <button type="button" class="ui-btn ui-btn--outline" data-tip="Φεύγει από τη δύναμη: ημερομηνία, ώρα, λόγος, νέα μονάδα">
         Εκτός δύναμης…
       </button>
@@ -73,6 +78,12 @@
         Στοιχεία
       </button>
       <button type="button" role="tab" aria-selected="false">
+        Διοικητικά
+      </button>
+      <button type="button" role="tab" aria-selected="false">
+        Προσωπικά
+      </button>
+      <button type="button" role="tab" aria-selected="false">
         Υπηρεσίες (21)
       </button>
       <button type="button" role="tab" aria-selected="false">
@@ -82,9 +93,6 @@
         <span>
           Σημειώσεις (0)
         </span>
-      </button>
-      <button type="button" role="tab" aria-selected="false">
-        Προσωπικά
       </button>
     </div>
     <dl class="kv">
@@ -125,21 +133,15 @@
         ΠΑΤΕΡΑΣ
       </dd>
       <dt>
-        ΑΣΜ
-      </dt>
-      <dd class="num">
-        100000
-      </dd>
-      <dt>
         Τηλέφωνο
       </dt>
       <dd class="num">
         6900100000
       </dd>
-      <dt>
+      <dt class="kv__full">
         Θάλαμος
       </dt>
-      <dd>
+      <dd class="kv__full">
         Θ1 
         <span class="muted" style="font-size:12px">
           (1ος Ουλ.)
@@ -163,18 +165,18 @@
       <dd class="num">
         4810000
       </dd>
-      <dt>
+      <dt class="kv__full">
         <abbr data-tip="Σωματική ικανότητα (από το Δυναμολόγιο)">
           Σ.Ι.
         </abbr>
       </dt>
-      <dd>
+      <dd class="kv__full">
         Ι1
       </dd>
-      <dt>
+      <dt class="kv__full">
         Καμία υπηρεσία
       </dt>
-      <dd>
+      <dd class="kv__full">
         <label class="kv__check">
           <input type="checkbox" class="ui-check"/>
           <span>
@@ -196,10 +198,10 @@
           </span>
         </label>
       </dd>
-      <dt>
+      <dt class="kv__full">
         Χρεωμένα
       </dt>
-      <dd data-held="">
+      <dd class="kv__full" data-held="">
         <div>
           <span class="muted">
             Τυφέκια:

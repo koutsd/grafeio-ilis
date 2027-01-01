@@ -9,6 +9,7 @@ import { Fragment, useMemo } from 'react';
 import { heldBy, heldGroups, registry, type AssetRow } from '../../../../core/assets/assets';
 import { drivenBy } from '../../../../core/assets/vehicles';
 import type { AssetHolder } from '../../../../core/model/assets';
+import { fnShown } from '../../../shared/lib/functions';
 import { useNav, useStore } from '../../../shared/model';
 
 /** A vehicle in the list: held, driven, or both (`only` = driven without being held). */
@@ -31,42 +32,42 @@ function HeldLinks({ n, nw, vehs, last }: { n: number; nw: number; vehs: HeldVeh
   const nav = useNav();
   return (
     <>
-        {n > 0 && (
+      {n > 0 && (
+        <button
+          type="button"
+          className="linkish"
+          onClick={() => nav.go('weapons', { wtab: nw > 0 ? 'mitroo' : 'yliko', aq: last })}
+          data-tip={nw > 0 ? 'Δες τα στο Μητρώο όπλων' : 'Δες τα στο Υλικό'}
+        >
+          {nw > 0 ? 'Στο Μητρώο' : 'Στο Υλικό'} ({nw > 0 ? nw : n})
+        </button>
+      )}
+      {nw > 0 && n > nw && (
+        <>
+          {' '}
           <button
             type="button"
             className="linkish"
-            onClick={() => nav.go('weapons', { wtab: nw > 0 ? 'mitroo' : 'yliko', aq: last })}
-            data-tip={nw > 0 ? 'Δες τα στο Μητρώο όπλων' : 'Δες τα στο Υλικό'}
+            onClick={() => nav.go('weapons', { wtab: 'yliko', aq: last })}
+            data-tip="Δες το υλικό στην καρτέλα Υλικό"
           >
-            {nw > 0 ? 'Στο Μητρώο' : 'Στο Υλικό'} ({nw > 0 ? nw : n})
+            Στο Υλικό ({n - nw})
           </button>
-        )}
-        {nw > 0 && n > nw && (
-          <>
-            {' '}
-            <button
-              type="button"
-              className="linkish"
-              onClick={() => nav.go('weapons', { wtab: 'yliko', aq: last })}
-              data-tip="Δες το υλικό στην καρτέλα Υλικό"
-            >
-              Στο Υλικό ({n - nw})
-            </button>
-          </>
-        )}
-        {vehs.length > 0 && (
-          <>
-            {n > 0 ? ' ' : ''}
-            <button
-              type="button"
-              className="linkish"
-              onClick={() => nav.go('vehicles', { vsel: vehs[0].r.key })}
-              data-tip="Δες τα στην οθόνη Οχήματα"
-            >
-              Στα Οχήματα ({vehs.length})
-            </button>
-          </>
-        )}
+        </>
+      )}
+      {vehs.length > 0 && (
+        <>
+          {n > 0 ? ' ' : ''}
+          <button
+            type="button"
+            className="linkish"
+            onClick={() => nav.go('vehicles', { vsel: vehs[0].r.key })}
+            data-tip="Δες τα στην οθόνη Οχήματα"
+          >
+            Στα Οχήματα ({vehs.length})
+          </button>
+        </>
+      )}
     </>
   );
 }
@@ -82,15 +83,18 @@ export function HeldBlock({ pid, cid }: HeldBlockProps) {
   const { state } = useStore();
   const h: AssetHolder = cid ? { k: 'cadre', cid } : { k: 'person', pid: pid! };
   const all = useMemo(() => registry(state), [state.people, state.cadreList, state.assets, state.settings]);
+  // the rows of a closed «Οπλισμός» / «Οχήματα» are left out with their links
+  const arms = fnShown(state.settings, 'weapons');
+  const cars = fnShown(state.settings, 'vehicles');
   const groups = useMemo(
     () =>
       heldGroups(
-        all.filter((r) => r.cat?.kind !== 'vehicle'),
+        all.filter((r) => arms && r.cat?.kind !== 'vehicle'),
         h,
       ),
-    [all, pid, cid],
+    [all, pid, cid, arms],
   );
-  const vehs = useMemo(() => vehicleList(all, h), [all, pid, cid]);
+  const vehs = useMemo(() => (cars ? vehicleList(all, h) : []), [all, pid, cid, cars]);
   if (!groups.length && !vehs.length) return null;
   const who = cid ? state.cadreList.find((c) => c.id === cid) : state.people.find((p) => p.id === pid);
   const n = groups.reduce((a, g) => a + g[1].length, 0);
@@ -98,8 +102,8 @@ export function HeldBlock({ pid, cid }: HeldBlockProps) {
   const nw = groups.reduce((a, g) => a + g[1].filter((r) => r.cat?.kind !== 'material').length, 0);
   return (
     <>
-      <dt>Χρεωμένα</dt>
-      <dd data-held="">
+      <dt className="kv__full">Χρεωμένα</dt>
+      <dd className="kv__full" data-held="">
         {groups.map(([name, l]) => (
           <div key={name}>
             <span className="muted">{name}:</span>{' '}

@@ -24,6 +24,7 @@ import {
   type RepTpl,
 } from '../../../../shared/reports';
 import { newValueTable, valsUsed, type ValueTable } from '../../../../shared/values';
+import { fitRow } from './repShown';
 import { usePending } from '../../../shared/lib/pending';
 import { useStore } from '../../../shared/model';
 import { useEscape, useToast } from '../../../shared/ui';
@@ -40,11 +41,13 @@ import {
   startBuild,
   takeTpl,
   uploadTpl,
+  answerSame,
   type BuildPre,
   type PageCtx,
 } from './pageTpl';
 import { lineShown, openKind, openTab, tabName, tableActions } from './pageTables';
-import { kindLbl, repsOf, tplsOf, uid } from './text';
+import { tableWord } from './anaWords';
+import { repsOf, tplsOf, uid } from './text';
 import { useOpenPick, type OpenPickIn } from './openPick';
 import { useKindCounts } from './stepPick';
 import { useColsView } from './useColsView';
@@ -74,7 +77,7 @@ function useStart(c: PageCtx) {
       const t = c.tpls.find((x) => x.id === tplId);
       if (t) {
         c.upd({ name: nameFor(c, t.name) });
-        takeTpl(c, t, 'people', false)
+        takeTpl(c, t, c.r.kind, false)
           .then(() => c.setStep(STEP.kind, true))
           .finally(done);
       } else done();
@@ -88,10 +91,11 @@ function useStart(c: PageCtx) {
 function useBandItems({ build, r }: PageCtx) {
   return useMemo(
     () => [
-      { id: MAIN, name: '1 · ' + (build?.t1?.trim() ? build.t1.trim().slice(0, 24) : kindLbl(r.kind)) },
+      { id: MAIN, name: '1 · ' + (build?.t1?.trim() ? build.t1.trim().slice(0, 24) : tableWord(r.kind, r.ana)) },
       ...(build?.more || []).map((t, i) => ({
         id: t.id,
-        name: i + 2 + ' · ' + (t.title?.trim().slice(0, 24) || kindLbl(t.kind)),
+        name:
+          i + 2 + ' · ' + (t.title?.trim().slice(0, 24) || tableWord(t.kind, r.more?.find((x) => x.id === t.id)?.ana)),
       })),
       ...valsUsed(r.vals).map((v) => ({
         id: v.id,
@@ -114,11 +118,11 @@ function usePageData(c: PageCtx, d: string) {
     return [
       { txt: pickText(r, state), cnt: p.rows.length },
       ...(r.more || []).map((t, i) => ({
-        txt: pickText({ kind: t.kind, pick: subPick(t.pick), src: t.src }, state),
+        txt: pickText({ kind: t.kind, pick: subPick(t.pick), src: t.src, ana: t.ana, hk: t.hk }, state),
         cnt: mr[i].length,
       })),
     ];
-  }, [state, r.kind, r.pick, r.src, r.more, d, p.rows.length]);
+  }, [state, r.kind, r.pick, r.src, r.ana, r.hk, r.more, d, p.rows.length]);
   const raw = step === STEP.cols && mode === 'upload' && (view === 'tpl' || !!picking);
   const src: RepSource | null =
     mode === 'build' && build ? { build } : mode === 'upload' && tpl ? { file: tpl.file } : null;
@@ -141,7 +145,9 @@ function pageActions(c: PageCtx, ids: (number | string)[], d: string) {
   return {
     setVals,
     addVal: () => {
-      setVals([...vals, newValueTable(uid())]);
+      const t = newValueTable(uid());
+      const st = c.state.settings;
+      setVals([...vals, { ...t, rows: t.rows.map((x) => fitRow(st, x)) }]);
       c.setVi(vals.length);
     },
     delVal: (i: number) => dropValueTable(c, i),
@@ -151,6 +157,7 @@ function pageActions(c: PageCtx, ids: (number | string)[], d: string) {
       inspectSub(c, t, id, kind, head, keep),
     takeTpl: (t: RepTpl, kind: RepKind, keep: boolean) => takeTpl(c, t, kind, keep),
     upload: () => uploadTpl(c),
+    answerSame: (replace: boolean) => answerSame(c, replace),
     // «Νέο έντυπο από αυτό» of «Αρχή»: a file the user brought before
     startTpl: async (t: RepTpl) => {
       c.upd({ name: nameFor(c, t.name) });

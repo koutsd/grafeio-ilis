@@ -10,6 +10,7 @@ import type { Sig } from '../../../../shared/sigs';
 import type { HeadPickState } from '../../../entities/doc-head';
 import type { StoreValue } from '../../../shared/model';
 import { warnN, type useToast } from '../../../shared/ui';
+import { fileWhere } from '../../../shared/lib/folderTail';
 
 /** What the actions need: the day and its document, and the store and toast functions. */
 export interface HdActionDeps {
@@ -22,12 +23,31 @@ export interface HdActionDeps {
   toast: ReturnType<typeof useToast>;
   setEdit: (e: { date: ISODate; doc: HdDoc } | null) => void;
   setBusy: (b: boolean) => void;
+  /** The red words of the last Word file that was refused; empty after a good file. */
+  setTplErr: (t: string) => void;
   /** This time's header choice (`take` gives it and forgets it). */
   hp: Pick<HeadPickState, 'take'>;
 }
 
-/** «Βγάλε Word» / «Εκτύπωση» (`go`), «Ξανά από τα δεδομένα» (`again`) and «Δικό μου πρότυπο Word…» (`pickTpl`). */
-export function hdActions({ date, doc, saved, run, undoMark, toast, setEdit, setBusy, hp }: HdActionDeps) {
+/** «Αποθήκευση του έτοιμου…»: says where the app's template went and what to do with it; an error says why. */
+async function saveReadyTpl(toast: HdActionDeps['toast']) {
+  const r = await window.api.saveHdTpl();
+  if (!r) return;
+  if (!r.ok) {
+    toast({ tone: 'bad', title: 'Δεν βγήκε.', text: r.error });
+    return;
+  }
+  toast({
+    title: 'Βγήκε ' + fileWhere(r.file),
+    text: 'Άλλαξέ το στο Word, αποθήκευσέ το και διάλεξέ το με «Δικό μου πρότυπο Word…».',
+  });
+}
+
+/**
+ * «Βγάλε Word» / «Εκτύπωση» (`go`), «Ξανά από τα δεδομένα» (`again`), «Αποθήκευση του έτοιμου…» (`saveTpl`) and
+ * «Δικό μου πρότυπο Word…» (`pickTpl`).
+ */
+export function hdActions({ date, doc, saved, run, undoMark, toast, setEdit, setBusy, setTplErr, hp }: HdActionDeps) {
   const go = async (print: boolean, over?: Sig[], hid?: string) => {
     setBusy(true);
     try {
@@ -43,9 +63,17 @@ export function hdActions({ date, doc, saved, run, undoMark, toast, setEdit, set
         ...(headId ? { headId } : {}),
       });
       if (!r.ok) toast({ tone: 'bad', title: 'Δεν βγήκε.', text: r.error });
-      else if (r.warnings.length)
+      else if (!print) {
+        // the name of the file and the folder it went to, with «Φάκελος» like the Excel messages (P-087, P-061)
+        toast({
+          ...(r.warnings.length
+            ? { tone: 'warn' as const, title: 'Βγήκε, με ' + warnN(r.warnings.length), items: r.warnings }
+            : {}),
+          text: 'Βγήκε ' + fileWhere(r.file),
+          actions: [{ label: 'Φάκελος', fn: () => window.api.openFolder('output') }],
+        });
+      } else if (r.warnings.length)
         toast({ tone: 'warn', title: 'Βγήκε, με ' + warnN(r.warnings.length), items: r.warnings });
-      else if (!print) toast({ text: 'Βγήκε ' + r.file.split(/[\\/]/).pop() });
     } finally {
       setBusy(false);
     }
@@ -59,9 +87,10 @@ export function hdActions({ date, doc, saved, run, undoMark, toast, setEdit, set
     const r = await window.api.pickHdTpl();
     if (!r) return;
     if (!r.ok) {
-      toast({ tone: 'bad', title: 'Δεν μπήκε.', text: r.error });
+      setTplErr(r.error); // shown in the card, and gone after a good file (P-088 c)
       return;
     }
+    setTplErr('');
     if (
       await run(
         {
@@ -74,17 +103,26 @@ export function hdActions({ date, doc, saved, run, undoMark, toast, setEdit, set
     ) {
       const list = (w: string[]) => w.map((x) => '{' + x + '}').join(', ');
       if (!r.known.length)
-        toast({ tone: 'warn', title: 'Πρότυπο: ' + r.name, text: 'Δεν βρέθηκε καμία λέξη που συμπληρώνει η εφαρμογή.' });
+        toast({
+          tone: 'warn',
+          title: 'Πρότυπο: ' + r.name,
+          text: 'Δεν βρέθηκε καμία λέξη που συμπληρώνει η εφαρμογή.',
+        });
       else if (r.unknown.length)
         toast({
           tone: 'warn',
           title: 'Πρότυπο: ' + r.name,
           text:
-            'Συμπληρώνει: ' + list(r.known.slice(0, 3)) + '… (' + r.known.length + '). Δεν ξέρει: ' + list(r.unknown) +
+            'Συμπληρώνει: ' +
+            list(r.known.slice(0, 3)) +
+            '… (' +
+            r.known.length +
+            '). Δεν ξέρει: ' +
+            list(r.unknown) +
             '. Αυτή η λέξη θα μείνει όπως είναι στο χαρτί.',
         });
       else toast({ text: 'Πρότυπο: ' + r.name });
     }
   };
-  return { go, again, pickTpl };
+  return { go, again, pickTpl, saveTpl: () => saveReadyTpl(toast) };
 }

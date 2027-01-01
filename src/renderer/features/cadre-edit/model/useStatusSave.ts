@@ -7,8 +7,10 @@ import { useMemo, useState } from 'react';
 import { cadreDutiesIn } from '../../../../core/cadre/dutyIn';
 import { inText } from '../../../../core/lib/text';
 import { dm } from '../../../../shared/dates';
+import type { CadrePun } from '../../../../core/model/cadreRecord';
 import type { Cadre, CadreAbs } from '../../../../shared/domain';
 import { rankTxt } from '../../../../shared/ranks';
+import { fnShown } from '../../../shared/lib/functions';
 import { useNav, useStore } from '../../../shared/model';
 import { useToast } from '../../../shared/ui';
 import { findFill } from '../ui/FreeDialog';
@@ -17,31 +19,37 @@ import { findFill } from '../ui/FreeDialog';
 export interface StatusSaveIn {
   c: Cadre;
   abs?: CadreAbs;
-  f: { kind: string; from: string; to: string; note: string };
+  f: { kind: string; from: string; to: string; note: string; free?: number };
   label: string;
   replace: boolean;
   bad: boolean;
+  /** The penalty fields; undefined = none. */
+  pun?: CadrePun;
+  /** «Επίπληξη»: only a record, he keeps his duties. */
+  record: boolean;
   onClose: () => void;
 }
 
 /** The duties inside the new status, the question flag and `save(free)` (`free` = «Βγάλ' τον από αυτές»). */
-export function useStatusSave({ c, abs, f, label, replace, bad, onClose }: StatusSaveIn) {
+export function useStatusSave({ c, abs, f, label, replace, bad, pun, record, onClose }: StatusSaveIn) {
   const { run, today, state } = useStore();
   const toast = useToast();
   const nav = useNav();
   const [freeAsk, setFreeAsk] = useState(false);
   const duties = useMemo(
-    () => (bad ? [] : cadreDutiesIn(state, c.id, f.kind, f.from, f.to, today)),
-    [state, c.id, f.kind, f.from, f.to, bad, today],
+    () => (bad || record ? [] : cadreDutiesIn(state, c.id, f.kind, f.from, f.to, today)),
+    [state, c.id, f.kind, f.from, f.to, bad, record, today],
   );
   const save = async (free = false) => {
-    const abs0 = { id: abs?.id, cid: c.id, ...f, note: f.note.trim() || undefined };
+    const abs0 = { id: abs?.id, cid: c.id, ...f, note: f.note.trim() || undefined, ...(pun ? { pun } : {}) };
     if (!(await run({ t: 'addCadreAbs', abs: abs0, replace, ...(free ? { free: true } : {}) }, false))) return;
     onClose();
+    // «Βρες αντικαταστάτη» leads to a screen: only for a duty of an open function
+    const found = duties.find((x) => fnShown(state.settings, x.kind === 'duty' ? 'cadre.duty' : 'guard'));
     const when = dm(f.from) + (f.to !== f.from ? '–' + dm(f.to) : '');
     toast({
       text: rankTxt(c) + ' ' + c.last + ': ' + inText(label) + ' ' + when,
-      ...(free && duties.length ? { actions: [findFill(duties[0], nav)] } : {}),
+      ...(free && found ? { actions: [findFill(found, nav)] } : {}),
     });
   };
   return { duties, freeAsk, setFreeAsk, save };

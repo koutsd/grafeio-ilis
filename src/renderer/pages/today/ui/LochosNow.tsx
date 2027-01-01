@@ -5,6 +5,8 @@
 // Owner layer: renderer/pages/today. Why: the old boxes were all white with one number; Κωλυόμενοι took the place of Εξοδούχοι.
 // Covering test: test/screens-main.test.ts (HTML snapshot), test/pr29-today-jobs.test.ts.
 import { UNIT } from '../../../../shared/unit';
+import type { Tiered } from '../../../../core/org/tiers';
+import { nowTitle as titleOf } from '../../../shared/lib/officeWords';
 
 /** One box: its label, number, tone, tip and the press (`open` false = the number stays, with no click). */
 export interface NowBox {
@@ -16,8 +18,12 @@ export interface NowBox {
   go: () => void;
 }
 
-/** «Ο Λόχος τώρα» or «Η Ίλη τώρα». */
-export const nowTitle = (): string => (UNIT().nom === 'Λόχος' ? 'Ο Λόχος' : 'Η Ίλη') + ' τώρα';
+/** «Ο Λόχος τώρα», «Η Ίλη τώρα», «Η Πυροβολαρχία τώρα», «Η Ταξιαρχία τώρα»…: by the office level (M7a). */
+export const nowTitle = (self?: Tiered | null): string => titleOf(UNIT().nom, self);
+
+/** The boxes count soldiers only (H1, Michael 17/12): the title says so; the ΗΚΑΙ counts cadre too. */
+const SOLDIERS = ' · στρατιώτες';
+const CADRE = ' · στελέχη';
 
 function box(b: NowBox) {
   const cls = 'lochos__box lochos__box--' + b.key;
@@ -38,12 +44,18 @@ function box(b: NowBox) {
   );
 }
 
-/** The section with its boxes. */
-export function lochosNow(boxes: NowBox[]) {
+/**
+ * The section with its boxes; none when there is no box. With only «Όπλα εκτός» («Δύναμη» closed) it is about the weapons.
+ * @param cadre - the boxes count the cadre («Στρατιώτες» closed)
+ */
+export function lochosNow(boxes: NowBox[], hkGap = '', self?: Tiered | null, cadre = false) {
+  if (!boxes.length) return null;
+  const title = boxes.some((b) => b.key === 'dyn') ? nowTitle(self) + (cadre ? CADRE : SOLDIERS) : 'Οπλισμός τώρα';
   return (
-    <section className="today__sec lochos-wrap" aria-label={nowTitle()}>
-      <h2 className="today__hd">{nowTitle()}</h2>
+    <section className="today__sec lochos-wrap" aria-label={title}>
+      <h2 className="today__hd">{title}</h2>
       <div className="lochos">{boxes.map(box)}</div>
+      {hkGap && <p className="note lochos__hkgap">{hkGap}</p>}
     </section>
   );
 }

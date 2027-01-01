@@ -8,10 +8,11 @@
 //   test/people-page-view.test.ts.
 import { Writable } from '../../../shared/model';
 import type { ChangeEvent } from 'react';
-import type { Person, SavedView } from '../../../../shared/domain';
+import { roomLong, roomsOn, type Person, type SavedView } from '../../../../shared/domain';
 import type { Sig } from '../../../../shared/sigs';
-import { HK } from '../../../../shared/unit';
+import { EssoSplit } from '../../../features/esso-split';
 import { LeaveDialog } from '../../../features/leave-strength';
+import { OwnFieldsDialog, ownSection } from '../../../features/own-fields';
 import { SkipManyDialog } from '../../../features/skip-many';
 import { NewPersonDialog } from '../../../features/person-edit';
 import { QuickAddDialog } from '../../../features/quick-add';
@@ -34,12 +35,14 @@ import { SigsMenu } from '../../../widgets/export';
 import { ROSTER_FILTERS } from '../../../../shared/rosterLists';
 import { dayName } from '../../../../shared/dates';
 import { usePeople } from '../model/usePeople';
+import { dayLabel, excelTip, filterOpen, printTip } from '../model/peopleShown';
 import { allFilters, chipTip, peopleSub } from '../model/view';
+import { OrderButtons } from './OrderButtons';
 import { PersonCard } from './PersonRow';
 import { PEOPLE_COLS, RosterTable } from './RosterTable';
 import { PickBar } from './PickBar';
 import { SaveViewDialog } from './SaveViewDialog';
-import { eidSelect, officeButtons, religionSelect, subSelect, unitChips } from './UnitFilters';
+import { eidSelect, religionSelect, subSelect, unitChips } from './UnitFilters';
 
 type PeopleModel = ReturnType<typeof usePeople>;
 
@@ -61,23 +64,10 @@ const bringSection = (nav: PeopleModel['nav']): MoreSection => ({
 function header(m: PeopleModel, colsReset: MoreSection) {
   const { nav, narrow, xl, total, today, setAdding, exportXl, printRoster, unitMode, essoList, hp } = m;
   return (
-    <PageHeader title="Στρατιώτες" sub={peopleSub(total, unitMode, essoList.length)}>
+    <PageHeader title="Στρατιώτες" sub={peopleSub(total, unitMode, essoList.length, m.gen, m.tree)}>
+      <Writable>{hp.node}</Writable>
+      <OrderButtons narrow={narrow} setAdding={setAdding} />
       <Writable>
-      {hp.node}
-      <Button
-        onClick={() => setAdding('one')}
-        data-tip="Γράφεται και στο Δυναμολόγιο, αν έχει οριστεί στα Αρχεία Excel"
-      >
-        {narrow ? '+ Στρατιώτης' : '+ Νέος στρατιώτης'}
-      </Button>
-      <Button
-        variant="outline"
-        onClick={() => nav.declare({})}
-        data-tip="Ιατρικά, άδεια, έξοδος, ΔΝ, ποινή… (Ctrl+N)"
-        data-tip-side="left"
-      >
-        Δήλωσε κατάσταση
-      </Button>
       <SigsMenu
         form="roster"
         date={today}
@@ -101,6 +91,7 @@ function header(m: PeopleModel, colsReset: MoreSection) {
               },
             ],
           },
+          ownSection('p', () => nav.set({ ownf: '1' })),
           {
             key: 'paper',
             title: 'Το χαρτί της λίστας',
@@ -109,14 +100,14 @@ function header(m: PeopleModel, colsReset: MoreSection) {
                 key: 'xl',
                 label: xl ? 'Δημιουργία…' : 'Αποθήκευση σε Excel',
                 disabled: xl,
-                tip: 'Ένα Excel με ένα φύλλο για κάθε φίλτρο: Δυναμολόγιο, Άδειες, Τιμωρημένοι, Πόστα, Εκτός δύναμης, Δικαίωμα ΔΝ',
+                tip: excelTip(m.D),
                 onClick: () => exportXl(),
               },
               {
                 key: 'print',
                 label: 'Εκτύπωση',
                 disabled: xl,
-                tip: 'Συνολικό Δυναμολόγιο (όλοι σε δύναμη) με την κεφαλίδα της ' + HK() + '· βγαίνει και Excel',
+                tip: printTip(m.D),
                 onClick: () => printRoster(),
               },
             ],
@@ -124,6 +115,7 @@ function header(m: PeopleModel, colsReset: MoreSection) {
           ...(m.mobile ? [] : [colsReset]),
         ]}
       />
+      {nav.params.ownf === '1' && <OwnFieldsDialog onClose={() => nav.set({ ownf: undefined })} />}
       </Writable>
     </PageHeader>
   );
@@ -132,6 +124,7 @@ function header(m: PeopleModel, colsReset: MoreSection) {
 // Search box, platoon switch, room and day selects.
 function toolbar(m: PeopleModel) {
   const { nav, today, days, date, q, setQ, unit, room, rooms, UNITS, setUnit, setRoom } = m;
+  const dl = dayLabel(m.D);
   return (
     <div className="toolbar">
       <input
@@ -142,8 +135,8 @@ function toolbar(m: PeopleModel) {
         value={q}
         onChange={(e: ChangeEvent<HTMLInputElement>) => setQ(e.target.value)}
       />
-      {officeButtons(m)}{allFilters(m.all).platoons && <Segmented small={true} value={unit} onChange={setUnit} items={UNITS} />}
-      {allFilters(m.all).rooms && (
+      {allFilters(m.all).platoons && <Segmented small={true} value={unit} onChange={setUnit} items={UNITS} />}
+      {allFilters(m.all).rooms && roomsOn(m.state.settings) && (
       <Select
         className="ui-select"
         aria-label="Θάλαμος"
@@ -153,27 +146,29 @@ function toolbar(m: PeopleModel) {
         <option value="">Όλοι οι θάλαμοι</option>
         {rooms.map(([r, n]) => (
           <option key={r} value={String(r)}>
-            Θάλαμος {r} · {n}
+            {roomLong(m.state.settings, r)} · {n}
           </option>
         ))}
       </Select>
       )}
-      {m.unitMode && !m.subChips && subSelect(m)}
+      {m.unitMode && !m.subChips && !m.all && subSelect(m)}
       {religionSelect(m)}
       {eidSelect(m)}
-      <Select
-        className="ui-select"
-        aria-label="Άδειες και ποινές στην ημερομηνία"
-        data-tip="Οι άδειες και οι ποινές αυτής της μέρας, και στο Excel"
-        value={date}
-        onChange={(e: ValueEvent) => nav.set({ pdate: e.target.value === today ? undefined : e.target.value })}
-      >
-        {days.map((d) => (
-          <option key={d} value={d}>
-            {dayName(d, today)}
-          </option>
-        ))}
-      </Select>
+      {dl && (
+        <Select
+          className="ui-select"
+          aria-label={dl.label}
+          data-tip={dl.tip}
+          value={date}
+          onChange={(e: ValueEvent) => nav.set({ pdate: e.target.value === today ? undefined : e.target.value })}
+        >
+          {days.map((d) => (
+            <option key={d} value={d}>
+              {dayName(d, today)}
+            </option>
+          ))}
+        </Select>
+      )}
     </div>
   );
 }
@@ -213,8 +208,9 @@ function filters(m: PeopleModel) {
   const { setFilter, applyView, clear } = m;
   return (
     <div className="filters">
+      <EssoSplit E={m.E} />
       <Strip role="group" aria-label="Γρήγορα φίλτρα">
-        {ROSTER_FILTERS.map(([k, l]) => (
+        {ROSTER_FILTERS.filter(([k]) => filterOpen(k, m.D)).map(([k, l]) => (
           <button
             key={k}
             type="button"
@@ -249,7 +245,7 @@ function filters(m: PeopleModel) {
             ? ['★ ' + curView.name]
             : [
                 unit !== 'all' && unit,
-                room != null && 'Θάλαμος ' + room,
+                room != null && roomLong(m.state.settings, room),
                 filter !== 'all' && fLabel,
                 withSt && dateLbl,
                 dq.trim() && '«' + dq.trim() + '»',
@@ -303,7 +299,7 @@ function cards(m: PeopleModel) {
         rowHeight={68}
         height={height}
         renderRow={(p: Person, _i, style) => (
-          <PersonCard key={p.id} p={p} style={style} unit={unitMode} day={date} st={stOf(p)} lists={lists} onOpen={open} />
+          <PersonCard key={p.id} p={p} style={style} unit={unitMode} day={date} st={stOf(p)} lists={lists} rooms={m.state.settings.rooms} ess={m.E.mark(p.id)} noDn={!m.D.outs} onOpen={open} />
         )}
       />
     </div>

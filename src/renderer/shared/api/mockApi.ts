@@ -7,7 +7,8 @@ import { apply, type Command } from '../../../shared/commands';
 import { emptyState, type AppState, type AuditEntry, type Person } from '../../../shared/domain';
 import { addDays, nowHM, nowMin, today } from '../../../shared/dates';
 import { fillDay } from '../../../shared/rules';
-import { mockMerged, mockMirror, orgMock } from './orgMock';
+import { mockMerged, mockMirror, mockOrgRows, mockPool, orgMock } from './orgMock';
+import { mockTableRun, mockTableWho, mockViewCmd } from './tableviewMock';
 import { guardApi } from '../../../shared/ipc/guard';
 import type { Api, CmdResult, DirTarget, FormPv, FormPvReq, SourceBook, UpdInfo } from '../../../shared/api';
 import type { RawSheet } from '../../../shared/roster';
@@ -104,6 +105,14 @@ const fakeFormPv = (q: FormPvReq): FormPv => ({
     },
   ],
 });
+// the browser mode has no Excel: one made-up card page
+const cardPage = (n: number) =>
+  '<div class="pg" style="width:794px;height:1123px;padding:60px;font:14px Arial;color:#000">' +
+  '<h2 style="text-align:center">ΑΤΟΜΙΚΗ ΚΑΡΤΕΛΑ</h2><p style="text-align:center">Δοκιμαστική σελίδα ' + n + ': το πραγματικό αρχείο φαίνεται μόνο στην εφαρμογή.</p>' +
+  '<table style="width:100%;border-collapse:collapse">' +
+  ['ΣΤΟΙΧΕΙΑ', 'ΑΔΕΙΕΣ', 'ΥΠΗΡΕΣΙΕΣ'].map((h) => '<tr><th style="text-align:left;border-bottom:1px solid #000;padding-top:18px">' + h + '</th></tr><tr><td style="border:1px solid #000;height:120px"></td></tr>').join('') +
+  '</table></div>';
+const fakeCardPv = (): FormPv => ({ css: '', warnings: [], marks: [], ms: 0, sheets: [{ name: 'ΚΑΡΤΕΛΑ', pages: 2, html: cardPage(1) + cardPage(2) }] });
 function fakeBook(s: AppState): SourceBook {
   const head = ['Α/Α', 'Βαθμός', 'Ο/Σ', 'Επώνυμο', 'Όνομα', 'Πατρώνυμο', 'ΑΣΜ', 'Τηλέφωνο', 'Θάλαμος'];
   const pr = (p: AppState['people'][number], i: number) => [i + 1, rankTxt(p), p.spec, p.last, p.first, p.father, p.asm || null, p.phone || null, p.room];
@@ -132,8 +141,9 @@ function fakeBook(s: AppState): SourceBook {
 
 // The browser cannot read files: every file picker says so, and no picture is found.
 const noFileMsg = 'Στη δοκιμή στον browser δεν διαβάζονται αρχεία.';
-const noFiles: Pick<Api, 'pickHdTpl' | 'pickRoster' | 'pickImage' | 'readImage'> = {
+const noFiles: Pick<Api, 'pickHdTpl' | 'saveHdTpl' | 'pickRoster' | 'pickImage' | 'readImage'> = {
   pickHdTpl: async () => ({ ok: false, error: noFileMsg }),
+  saveHdTpl: async () => ({ ok: false, error: noFileMsg }),
   pickRoster: async () => ({ ok: false, error: noFileMsg }),
   pickImage: async () => ({ ok: false, error: noFileMsg }),
   readImage: async () => null,
@@ -145,7 +155,11 @@ const assetExports: Pick<Api, 'exportAssets' | 'exportVehicles' | 'exportMonthCa
   exportAssets: async () => ({ ok: true, file: '(δοκιμή) ΜΗΤΡΩΟ ΟΠΛΙΣΜΟΥ.xlsx', warnings: [] }),
   exportVehicles: async () => ({ ok: true, file: '(δοκιμή) ΚΑΤΑΣΤΑΣΗ ΟΧΗΜΑΤΩΝ.xlsx', warnings: [] }),
 };
-const cadreExports: Pick<Api, 'exportCadre' | 'exportCadreLeave' | 'exportCadrePlan' | 'exportCadreDuty'> = {
+const cadreExports: Pick<
+  Api,
+  'exportCadre' | 'exportCadreLeave' | 'exportCadrePlan' | 'exportCadreDuty' | 'exportDutyTotals'
+> = {
+  exportDutyTotals: async who => ({ ok: true, file: '(δοκιμή) ΕΛΕΓΧΟΣ ΥΠΗΡΕΣΙΩΝ ' + (who === 'cadre' ? 'ΣΤΕΛΕΧΩΝ' : 'ΣΤΡΑΤΙΩΤΩΝ') + '.xlsx', warnings: [] }),
   exportCadreLeave: async year => ({ ok: true, file: '(δοκιμή) ΑΔΕΙΕΣ-ΑΠΑΛΛΑΓΕΣ ΣΤΕΛΕΧΩΝ ' + year + '.xlsx', warnings: [] }),
   exportCadrePlan: async ym => ({ ok: true, file: '(δοκιμή) ΠΡΟΓΡΑΜΜΑ ΑΔΕΙΩΝ ΣΤΕΛΕΧΩΝ ' + ym + '.xlsx', warnings: [] }),
   exportCadreDuty: async ym => ({ ok: true, file: '(δοκιμή) ΥΠΗΡΕΣΙΕΣ ΣΤΕΛΕΧΩΝ ' + ym + '.xlsx', warnings: [] }),
@@ -178,10 +192,15 @@ const mapMock: Pick<Api, 'mapModel' | 'mapTry' | 'mapSave' | 'mapCopy'> = {
 const pvRef = (k: number, ci: number, row: number) => String.fromCharCode(65 + ci) + (k * 500 + 7 + row);
 
 /** The same guard as the preload (shared/ipc/guard.ts), so browser mode behaves like Electron. */
-function withGuard(raw: Omit<Api, 'guard'>): Api {
+function withGuard(raw: Omit<Api, 'guard' | 'setZoom'>): Api {
   let guarded = false;
   const methods = guardApi(raw as unknown as Record<string, (...a: never[]) => unknown>, () => guarded);
-  return { ...methods, guard: (on: boolean) => { guarded = !!on; } } as unknown as Api;
+  return {
+    ...methods,
+    guard: (on: boolean) => { guarded = !!on; },
+    // browser mode has no webFrame: CSS zoom on the root is the nearest thing (ds:local, screen tests)
+    setZoom: (factor: number) => { document.documentElement.style?.setProperty?.('zoom', String(factor)); },
+  } as unknown as Api;
 }
 
 export function mockApi(): Api {
@@ -235,7 +254,7 @@ export function mockApi(): Api {
     chooseOutputDir: async () => null,
     dirChoose: async t => { const d = 'D:\\Δοκιμή\\' + (t === 'output' ? 'Γενικός' : 'form' in t ? t.form : t.kind); setDirMock(t, d); return res(''); },
     dirReset: async t => { setDirMock(t, undefined); return res(''); },
-    dirOpen: async () => '',
+    dirOpen: async () => '', dirPick: async () => null,
     diag: async () => ({ startupMs: 0, procs: [{ type: 'Browser', kb: 0, cpu: 0 }], gpuDisabled: false, versions: { electron: '—', chrome: navigator.userAgent.match(/Chrome\/([\d.]+)/)?.[1] || '—', node: '—' }, dbKb: 0, people: state.people.length, statuses: state.statuses.length, guardDays: Object.keys(state.guards).length, dataDir: '(δοκιμή)', backups: 1, writes: [], worker: false }),
     // update: in the browser it shows a made-up new version and downloads nothing
     updInfo: async () => updMock(),
@@ -280,15 +299,15 @@ export function mockApi(): Api {
     srcNewFile: async () => ({ ok: false, error: 'Στη δοκιμή στον browser δεν γράφονται αρχεία.' }),
     srcStatus: async () => ({ sources: (Object.entries(state.settings.sources || {}) as [ListKind, SourceBinding][]).map(([kind, b]) => ({ kind, file: b.file, exists: true, changed: kind === 'medical', synced: true, at: today() + ' 09:12' })), forms: [] }),
     onSources: () => () => {},
-    onBusy: () => () => {},
+    onBusy: () => () => {}, onRemote: () => () => {},
     formPick: async () => ({ ok: false, error: 'Στη δοκιμή στον browser δεν διαβάζονται αρχεία.' }),
     formInfo: async f => ({ ok: true, file: f + '.xlsx', custom: false, sheets: f === 'hkai' ? ['μπροστινο', 'πισω'] : f === 'outs' ? ['ΕΞΟΔΟΥΧΟΙ', 'ΠΑΡΑΜΕΝΟΝΤΕΣ'] : ['ΦΡΟΥΡΑ ΣΒΕΝ'], sheet: f === 'hkai' ? 'μπροστινο' : f === 'outs' ? 'ΕΞΟΔΟΥΧΟΙ' : 'ΦΡΟΥΡΑ ΣΒΕΝ', sheet2: f === 'hkai' ? 'πισω' : f === 'outs' ? 'ΠΑΡΑΜΕΝΟΝΤΕΣ' : undefined, hkai: f === 'hkai' ? { map: hkaiMapOf(), found: 40, total: 40, missing: [] } : undefined }),
     formSave: async (f, b) => { const forms = { ...(state.settings.forms || {}) }; if (b) forms[f] = b; else delete forms[f]; state = { ...state, settings: { ...state.settings, forms } }; return res(''); },
-    formDir: async () => null, ...tplMock, ...mapMock, ...backupsMock, ...orgMock, orgMirror: async id => mockMirror(state, id), orgMerged: async () => mockMerged(state),
+    formDir: async () => null, ...tplMock, ...mapMock, ...backupsMock, ...orgMock, orgMirror: async id => mockMirror(state, id), orgMerged: async root => mockMerged(state, root), orgPool: async () => mockPool(state), orgRows: async (date, root) => mockOrgRows(state, date, root), tableRun: (scope, def, when) => mockTableRun(state, scope, def, when), tableWho: (scope, def, row, col, when) => mockTableWho(state, scope, def, row, col, when), viewCmd: async cmd => { const r = mockViewCmd(state, cmd, { today: today(), newId: () => 'x' + ++seq }); state = r.state; return r.answer; }, exportAnalysis: async (title, _p, date, _print) => ({ ok: true, file: '(δοκιμή) ΑΝΑΛΥΣΗ ' + title + ' ' + date + '.xlsx', warnings: [] }),
     openPath: async () => {},
     printFile: async () => ({ ok: false, error: 'Στη δοκιμή στον browser δεν τυπώνονται αρχεία.' }),
     essoInfo: async () => ({ people: state.people.filter(p => p.active).length, files: (Object.entries(state.settings.sources || {}) as [ListKind, SourceBinding][]).map(([k, b]) => ({ label: KIND[k].label, file: b.file, exists: true })), outDirs: ['C:\\Έγγραφα\\Γραφείο Ίλης'], archiveRoot: 'C:\\Έγγραφα\\Γραφείο Ίλης\\Αρχείο ΕΣΣΟ', newRoot: 'C:\\Έγγραφα\\Γραφείο Ίλης', archives: [{ dir: 'C:\\Έγγραφα\\Γραφείο Ίλης\\Αρχείο ΕΣΣΟ\\Β΄ ΕΣΣΟ 2026 (έως 10-08-2026)', name: 'Β΄ ΕΣΣΟ 2026', at: '2026-08-10 09:12', people: 118, files: 2 }] }),
-    essoDir: async () => 'D:\\USB',
+    essoDir: async () => 'D:\\USB', essoEndArchive: async (root: string, name: string) => ({ ok: true as const, dir: root + '\\' + name }),
     essoRoster: async () => ({ ok: false, error: 'Στη δοκιμή στον browser δεν διαβάζονται αρχεία.' }),
     essoStart: async () => ({ ok: false, error: 'Στη δοκιμή στον browser δεν ξεκινά νέα ΕΣΣΟ.' }),
     essoPick: async () => ({ ok: false, error: 'Στη δοκιμή στον browser δεν διαβάζονται αρχεία.' }),
@@ -364,7 +383,7 @@ export function mockApi(): Api {
         return { key: x.key, sheet: x.label, blocks, html: html + '</table></div>', pages: 1 };
       }) };
     },
-    formPreview: async q => fakeFormPv(q), repRun: async (r, _f, ids) => ({ ok: true, file: '(δοκιμή) ' + r.name + ' (' + ids.length + ').xlsx', warnings: [] }),
+    cardPreview: async () => fakeCardPv(), cardExport: async (_w, _p, how) => ({ ok: true, file: '(δοκιμή) ΑΤΟΜΙΚΗ ΚΑΡΤΕΛΑ.' + (how === 'pdf' ? 'pdf' : 'xlsx'), warnings: [] }), formPreview: async q => fakeFormPv(q), repRun: async (r, _f, ids) => ({ ok: true, file: '(δοκιμή) ' + r.name + ' (' + ids.length + ').xlsx', warnings: [] }),
     repTimes: async () => ({}),
     repHist: async () => [],
     repPickFile: async () => null,

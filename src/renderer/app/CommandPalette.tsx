@@ -15,6 +15,8 @@ import { StatusBadge, useUsbCopy } from '../common';
 import { RkName, rkOn } from '../rankName';
 import { useEscape } from '../ui';
 import { useReadOnly } from '../shared/model';
+import { roomPart } from './paletteWho';
+import { searchHint } from './paletteShown';
 import { useNav } from './nav';
 import { useStore } from './store';
 import { usePaletteItems, type PaletteItem } from './usePaletteItems';
@@ -47,6 +49,7 @@ function PaletteList({ found, rowProps, q }: PaletteListProps) {
         <small>
           του {p.father} · {rkOn() ? '' : rankTxt(p) + ' · '}
           {unitOf(p, state.settings)}
+          {roomPart(p, state.settings)}
         </small>
       </div>
       <StatusBadge statuses={state.statuses} pid={p.id} date={today} lists={state.settings.lists} />
@@ -165,7 +168,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           className="ui-input"
           // biome-ignore lint/a11y/noAutofocus: the palette opens with the cursor in the box (unchanged behaviour)
           autoFocus={true}
-          placeholder="Γράψε επώνυμο ή τι θέλεις να κάνεις (π.χ. «δν», «ποινη»)"
+          placeholder={searchHint(state.settings)}
           value={q}
           onChange={(e: ChangeEvent<HTMLInputElement>) => setQ(e.target.value)}
           onKeyDown={onKeyDown}

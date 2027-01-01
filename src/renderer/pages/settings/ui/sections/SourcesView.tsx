@@ -9,7 +9,11 @@ import type { ListKind, SourceBinding } from '../../../../../shared/sources';
 import { KINDS, sheetHost } from '../../../../../shared/sources';
 import { DutyMapDialog } from '../../../../features/duty-map';
 import { RosterMapDialog } from '../../../../features/roster-map';
+import { fnShown } from '../../../../shared/lib/functions';
+import { kindShown } from '../../../../shared/lib/sectionRules';
+import { useStore } from '../../../../shared/model';
 import { Button, Card, Dialog } from '../../../../shared/ui';
+import { orderedKinds, newSheetFile } from '../../model/sourcesView';
 import { useSources } from '../../model/useSources';
 import { FormsCard } from './FormsCard';
 import { ImportDialog } from './ImportDialog';
@@ -18,6 +22,7 @@ import { MatchDialog } from './MatchDialog';
 import { NewNameDialog } from './NewNameDialog';
 import { RosterPreview } from './RosterPreview';
 import { SheetImportDialog } from './SheetImportDialog';
+import { UnlinkDialog } from './UnlinkDialog';
 import { SourceRow } from './SourceRow';
 import { WriteDialog } from './WriteDialog';
 
@@ -79,11 +84,20 @@ function layerDialogs(m: ReturnType<typeof useSources>) {
         <NewNameDialog
           kind={layer.list}
           st={m.settings}
+          sheetIn={newSheetFile(layer.list, m.sources[layer.list])}
           onClose={close}
           onGo={(n: string) => {
             close();
             m.makeFile(layer.list, n);
           }}
+        />
+      )}
+      {layer?.kind === 'unlink' && (
+        <UnlinkDialog
+          list={layer.list}
+          file={m.sources[layer.list]?.file || ''}
+          onClose={close}
+          onGo={() => m.unlink(layer.list)}
         />
       )}
       {layer?.kind === 'write' && <WriteDialog list={layer.list} onClose={close} />}
@@ -95,6 +109,13 @@ function layerDialogs(m: ReturnType<typeof useSources>) {
 export function SourcesView() {
   const m = useSources();
   const { sources, st, setLayer, busy, saving, pick, edit, read, newFile, remove, toggle } = m;
+  const { state } = useStore();
+  const examples = [
+    fnShown(state.settings, 'guard', 'p') && 'το Σ.Ι. κάποιου',
+    fnShown(state.settings, 'records.pun', 'p') && 'μια ποινή',
+  ]
+    .filter(Boolean)
+    .join(', ');
   return (
     <div className="stack">
       <Card
@@ -107,31 +128,33 @@ export function SourcesView() {
       >
         <p className="note" style={{ marginTop: 0 }}>
           Για κάθε είδος: από ποιο Excel, φύλλο και πίνακα διαβάζει η εφαρμογή, και πού γράφει τις αλλαγές σου. Αλλάζεις
-          κάτι εδώ (π.χ. το Σ.Ι. κάποιου, μια ποινή) και γράφεται στο κελί του στο Excel. Η προηγούμενη έκδοση του
+          κάτι εδώ{examples ? ` (π.χ. ${examples})` : ''} και γράφεται στο κελί του στο Excel. Η προηγούμενη έκδοση του
           αρχείου μένει στο <b>_προηγούμενα</b> δίπλα του.
         </p>
         <ul className="srclist">
-          {KINDS.map((k) => (
-            <SourceRow
-              key={k.id}
-              kind={k.id}
-              b={sources[k.id]}
-              st={st.sources.find((x) => x.kind === k.id)}
-              busy={busy === k.id}
-              saving={!!saving}
-              onPick={() => pick(k.id)}
-              onEdit={() => edit(k.id)}
-              onDutyMap={m.mapDuties}
-              onRosterMap={m.mapRoster}
-              onRead={() => read(k.id)}
-              onWrite={() => setLayer({ kind: 'write', list: k.id })}
-              onNew={() => newFile(k.id)}
-              host={!!(sheetHost(k.id) && sources[sheetHost(k.id)!])}
-              onRemove={() => remove(k.id)}
-              onToggle={(on: boolean) => toggle(k.id, { write: on })}
-              onAuto={(on: boolean) => toggle(k.id, { autoRead: on })}
-            />
-          ))}
+          {orderedKinds(KINDS)
+            .filter((id) => kindShown(state.settings, id))
+            .map((id) => (
+              <SourceRow
+                key={id}
+                kind={id}
+                b={sources[id]}
+                st={st.sources.find((x) => x.kind === id)}
+                busy={busy === id}
+                saving={!!saving}
+                onPick={() => pick(id)}
+                onEdit={() => edit(id)}
+                onDutyMap={m.mapDuties}
+                onRosterMap={m.mapRoster}
+                onRead={() => read(id)}
+                onWrite={() => setLayer({ kind: 'write', list: id })}
+                onNew={() => newFile(id)}
+                host={!!(sheetHost(id) && sources[sheetHost(id)!])}
+                onRemove={() => remove(id)}
+                onToggle={(on: boolean) => toggle(id, { write: on })}
+                onAuto={(on: boolean) => toggle(id, { autoRead: on })}
+              />
+            ))}
         </ul>
       </Card>
       <FormsCard outs={st.forms} />

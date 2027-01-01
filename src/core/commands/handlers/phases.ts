@@ -12,7 +12,7 @@
 // Covering tests: test/own-phases.test.ts, test/own-kind.test.ts, test/shifts.test.ts, test/golden-outputs.test.ts,
 //   test/rules.test.ts, test/duty-fuzz*.test.ts.
 import { dm, dow } from '../../lib/dates';
-import type { BlockDef } from '../../model/duty';
+import type { BlockDef, PostDef } from '../../model/duty';
 import { shortName } from '../../model/person';
 import { codeKey } from '../../model/codes';
 import { blocksOf, everyBlock, isShared, phaseBase, phaseList, phaseName, withBlocks } from '../../model/settingsAccess';
@@ -24,9 +24,20 @@ import { putFixed } from '../../duty/fixedSeats';
 import { namedRange } from '../../duty/stayPut';
 import type { CommandOf, Result, Ctx } from '../types';
 import { phaseNameOk } from '../phases';
-import { blockShift, cadreOnlyFor, dropEdited, editPosts, hkColFor, setBlockFlags, usedKeys, fillCodes, shapeTxt } from '../blocks';
+import {
+  blockShift,
+  cadreOnlyFor,
+  dropEdited,
+  editPosts,
+  hkColFor,
+  setBlockFlags,
+  usedKeys,
+  fillCodes,
+  shapeTxt,
+} from '../blocks';
 import { dropFutureGuards } from '../guards';
 import { mapsForCopy } from '../phaseMaps';
+import { svcFromForCopy } from '../../forms/svcSource';
 
 /** Handler of the command `setPhase`. */
 export function handleSetPhase(s: AppState, c: CommandOf<'setPhase'>, ctx: Ctx): Result {
@@ -71,15 +82,20 @@ export function handleAddPhase(s: AppState, c: CommandOf<'addPhase'>, ctx: Ctx):
             .map((b) => ({ ...b, posts: b.posts.map((p) => ({ ...p })) })),
     },
   ];
+  // the map of the unit's form goes with the copy, in the same command (one undo): the copy keeps the seat keys (P-192)
+  const extra = mapsForCopy(s.settings.cellMaps, c.from, id, ctx.newId);
+  const cellMaps = extra.length ? [...(s.settings.cellMaps || []), ...extra] : s.settings.cellMaps;
+  // PC.5a (Q18): the copy comes out from the same file as the set it was copied from (its maps are on that file already)
+  const svcFrom = svcFromForCopy(s.settings, c.from, id);
   const offIds = new Set(blocksOf(s.settings, c.from).filter((b) => b.hidden && !b.gone).map((b) => b.id));
   const blocks = shared
     ? s.settings.blocks.map((b) => (offIds.has(b.id) ? { ...b, offIn: [...(b.offIn || []), id] } : b))
     : s.settings.blocks;
-  // the map of the unit's form goes with the copy, in the same command (one undo): the copy keeps the seat keys (P-192)
-  const extra = mapsForCopy(s.settings.cellMaps, c.from, id, ctx.newId);
-  const cellMaps = extra.length ? [...(s.settings.cellMaps || []), ...extra] : s.settings.cellMaps;
   return {
-    state: { ...s, settings: { ...s.settings, phases, blocks, ...(cellMaps ? { cellMaps } : {}) } },
+    state: {
+      ...s,
+      settings: { ...s.settings, phases, blocks, ...(cellMaps ? { cellMaps } : {}), ...(svcFrom ? { svcFrom } : {}) },
+    },
     text: 'Νέο σετ υπηρεσιών: ΦΡΟΥΡΑ ' + name + ' (αντίγραφο της ΦΡΟΥΡΑ ' + phaseName(s.settings, c.from) + ')',
     files: [],
   };
@@ -102,10 +118,18 @@ export function handleRenamePhase(s: AppState, c: CommandOf<'renamePhase'>): Res
 /** P-016: the codes the user saw go to the posts in order, but only the ones no other post has (the rest get the next free). */
 function withNewCodes(s: AppState, b: BlockDef, codes?: string[]): BlockDef {
   if (!codes?.length) return b;
-  const used = new Set(everyBlock(s.settings).flatMap((x) => x.posts.flatMap((p) => (p.code ? [codeKey(p.code)] : []))));
+  const used = new Set(
+    everyBlock(s.settings).flatMap((x) => x.posts.flatMap((p) => (p.code ? [codeKey(p.code)] : []))),
+  );
   const fresh = codes.map((x) => x.trim()).filter((x) => x && !used.has(codeKey(x)));
   if (fresh.length !== codes.length) return b;
   return { ...b, posts: b.posts.map((p, i) => (codes[i] ? { ...p, code: codes[i].trim() } : p)) };
+}
+/** PD.1: the unarmed seats of an armed new service (`unarmedAt`: indexes in the order of the seats). */
+function newUnarmed(posts: PostDef[], c: CommandOf<'addBlock'>): PostDef[] {
+  if (!c.armed || c.kind === 'ly' || c.who === 'cadre' || !c.unarmedAt?.length) return posts;
+  const at = new Set(c.unarmedAt);
+  return posts.map((p, i) => (at.has(i) ? { ...p, unarmed: true } : p));
 }
 /** Handler of the command `addBlock`. */
 export function handleAddBlock(s: AppState, c: CommandOf<'addBlock'>, ctx: Ctx): Result {
@@ -130,7 +154,16 @@ export function handleAddBlock(s: AppState, c: CommandOf<'addBlock'>, ctx: Ctx):
     custom: true,
     ...(c.armed && c.armWeapon === 'post' ? { armWeapon: 'post' as const } : {}),
     ...(!c.armed && c.only === 'unarmed' && c.kind !== 'ly' && c.who !== 'cadre' ? { only: 'unarmed' as const } : {}),
-    ...(hkColFor(c.kind || 'other', c.hkCol, s.settings.lists) ? { hkCol: hkColFor(c.kind || 'other', c.hkCol, s.settings.lists) } : {}),
+    // PD.2a: «Μοιράζεται με την ΕΣΣΟ»
+    ...(c.essoShare && c.kind !== 'ly' && c.who !== 'cadre' ? { essoShare: true as const } : {}),
+    // PD.1: «Χαλαρά» armed seats and «Αυστηρά» unarmed seats of an armed duty of soldiers
+    ...(c.armed && c.armLoose && c.kind !== 'ly' && c.who !== 'cadre' ? { armLoose: true as const } : {}),
+    ...(c.armed && c.unarmedStrict && c.unarmedAt?.length && c.kind !== 'ly' && c.who !== 'cadre'
+      ? { unarmedStrict: true as const }
+      : {}),
+    ...(hkColFor(c.kind || 'other', c.hkCol, s.settings.lists)
+      ? { hkCol: hkColFor(c.kind || 'other', c.hkCol, s.settings.lists) }
+      : {}),
     posts: [{ k: id + '_1', label: name, short: name, hrs: c.hrs.trim() || 'ημέρα' }],
   };
   const b: BlockDef = {
@@ -139,16 +172,17 @@ export function handleAddBlock(s: AppState, c: CommandOf<'addBlock'>, ctx: Ctx):
     ...(c.from && /^\d{4}-\d{2}-\d{2}$/.test(c.from) ? { from: c.from } : {}),
     ...(sh ? { shift: sh } : {}),
     ...(cadreOnlyFor(s, c.who, c.cadreGroup, c.cadreAs) || {}),
-    posts: reshapeBlock(seed, n, per, name, usedKeys(s.settings)),
+    posts: newUnarmed(reshapeBlock(seed, n, per, name, usedKeys(s.settings)), c),
   };
+  const before = blocksOf(s.settings, c.phase);
+  // PC.4a: `at` puts the service in the place the clerk chose; without it the service goes last, as always
+  const want = typeof c.at === 'number' && Number.isFinite(c.at) ? Math.floor(c.at) : before.length;
+  const at = Math.max(0, Math.min(before.length, want));
+  const list = [...before.slice(0, at), withNewCodes(s, b, c.codes), ...before.slice(at)];
   return {
     state: {
       ...s,
-      settings: fillCodes(
-        withBlocks(s.settings, c.phase, [...blocksOf(s.settings, c.phase), withNewCodes(s, b, c.codes)]),
-        c.phase,
-        id,
-      ),
+      settings: fillCodes(withBlocks(s.settings, c.phase, list), c.phase, id),
     },
     text:
       'Νέα υπηρεσία στη ΦΡΟΥΡΑ ' +
@@ -304,19 +338,19 @@ export function handleSetBlock(s: AppState, c: CommandOf<'setBlock'>, ctx: Ctx):
         ? 'ανενεργή, μένει στο έντυπο'
         : 'ανενεργή, φεύγει από το έντυπο'
       : c.patch.hidden != null
-      ? c.patch.hidden
-        ? 'ανενεργή' +
-          (gone ? ', βγήκαν ' + gone + (gone === 1 ? ' υπηρεσία' : ' υπηρεσίες') + ' από αύριο και μετά' : '')
-        : 'ενεργή'
-      : c.patch.armed != null
-        ? c.patch.armed
-          ? 'ένοπλη'
-          : 'άοπλη'
-        : c.patch.armWeapon != null
-          ? c.patch.armWeapon === 'post'
-            ? 'το όπλο είναι της θέσης (περνά από χέρι σε χέρι)'
-            : 'το κάθε άτομο βγάζει το δικό του όπλο'
-          : 'άλλαξε';
+        ? c.patch.hidden
+          ? 'ανενεργή' +
+            (gone ? ', βγήκαν ' + gone + (gone === 1 ? ' υπηρεσία' : ' υπηρεσίες') + ' από αύριο και μετά' : '')
+          : 'ενεργή'
+        : c.patch.armed != null
+          ? c.patch.armed
+            ? 'ένοπλη'
+            : 'άοπλη'
+          : c.patch.armWeapon != null
+            ? c.patch.armWeapon === 'post'
+              ? 'το όπλο είναι της θέσης (περνά από χέρι σε χέρι)'
+              : 'το κάθε άτομο βγάζει το δικό του όπλο'
+            : 'άλλαξε';
   // «own» is the default: it is not written in the settings
   const nb = (x: BlockDef): BlockDef => {
     const y = { ...x, ...c.patch };
